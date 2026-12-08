@@ -355,7 +355,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return L.join('\n').replace(/\n+$/, '');
   }
 
-  // 최종 견적 글 (빈 줄 위치까지 정해진 틀)
+  function isPickup(type) { return type === '픽업'; }
+
+  // 최종 견적 글 (빈 줄 위치까지 정해진 틀). 픽업은 거리·비용 줄을 넣지 않는다.
   function finalText(d, sp, c) {
     var L = [];
     L.push(titleLine(d));
@@ -372,6 +374,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     L.push('담당자: ' + contact);
     L.push('');
     if (d.notes) { L.push(d.notes); L.push(''); }
+    if (isPickup(d.type)) return L.join('\n').replace(/\n+$/, '');
     L.push(SEP);
     L.push('');
     L.push('편도거리: ' + numStr(sp.km) + 'km (왕복 ' + numStr(c.round) + 'km)');
@@ -392,6 +395,32 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     L.push('(시급 11,000 / 12,000 / 13,000원 기준)');
     L.push(sp.park ? '주차비 ' + money(sp.park) + '원 (별도)' : '주차비 별도');
     return L.join('\n');
+  }
+
+  function pickupSpecs(depart) {
+    return { depart: depart || '', km: 0, fuel: 0, toll: 0, park: '', goMin: 0, backMin: 0 };
+  }
+  function normalizeSpecs(sp, type) {
+    if (isPickup(type)) {
+      return {
+        depart: sp.depart || '',
+        km: sp.km == null ? 0 : sp.km,
+        fuel: sp.fuel == null ? 0 : sp.fuel,
+        toll: sp.toll == null ? 0 : sp.toll,
+        park: sp.park == null ? '' : sp.park,
+        goMin: sp.goMin || 0,
+        backMin: sp.backMin || 0
+      };
+    }
+    return {
+      depart: sp.depart,
+      km: sp.km,
+      fuel: sp.fuel,
+      toll: sp.toll || 0,
+      park: sp.park == null ? '' : sp.park,
+      goMin: sp.goMin,
+      backMin: sp.backMin
+    };
   }
 
   function rowToDraft(r) {
@@ -1032,11 +1061,23 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       (row ? '<div class="btns"><button class="btn sub" id="delDraft" type="button">삭제</button></div>' : '') +
       '<div id="delDraftBox"></div></div>');
     bindTop();
+    function syncPrimaryBtn() {
+      var btn = $('#saveWait');
+      if (!btn) return;
+      if (isPickup(readDraft().type)) {
+        btn.textContent = '견적완료';
+        btn.dataset.mode = 'done';
+      } else {
+        btn.textContent = '견적의뢰';
+        btn.dataset.mode = 'wait';
+      }
+    }
     var upd = function () {
       var dd = readDraft();
       var w = dateLabel(dd.date);
       $('#wd').textContent = w ? '· ' + w : '';
       $('#preview').textContent = dd.type && dd.name ? draftText(dd) : '';
+      syncPrimaryBtn();
     };
     $all('input,select,textarea').forEach(function (el) { el.addEventListener('input', upd); el.addEventListener('change', upd); });
     upd();
@@ -1088,8 +1129,53 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         other.disabled = false;
       });
     }
+    // 픽업은 문의 화면에서 바로 견적완료. 거리·연료·시간은 넣지 않는다.
+    function finalizePickupFromDraft() {
+      if (saving) return;
+      var dd = readDraft();
+      var err = draftError(dd);
+      if (err) { toast(err); return; }
+      if (!isPickup(dd.type)) { saveAs(STATUS_WAIT, 'saveWait', '견적의뢰로 보냈습니다'); return; }
+      var btn = $('#saveWait');
+      var other = $('#saveWriting');
+      var specs = pickupSpecs('');
+      var c = calc({ depart: '', km: 0, fuel: 0, toll: 0, park: 0, goMin: 0, backMin: 0 });
+      var text = finalText(dd, specs, c);
+      saving = true;
+      busy(btn, true, '저장 중…');
+      other.disabled = true;
+      var ensure = row && row.id
+        ? Promise.resolve(row)
+        : api('saveDraft', { id: '', draft: dd, status: STATUS_WRITING }).then(function (res) {
+            row = res.row;
+            upsertRow(row);
+            return row;
+          });
+      ensure.then(function (saved) {
+        return api('finalize', {
+          id: saved.id,
+          draft: dd,
+          specs: specs,
+          calc: calcPayload(c),
+          text: text
+        });
+      }).then(function (res) {
+        upsertRow(res.row);
+        toast('견적완료로 저장했습니다. 복사를 눌러 보내세요.');
+        viewDone(res.row);
+      }).catch(function (e) {
+        if (actions.isConnected) {
+          busy(btn, false);
+          other.disabled = false;
+          toast(e.message || '처리하지 못했습니다.');
+        }
+      }).finally(function () { saving = false; });
+    }
     $('#saveWriting').addEventListener('click', function () { saveAs(STATUS_WRITING, 'saveWriting', '저장됐습니다'); });
-    $('#saveWait').addEventListener('click', function () { saveAs(STATUS_WAIT, 'saveWait', '견적의뢰로 보냈습니다'); });
+    $('#saveWait').addEventListener('click', function () {
+      if ($('#saveWait').dataset.mode === 'done') finalizePickupFromDraft();
+      else saveAs(STATUS_WAIT, 'saveWait', '견적의뢰로 보냈습니다');
+    });
     bindNaverCal(function () { return row && row.id; });
     var delBtn = $('#delDraft');
     if (delBtn) delBtn.addEventListener('click', function () { confirmDeleteDraft(row, delBtn); });
@@ -1173,11 +1259,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function readSpecs() {
     return { depart: readTime('depart'), km: numVal('km'), fuel: numVal('fuel'), toll: numVal('toll'), park: numVal('park'), goMin: getDur('go'), backMin: getDur('back') };
   }
-  function specError(sp) {
-    if (sp.km === null || !isFinite(sp.km) || sp.km < 0) return '편도거리를 입력해 주세요.';
-    if (sp.fuel === null || !isFinite(sp.fuel) || sp.fuel < 0) return '편도 연료비를 입력해 주세요.';
+  function specError(sp, type) {
     if (sp.toll !== null && (!isFinite(sp.toll) || sp.toll < 0)) return '편도 통행료 값이 맞지 않습니다.';
     if (sp.park !== null && (!isFinite(sp.park) || sp.park < 0)) return '주차비 값이 맞지 않습니다.';
+    if (isPickup(type)) {
+      if (sp.km !== null && (!isFinite(sp.km) || sp.km < 0)) return '편도거리 값이 맞지 않습니다.';
+      if (sp.fuel !== null && (!isFinite(sp.fuel) || sp.fuel < 0)) return '편도 연료비 값이 맞지 않습니다.';
+      return '';
+    }
+    if (sp.km === null || !isFinite(sp.km) || sp.km < 0) return '편도거리를 입력해 주세요.';
+    if (sp.fuel === null || !isFinite(sp.fuel) || sp.fuel < 0) return '편도 연료비를 입력해 주세요.';
     if (sp.goMin <= 0) return '도착소요시간을 입력해 주세요.';
     if (sp.backMin <= 0) return '복귀소요시간을 입력해 주세요.';
     return '';
@@ -1222,14 +1313,22 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
 
     var recompute = function () {
       var sp = readSpecs();
-      var err = specError(sp) || draftError(readDraft());
       var dd = readDraft();
+      var err = draftError(dd) || specError(sp, dd.type);
       var pre = $('#finalPre');
       var w = dateLabel(dd.date);
       if ($('#wd')) $('#wd').textContent = w ? '· ' + w : '';
-      if (err) { pre.textContent = '종류·이름과 거리·연료비·소요시간을 입력하면 견적 글이 나옵니다.'; return null; }
-      var spn = { depart: sp.depart, km: sp.km, fuel: sp.fuel, toll: sp.toll || 0, park: sp.park || 0, goMin: sp.goMin, backMin: sp.backMin };
-      var c = calc(spn);
+      if (err) {
+        pre.textContent = isPickup(dd.type)
+          ? '종류·이름을 입력하면 견적 글이 나옵니다.'
+          : '종류·이름과 거리·연료비·소요시간을 입력하면 견적 글이 나옵니다.';
+        return null;
+      }
+      var spn = normalizeSpecs(sp, dd.type);
+      var c = calc({
+        depart: spn.depart, km: Number(spn.km) || 0, fuel: Number(spn.fuel) || 0,
+        toll: Number(spn.toll) || 0, park: Number(spn.park) || 0, goMin: spn.goMin, backMin: spn.backMin
+      });
       var text = finalText(dd, spn, c);
       pre.textContent = text;
       return { d: dd, sp: spn, c: c, text: text };
@@ -1248,7 +1347,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     $('#delDraft').addEventListener('click', function () { confirmDeleteDraft(row, $('#delDraft')); });
     $('#copy').addEventListener('click', function () {
       var r = recompute();
-      if (!r) { toast(specError(readSpecs()) || draftError(readDraft()) || '제원을 먼저 입력해 주세요.'); return; }
+      if (!r) {
+        var dd = readDraft();
+        toast(draftError(dd) || specError(readSpecs(), dd.type) || '제원을 먼저 입력해 주세요.');
+        return;
+      }
       copyText(r.text);
     });
     bindKakaoShare(function () {
@@ -1280,9 +1383,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       }).catch(function (e) { busy(btn, false); fail(e); });
     });
     $('#save').addEventListener('click', function () {
+      var dd = readDraft();
       var sp = readSpecs();
-      var derr = draftError(readDraft());
-      var err = derr || specError(sp);
+      var err = draftError(dd) || specError(sp, dd.type);
       if (err) { toast(err); return; }
       var r = recompute();
       if (!r) { toast('견적 글을 만들지 못했습니다.'); return; }
@@ -1290,7 +1393,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       busy(btn, true);
       api('finalize', {
         id: row.id, draft: r.d,
-        specs: { depart: sp.depart, km: sp.km, fuel: sp.fuel, toll: sp.toll === null ? 0 : sp.toll, park: sp.park === null ? '' : sp.park, goMin: sp.goMin, backMin: sp.backMin },
+        specs: r.sp,
         calc: calcPayload(r.c), text: r.text
       }).then(function (res) {
         upsertRow(res.row);

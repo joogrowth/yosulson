@@ -1161,16 +1161,30 @@ function num_(v, label, required, allowZero) {
   return n;
 }
 
-function cleanSpecs_(s) {
+// 픽업은 거리·연료·소요시간을 비워도 된다. 값은 0으로 둔다.
+function cleanSpecs_(s, opts) {
+  opts = opts || {};
+  var pickup = !!opts.pickup;
   var o = {};
   o.depart = timeText_(s.depart, '출발');
-  o.km = num_(s.km, '편도거리', true);
-  o.fuel = num_(s.fuel, '편도 연료비', true);
+  if (pickup) {
+    var km = num_(s.km, '편도거리', false);
+    var fuel = num_(s.fuel, '편도 연료비', false);
+    var go = num_(s.goMin, '도착소요시간', false);
+    var back = num_(s.backMin, '복귀소요시간', false);
+    o.km = km === '' ? 0 : km;
+    o.fuel = fuel === '' ? 0 : fuel;
+    o.goMin = go === '' ? 0 : Math.round(go);
+    o.backMin = back === '' ? 0 : Math.round(back);
+  } else {
+    o.km = num_(s.km, '편도거리', true);
+    o.fuel = num_(s.fuel, '편도 연료비', true);
+    o.goMin = Math.round(num_(s.goMin, '도착소요시간', true, false));
+    o.backMin = Math.round(num_(s.backMin, '복귀소요시간', true, false));
+  }
   var toll = num_(s.toll, '편도 통행료', false);
   o.toll = toll === '' ? 0 : toll;
   o.park = num_(s.park, '주차비', false);
-  o.goMin = Math.round(num_(s.goMin, '도착소요시간', true, false));
-  o.backMin = Math.round(num_(s.backMin, '복귀소요시간', true, false));
   return o;
 }
 
@@ -1229,7 +1243,7 @@ function deleteDraft_(role, req) {
 function finalize_(req) {
   var id = String(req.id || '');
   var d = cleanDraft_(req.draft || {});
-  var sp = cleanSpecs_(req.specs || {});
+  var sp = cleanSpecs_(req.specs || {}, { pickup: d.type === '픽업' });
   var c = cleanCalc_(req.calc || {});
   var text = str_(req.text, 10000).replace(/\s+$/, '');
   if (!text) fail_('bad', '견적 글이 비어 있습니다.');
