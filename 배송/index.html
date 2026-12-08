@@ -338,14 +338,18 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     };
   }
 
-  // 대표님 견적문의 글
+  // 대표님 견적문의 글. 픽업은 출발·도착 대신 픽업시간만 둔다.
   function draftText(d) {
     var L = [];
     L.push(titleLine(d));
     L.push(d.date ? dateLabel(d.date) : '날짜 미정');
     L.push('');
-    L.push('출발 : ');
-    L.push('도착 : ' + (d.arrive || ''));
+    if (isPickup(d.type)) {
+      L.push('픽업시간 : ' + (d.arrive || ''));
+    } else {
+      L.push('출발 : ');
+      L.push('도착 : ' + (d.arrive || ''));
+    }
     L.push('행사시간 : ' + (d.eventTime || ''));
     L.push('');
     if (d.place) { L.push(d.place); L.push(''); }
@@ -363,8 +367,12 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     L.push(titleLine(d));
     L.push('일자: ' + (d.date ? dateLabel(d.date) : '미정'));
     L.push('');
-    L.push('출발: ' + (sp.depart || '미정'));
-    if (d.arrive) L.push('도착: ' + d.arrive);
+    if (isPickup(d.type)) {
+      L.push('픽업시간: ' + (d.arrive || '미정'));
+    } else {
+      L.push('출발: ' + (sp.depart || '미정'));
+      if (d.arrive) L.push('도착: ' + d.arrive);
+    }
     if (d.eventTime) L.push('행사시간: ' + d.eventTime);
     L.push('');
     if (d.place) { L.push('장소: ' + d.place); L.push(''); }
@@ -1012,7 +1020,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="cols"><div class="field"><label for="name">이름</label><input id="name" autocomplete="off" value="' + esc(d.name) + '"></div>' +
       '<div class="field"><label for="org">소속</label><input id="org" autocomplete="off" value="' + esc(d.org) + '"></div></div>' +
       '<div class="field"><label for="date">날짜 <span id="wd" class="muted"></span></label><input id="date" type="date" value="' + esc(d.date) + '"><span class="muted">아직 정해지지 않았으면 비워 두세요.</span></div>' +
-      '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], '도착 두 번째') + '</div></div>' +
+      '<div class="field"><span class="lbl" id="arriveLbl">' + (isPickup(d.type) ? '픽업시간' : '도착') + ' <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], isPickup(d.type) ? '픽업시간' : '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], isPickup(d.type) ? '픽업시간 두 번째' : '도착 두 번째') + '</div></div>' +
       '<div class="field"><span class="lbl">행사시간 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('e1', e[0], '행사시간') + '<span>~</span>' + timeInputHTML('e2', e[1], '행사시간 두 번째') + '</div></div>' +
       '<div class="field"><label for="place">장소</label><textarea id="place" rows="3">' + esc(d.place) + '</textarea></div>' +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
@@ -1071,12 +1079,19 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       btn.textContent = label;
       if (btn.dataset.label) btn.dataset.label = label;
     }
+    function syncArriveLabel() {
+      var el = $('#arriveLbl');
+      if (!el) return;
+      var pickup = isPickup(readDraft().type);
+      el.innerHTML = (pickup ? '픽업시간' : '도착') + ' <span class="muted">(두 번째 칸은 비워도 됨)</span>';
+    }
     var upd = function () {
       var dd = readDraft();
       var w = dateLabel(dd.date);
       $('#wd').textContent = w ? '· ' + w : '';
       $('#preview').textContent = dd.type && dd.name ? draftText(dd) : '';
       syncPrimaryBtn();
+      syncArriveLabel();
     };
     $all('input,select,textarea').forEach(function (el) { el.addEventListener('input', upd); el.addEventListener('change', upd); });
     upd();
@@ -1297,10 +1312,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="card" id="draftCard"><div class="topbar"><h2>견적문의</h2><span class="right"><button class="ghost" id="delDraft" type="button">삭제</button></span></div>' +
       draftFormHTML(d) + '<div id="delDraftBox"></div></div>' +
       '<div class="card" id="specsCard"><h2>제원 입력</h2>' +
-      '<div class="field"><label for="depart">출발</label>' + timeInputHTML('depart', row.depart || '', '출발') + '</div>' +
-      '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' +
-      // a1/a2 already in draft form — keep specs arrive synced via same fields
-      '<span class="muted">위 견적문의의 도착 시각을 씁니다.</span></div></div>' +
+      '<div class="field" id="departField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="depart">출발</label>' + timeInputHTML('depart', row.depart || '', '출발') + '</div>' +
+      '<div class="field"><span class="muted" id="arriveSpecsHint">' + (isPickup(d.type) ? '위 견적문의의 픽업시간을 씁니다.' : '위 견적문의의 도착 시각을 씁니다.') + '</span></div>' +
       '<div id="costFields">' +
       '<div class="cols"><div class="field"><label for="km">편도거리 (km)</label><input id="km" type="number" min="0" step="any" inputmode="decimal" value="' + esc(n(row.km)) + '"></div>' +
       '<div class="field"><label for="fuel">편도 연료비 (원)</label><input id="fuel" type="number" min="0" step="any" inputmode="numeric" value="' + esc(n(row.fuel)) + '"></div></div>' +
@@ -1331,8 +1344,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var pickup = isPickup(readDraft().type);
       var box = $('#costFields');
       var hint = $('#pickupCostHint');
+      var dep = $('#departField');
+      var arriveHint = $('#arriveSpecsHint');
+      var arriveLbl = $('#arriveLbl');
       if (box) box.hidden = !!pickup;
       if (hint) hint.hidden = !pickup;
+      if (dep) dep.hidden = !!pickup;
+      if (arriveHint) arriveHint.textContent = pickup ? '위 견적문의의 픽업시간을 씁니다.' : '위 견적문의의 도착 시각을 씁니다.';
+      if (arriveLbl) arriveLbl.innerHTML = (pickup ? '픽업시간' : '도착') + ' <span class="muted">(두 번째 칸은 비워도 됨)</span>';
     }
     syncCostFields();
 
