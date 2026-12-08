@@ -302,6 +302,9 @@ def spark_pts(series, end):
     return [{"d": r["date"], "p": round(r["price"])} for r in use]
 
 
+SHOP_ITEMS = ("냉동대하", "냉동랍스테일")
+
+
 def series_for(recs, item):
     rows = [r for r in recs if match_item(r.get("name"), item) and r.get("price") and r.get("date")]
     rows.sort(key=lambda r: r.get("date") or "")
@@ -346,11 +349,16 @@ def main():
 
     with open(args.data, encoding="utf-8") as f:
         recs = json.load(f)
+    shop = []
     if os.path.exists(SHOPPING):
         with open(SHOPPING, encoding="utf-8") as f:
             shop = json.load(f)
         if isinstance(shop, list):
             recs = recs + [r for r in shop if isinstance(r, dict) and r.get("price")]
+    shop_notes = {}
+    for r in sorted((x for x in shop if isinstance(x, dict) and x.get("date")), key=lambda x: x["date"]):
+        if cur_window[0] <= r["date"] <= cur_window[1] and r.get("memo"):
+            shop_notes[r.get("name")] = r["memo"]
 
     rows = []
     for item in CATALOG:
@@ -381,7 +389,7 @@ def main():
         })
 
     visible = [r for r in rows if r["cur"]]
-    with_change = [r for r in visible if r["change"] is not None]
+    with_change = [r for r in visible if r["change"] is not None and r["name"] not in SHOP_ITEMS]
     up = [r for r in with_change if r["change"] > 5]
     down = [r for r in with_change if r["change"] < -5]
     flat = [r for r in with_change if abs(r["change"]) <= 5]
@@ -400,6 +408,9 @@ def main():
         if not is_live(r.get("source")) and r.get("source") not in ("쿠팡", "쇼핑취합")
     )
     live_n = sum(1 for r in span if is_live(r.get("source")))
+    has_nor = any("노량진" in str(r.get("source")) for r in span)
+    if not has_nor:
+        partial_note = (partial_note + " " if partial_note else "") + "이번 달은 노량진 경락을 수집하지 못했습니다(사이트 접속 제한)."
 
     def mover(r):
         sign = "+" if r["change"] > 0 else ""
@@ -413,26 +424,19 @@ def main():
         )
 
     shop_meta = {
-        "냉동대하": (
-            "DIAMOND 홍다리 얼룩새우 20미/500g · 쿠팡 로켓프레시",
-            "추적 화면 배지는 역대 최저. 10,000원이 찍힌 날은 10월 31일. 100g당 2,000원. 서해 자연산 대하가 아님.",
-            12500,
-        ),
-        "냉동랍스테일": (
-            "냉동 꼬리 4oz(약 110g) · 4.54kg 약 40미",
-            "보고 단가는 바이킹마켓. 벌쿡은 338,000원으로 그대로. 식봄은 364,000원이나 구매불가. 통마리 랍스터는 제외.",
-            349000,
-        ),
+        "냉동대하": ("DIAMOND 홍다리 얼룩새우 20미/500g · 쿠팡 로켓프레시", "", 0),
+        "냉동랍스테일": ("냉동 꼬리 4oz(약 110g) · 4.54kg 약 40미", "", 0),
     }
 
     def purchase_pct(row):
-        meta = shop_meta.get(row["name"])
-        if not meta or not row.get("cur") or not meta[2]:
+        if row["name"] not in shop_meta or not row.get("cur") or not row.get("prev"):
             return None
-        return round((row["cur"]["price"] - meta[2]) / meta[2] * 100, 1)
+        if not row["prev"]["price"]:
+            return None
+        return round((row["cur"]["price"] - row["prev"]["price"]) / row["prev"]["price"] * 100, 1)
 
     def shop_card():
-        shops = [r for r in visible if r["name"] in shop_meta and r.get("cur")]
+        shops = [r for r in visible if r["name"] in shop_meta and purchase_pct(r) is not None]
         if not shops:
             return ""
         bits = []
@@ -441,20 +445,21 @@ def main():
             pct = purchase_pct(r)
             cls, _label = classify(pct)
             sign = "+" if pct > 0 else ""
+            note = shop_notes.get(r["name"], note)
             bits.append(
                 '<div class="mover"><div><div class="mover-name">{}</div>'
-                '<div class="mover-meta">{}<br>지금 <strong>{}원/{}</strong>. 9월 {}원. {}</div></div>'
-                '<span class="badge {}">9월 대비 {}{:.1f}%</span></div>'.format(
+                '<div class="mover-meta">{}<br>지금 <strong>{}원/{}</strong>. {} {}원. {}</div></div>'
+                '<span class="badge {}">{} 대비 {}{:.1f}%</span></div>'.format(
                     html.escape(r["name"]), html.escape(title),
                     comma(r["cur"]["price"]), html.escape(r["cur"]["unit"]),
-                    comma(anchor), html.escape(note),
-                    html.escape(cls), sign, pct,
+                    html.escape(prev_label), comma(r["prev"]["price"]), html.escape(note),
+                    html.escape(cls), html.escape(prev_label), sign, pct,
                 )
             )
         return (
             '<div class="card keep">'
             '<div class="card-title">구매 시세 — 냉동대하 · 랍스테일</div>'
-            '<div class="card-desc">KAMIS에 없는 구매 규격입니다. 10월 시세는 없고, 9월에 적어 둔 구매가와 11월 12일 0시에 확인한 판매가를 비교합니다. 위 상승·하락 개수에는 넣지 않습니다.</div>'
+            '<div class="card-desc">KAMIS에 없는 구매 규격입니다. 쿠팡 등 쇼핑몰에서 확인한 기본 판매가(쿠폰·적립 제외)를 전월과 비교합니다. 위 상승·하락 개수에는 넣지 않습니다.</div>'
             + "".join(bits) + "</div>"
         )
 
@@ -522,12 +527,12 @@ def main():
         for r in cat_rows:
             sign = "" if r["change"] is None else ("+" if r["change"] > 0 else "")
             if r["change"] is None:
-                if r["name"] in shop_meta and r.get("cur"):
+                if r["name"] in shop_meta and purchase_pct(r) is not None:
                     pct = purchase_pct(r)
                     pcls, _plabel = classify(pct)
                     psign = "+" if pct > 0 else ""
-                    change_cell = '<span class="badge {}">9월 대비 {}{:.1f}%</span>'.format(
-                        html.escape(pcls), psign, pct,
+                    change_cell = '<span class="badge {}">{} 대비 {}{:.1f}%</span>'.format(
+                        html.escape(pcls), html.escape(prev_label), psign, pct,
                     )
                 else:
                     if r["note"] == "전월 데이터 없음":
@@ -710,7 +715,7 @@ caption.cat-h{display:table-caption;caption-side:top;text-align:left;margin:0 0 
   <div class="print-banner">
     <div class="brand">요술손케이터링</div>
     <div class="ptitle">""" + html.escape(title) + """</div>
-    <div class="pmeta">요술손케이터링 · KAMIS·가락도매·노량진경락(월평균) · 비교 """ + html.escape(compare) + """ · 시세 품목 """ + str(len(visible)) + """개</div>
+    <div class="pmeta">요술손케이터링 · KAMIS·가락도매""" + ("·노량진경락" if has_nor else "") + """(월평균) · 비교 """ + html.escape(compare) + """ · 시세 품목 """ + str(len(visible)) + """개</div>
   </div>
   <h1>식재료 시세 월간 보고</h1>
   <p class="subtitle">구매 대비·대체 판단을 위한 시장 시세 동향 보고서 (원가 장부가 아님)</p>
@@ -723,7 +728,7 @@ caption.cat-h{display:table-caption;caption-side:top;text-align:left;margin:0 0 
         <div style="font-size:20px;font-weight:700">""" + html.escape(title) + """</div>
       </div>
       <div class="report-meta">비교 기준: """ + html.escape(compare) + """<br>
-      시세 있는 품목 """ + str(len(visible)) + """ / 전체 """ + str(len(rows)) + """개 · 기록 """ + str(kamis_n) + """건""" + (" · 가락/노량진 {}건".format(live_n) if live_n else "") + """</div>
+      시세 있는 품목 """ + str(len(visible)) + """ / 전체 """ + str(len(rows)) + """개 · 기록 """ + str(kamis_n) + """건""" + (" · {} {}건".format("가락/노량진" if has_nor else "가락", live_n) if live_n else "") + """</div>
     </div>
     <div class="stat-grid">
       <div class="stat up"><div class="stat-n">""" + str(len(up)) + """</div><div class="stat-l">상승</div></div>
