@@ -341,8 +341,7 @@ def main():
         compare = "{}(한 달) → {} (각 구간 평균가)".format(prev_label, cur_span)
     else:
         compare = "{} → {} (각 월 평균가)".format(prev_label, cur_label)
-    title = "{} 식재료 시세 동향".format(
-        "{}월 1~{}일".format(month, as_of.day) if partial else cur_label)
+    title = "{} 식재료 시세 동향".format(cur_label)
     file_stamp = "{:04d}-{:02d}".format(year, month)
     partial_note = "{}은 {}일까지의 평균이라 한 달이 아닙니다.".format(cur_label, as_of.day) if partial else ""
 
