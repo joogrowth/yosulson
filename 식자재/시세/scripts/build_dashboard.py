@@ -273,6 +273,7 @@ def avg(rows, start, end):
         "price": round(p),
         "unit": best,
         "n": len(use),
+        "days": len({r["date"] for r in use}),
         "source": use[0].get("source") or "",
         "last": max(r["date"] for r in use),
     }
@@ -302,6 +303,7 @@ def spark_pts(series, end):
     return [{"d": r["date"], "p": round(r["price"])} for r in use]
 
 
+UNIT_FIX_100G = ("돼지고기(삼겹살)", "소고기(등심)", "감자", "부추")
 SHOP_ITEMS = ("냉동대하", "냉동랍스테일")
 
 
@@ -343,12 +345,17 @@ def main():
         compare = "{}(한 달) → {} (각 구간 평균가)".format(prev_label, cur_span)
     else:
         compare = "{} → {} (각 월 평균가)".format(prev_label, cur_label)
-    title = "{} 식재료 시세 동향".format(cur_label)
+    title = "{} 식재료 시세 동향".format(
+        "{}월 1~{}일".format(month, as_of.day) if partial else cur_label)
     file_stamp = "{:04d}-{:02d}".format(year, month)
     partial_note = "{}은 {}일까지의 평균이라 한 달이 아닙니다.".format(cur_label, as_of.day) if partial else ""
 
     with open(args.data, encoding="utf-8") as f:
         recs = json.load(f)
+    # KAMIS가 100g 가격으로 주는데 수집 설정에 kg/1kg로 잘못 적혀 있던 품목(원자료 단위 교정)
+    for r in recs:
+        if r.get("name") in UNIT_FIX_100G and str(r.get("unit")) in ("kg", "1kg") and "KAMIS" in str(r.get("source")):
+            r["unit"] = "100g"
     shop = []
     if os.path.exists(SHOPPING):
         with open(SHOPPING, encoding="utf-8") as f:
@@ -551,7 +558,7 @@ def main():
                     extra = '<div class="mover-meta">{}</div>'.format(html.escape(shop_meta[r["name"]][0]))
                 else:
                     extra = '<div class="mover-meta">{}일 평균{}</div>'.format(
-                        r["cur"]["n"],
+                        r["cur"].get("days", r["cur"]["n"]),
                         (" · " + html.escape(r["cur"]["source"])) if r["cur"].get("source") else "",
                     )
                 cur_cell = "{}원/{}".format(comma(r["cur"]["price"]), html.escape(r["cur"]["unit"]))
