@@ -1054,23 +1054,22 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="card">' + draftFormHTML(d) + '</div>' +
       '<div class="card" id="draftActions"><h2>견적문의 글</h2><pre class="msg" id="preview"></pre>' +
       '<div class="btns"><button class="btn sub" id="saveWriting" type="button">문의 저장</button>' +
-      '<button class="btn" id="saveWait" type="button">견적의뢰</button></div>' +
+      '<button class="btn" id="saveWait" type="button">견적의뢰</button>' +
+      '<button class="btn" id="savePickupDone" type="button" hidden>견적완료</button></div>' +
       '<div class="btns"><button class="btn sub" id="copy" type="button">복사</button>' +
       kakaoShareBtn() + '</div>' +
       naverCalBtn(row && [STATUS_WRITING, STATUS_WAIT, STATUS_DONE].indexOf(canonStatus(row.status)) >= 0) +
       (row ? '<div class="btns"><button class="btn sub" id="delDraft" type="button">삭제</button></div>' : '') +
       '<div id="delDraftBox"></div></div>');
     bindTop();
+    // 픽업은 견적의뢰 버튼을 숨기고 견적완료만 보여 준다. data-mode에 의존하지 않는다.
     function syncPrimaryBtn() {
-      var btn = $('#saveWait');
-      if (!btn) return;
-      if (isPickup(readDraft().type)) {
-        btn.textContent = '견적완료';
-        btn.dataset.mode = 'done';
-      } else {
-        btn.textContent = '견적의뢰';
-        btn.dataset.mode = 'wait';
-      }
+      var waitBtn = $('#saveWait');
+      var doneBtn = $('#savePickupDone');
+      if (!waitBtn || !doneBtn) return;
+      var pickup = isPickup(readDraft().type);
+      waitBtn.hidden = !!pickup;
+      doneBtn.hidden = !pickup;
     }
     var upd = function () {
       var dd = readDraft();
@@ -1103,16 +1102,27 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     }
     var actions = $('#draftActions');
     var saving = false;
+    function primarySiblings(activeId) {
+      return ['saveWriting', 'saveWait', 'savePickupDone'].filter(function (id) { return id !== activeId; }).map(function (id) { return $('#' + id); });
+    }
+    function setPrimariesBusy(on) {
+      primarySiblings('').forEach(function (b) { if (b) b.disabled = !!on; });
+    }
     function saveAs(status, btnId, msg) {
       if (saving) return;
       var dd = readDraft();
+      // 픽업은 문의 화면에서 견적의뢰로 보내지 않는다.
+      if (status === STATUS_WAIT && isPickup(dd.type)) {
+        finalizePickupFromDraft();
+        return;
+      }
       var err = status === STATUS_WAIT ? draftError(dd) : draftTimeError();
       if (err) { toast(err); return; }
       var btn = $('#' + btnId);
-      var other = $(btnId === 'saveWriting' ? '#saveWait' : '#saveWriting');
       saving = true;
       busy(btn, true);
-      other.disabled = true;
+      setPrimariesBusy(true);
+      if (btn) btn.disabled = true;
       api('saveDraft', { id: row ? row.id : '', draft: dd, status: status }).then(function (res) {
         row = res.row;
         upsertRow(row);
@@ -1120,13 +1130,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         $('#draftTitle').innerHTML = '견적문의 수정 ' + statusChip(row.status);
         showDelete();
         $('#naverCalRow').hidden = false;
+        syncPrimaryBtn();
         toast(msg);
       }).catch(function (e) {
         if (actions.isConnected) toast(e.message || '처리하지 못했습니다.');
       }).finally(function () {
         saving = false;
         busy(btn, false);
-        other.disabled = false;
+        setPrimariesBusy(false);
+        syncPrimaryBtn();
       });
     }
     // 픽업은 문의 화면에서 바로 견적완료. 거리·연료·시간은 넣지 않는다.
@@ -1136,14 +1148,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var err = draftError(dd);
       if (err) { toast(err); return; }
       if (!isPickup(dd.type)) { saveAs(STATUS_WAIT, 'saveWait', '견적의뢰로 보냈습니다'); return; }
-      var btn = $('#saveWait');
-      var other = $('#saveWriting');
+      var btn = $('#savePickupDone') || $('#saveWait');
       var specs = pickupSpecs('');
       var c = calc({ depart: '', km: 0, fuel: 0, toll: 0, park: 0, goMin: 0, backMin: 0 });
       var text = finalText(dd, specs, c);
       saving = true;
       busy(btn, true, '저장 중…');
-      other.disabled = true;
+      setPrimariesBusy(true);
+      if (btn) btn.disabled = true;
       var ensure = row && row.id
         ? Promise.resolve(row)
         : api('saveDraft', { id: '', draft: dd, status: STATUS_WRITING }).then(function (res) {
@@ -1166,16 +1178,18 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       }).catch(function (e) {
         if (actions.isConnected) {
           busy(btn, false);
-          other.disabled = false;
+          setPrimariesBusy(false);
+          syncPrimaryBtn();
           toast(e.message || '처리하지 못했습니다.');
         }
       }).finally(function () { saving = false; });
     }
     $('#saveWriting').addEventListener('click', function () { saveAs(STATUS_WRITING, 'saveWriting', '저장됐습니다'); });
     $('#saveWait').addEventListener('click', function () {
-      if ($('#saveWait').dataset.mode === 'done') finalizePickupFromDraft();
+      if (isPickup(readDraft().type)) finalizePickupFromDraft();
       else saveAs(STATUS_WAIT, 'saveWait', '견적의뢰로 보냈습니다');
     });
+    $('#savePickupDone').addEventListener('click', function () { finalizePickupFromDraft(); });
     bindNaverCal(function () { return row && row.id; });
     var delBtn = $('#delDraft');
     if (delBtn) delBtn.addEventListener('click', function () { confirmDeleteDraft(row, delBtn); });
@@ -1287,11 +1301,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' +
       // a1/a2 already in draft form — keep specs arrive synced via same fields
       '<span class="muted">위 견적문의의 도착 시각을 씁니다.</span></div></div>' +
+      '<div id="costFields">' +
       '<div class="cols"><div class="field"><label for="km">편도거리 (km)</label><input id="km" type="number" min="0" step="any" inputmode="decimal" value="' + esc(n(row.km)) + '"></div>' +
       '<div class="field"><label for="fuel">편도 연료비 (원)</label><input id="fuel" type="number" min="0" step="any" inputmode="numeric" value="' + esc(n(row.fuel)) + '"></div></div>' +
       '<div class="cols"><div class="field"><label for="toll">편도 통행료 (원)</label><input id="toll" type="number" min="0" step="any" inputmode="numeric" placeholder="0" value="' + esc(n(row.toll)) + '"></div>' +
       '<div class="field"><label for="park">주차비 (원)</label><input id="park" type="number" min="0" step="any" inputmode="numeric" value="' + esc(n(row.park)) + '"></div></div>' +
-      durHTML('go', '도착소요시간') + durHTML('back', '복귀소요시간') + '</div>' +
+      durHTML('go', '도착소요시간') + durHTML('back', '복귀소요시간') +
+      '</div>' +
+      '<p class="muted" id="pickupCostHint" hidden>픽업은 거리·연료·소요시간 없이 완료합니다.</p></div>' +
       '<div class="card"><h2>지난 건에서 불러오기</h2>' +
       '<input id="pq" type="search" placeholder="이름 또는 전화번호" autocomplete="off">' +
       '<div class="past" id="past"></div></div>' +
@@ -1310,8 +1327,17 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     bindTop();
     initDur('go', row.goMin || 0);
     initDur('back', row.backMin || 0);
+    function syncCostFields() {
+      var pickup = isPickup(readDraft().type);
+      var box = $('#costFields');
+      var hint = $('#pickupCostHint');
+      if (box) box.hidden = !!pickup;
+      if (hint) hint.hidden = !pickup;
+    }
+    syncCostFields();
 
     var recompute = function () {
+      syncCostFields();
       var sp = readSpecs();
       var dd = readDraft();
       var err = draftError(dd) || specError(sp, dd.type);
