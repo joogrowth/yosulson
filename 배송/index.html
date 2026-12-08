@@ -749,6 +749,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!box) return;
     box.innerHTML = '<div class="banner">이 건을 삭제할까요? 삭제하면 목록과 시트에서 사라집니다.</div>' +
       '<div class="btns" style="margin-top:8px"><button class="btn" id="delDraftYes" type="button">삭제 확인</button><button class="btn sub" id="delDraftNo" type="button">취소</button></div>';
+    if (box.scrollIntoView) box.scrollIntoView({ block: 'nearest' });
     $('#delDraftNo').addEventListener('click', function () { box.innerHTML = ''; });
     $('#delDraftYes').addEventListener('click', function () {
       var yes = $('#delDraftYes');
@@ -1352,7 +1353,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<button class="ghost" id="back" type="button" style="align-self:flex-start">← 목록</button>' +
       '<h1>' + rowTitle(row) + ' <span id="stChip">' + statusChip(row.status) + '</span></h1>' +
       '<div class="card" id="draftCard"><div class="topbar"><h2>견적문의</h2><span class="right"><button class="ghost" id="delDraft" type="button">삭제</button></span></div>' +
-      draftFormHTML(d) + '<div id="delDraftBox"></div></div>' +
+      '<div id="delDraftBox"></div>' +
+      draftFormHTML(d) + '</div>' +
       '<div class="card" id="specsCard"><h2>제원 입력</h2>' +
       '<div class="field" id="departField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="depart">출발</label>' + timeInputHTML('depart', row.depart || '', '출발') + '</div>' +
       '<div class="field"><span class="muted">위 견적문의의 도착 시각을 씁니다.</span></div>' +
