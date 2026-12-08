@@ -79,7 +79,7 @@ PRODUCE_ITEMS = [
     {"label": "녹두", "category": "곡물", "unit": "500g", "itemcategorycode": "100", "itemcode": "143", "kindcode": "00"},
     {"label": "메밀", "category": "곡물", "unit": "kg", "itemcategorycode": "100", "itemcode": "144", "kindcode": "01", "product_cls": "02"},
     {"label": "고구마", "category": "채소", "unit": "1kg", "itemcategorycode": "100", "itemcode": "151", "kindcode": "00"},
-    {"label": "감자", "category": "채소", "unit": "1kg", "itemcategorycode": "100", "itemcode": "152", "kindcode": "01"},
+    {"label": "감자", "category": "채소", "unit": "100g", "itemcategorycode": "100", "itemcode": "152", "kindcode": "01"},
     {"label": "배추", "category": "채소", "unit": "1포기", "itemcategorycode": "200", "itemcode": "211", "kindcode": "02"},
     {"label": "양배추", "category": "채소", "unit": "1포기", "itemcategorycode": "200", "itemcode": "212", "kindcode": "00"},
     {"label": "시금치", "category": "채소", "unit": "100g", "itemcategorycode": "200", "itemcode": "213", "kindcode": "00"},
@@ -104,7 +104,7 @@ PRODUCE_ITEMS = [
     {"label": "가지", "category": "채소", "unit": "10개", "itemcategorycode": "200", "itemcode": "251", "kindcode": "00"},
     {"label": "미나리", "category": "채소", "unit": "100g", "itemcategorycode": "200", "itemcode": "252", "kindcode": "00"},
     {"label": "깻잎", "category": "채소", "unit": "100g", "itemcategorycode": "200", "itemcode": "253", "kindcode": "00"},
-    {"label": "부추", "category": "채소", "unit": "1kg", "itemcategorycode": "200", "itemcode": "254", "kindcode": "00"},
+    {"label": "부추", "category": "채소", "unit": "100g", "itemcategorycode": "200", "itemcode": "254", "kindcode": "00"},
     {"label": "피망", "category": "채소", "unit": "100g", "itemcategorycode": "200", "itemcode": "255", "kindcode": "00"},
     {"label": "파프리카", "category": "채소", "unit": "200g", "itemcategorycode": "200", "itemcode": "256", "kindcode": "00"},
     {"label": "멜론", "category": "채소", "unit": "1개", "itemcategorycode": "200", "itemcode": "257", "kindcode": "00"},
@@ -154,12 +154,12 @@ PRODUCE_ITEMS = [
 
 # 축산물은 부류코드가 아니라 품목코드+품종코드로 직접 조회해야 함(공식 코드표 "축산물 코드" 시트 기준).
 LIVESTOCK_ITEMS = [
-    {"label": "돼지고기(삼겹살)", "category": "축산물", "unit": "kg", "itemcode": "4304", "kindcode": "27"},
+    {"label": "돼지고기(삼겹살)", "category": "축산물", "unit": "100g", "itemcode": "4304", "kindcode": "27"},
     {"label": "돼지고기(목심)", "category": "축산물", "unit": "kg", "itemcode": "4304", "kindcode": "68"},
     {"label": "돼지고기(앞다리)", "category": "축산물", "unit": "kg", "itemcode": "4304", "kindcode": "25"},
     {"label": "돼지고기(갈비)", "category": "축산물", "unit": "kg", "itemcode": "4304", "kindcode": "28"},
     {"label": "소고기(안심)", "category": "축산물", "unit": "kg", "itemcode": "4301", "kindcode": "21"},
-    {"label": "소고기(등심)", "category": "축산물", "unit": "kg", "itemcode": "4301", "kindcode": "22"},
+    {"label": "소고기(등심)", "category": "축산물", "unit": "100g", "itemcode": "4301", "kindcode": "22"},
     {"label": "소고기(설도)", "category": "축산물", "unit": "kg", "itemcode": "4301", "kindcode": "36"},
     {"label": "소고기(양지)", "category": "축산물", "unit": "kg", "itemcode": "4301", "kindcode": "40"},
     {"label": "소고기(갈비)", "category": "축산물", "unit": "kg", "itemcode": "4301", "kindcode": "50"},
