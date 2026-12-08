@@ -444,11 +444,60 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       tollTotal: c.tollTotal, upkeep: c.upkeep, total11: c.totals[0], total12: c.totals[1], total13: c.totals[2]
     };
   }
+  // 픽업 복사·완료 화면: 저장본의 출발·도착 줄을 픽업시간 한 줄로만 보여 준다. 시트 원문은 그대로다.
+  function pickupCopyText(text, arrive) {
+    var lines = String(text || '').split('\n');
+    var out = [];
+    var time = '';
+    var i;
+    for (i = 0; i < lines.length; i++) {
+      var line = lines[i];
+      var mDepart = /^출발\s*:\s*(.*)$/.exec(line);
+      var mArrive = /^도착\s*:\s*(.*)$/.exec(line);
+      var mPick = /^픽업시간\s*:\s*(.*)$/.exec(line);
+      if (mDepart) continue;
+      if (mArrive) {
+        if (!time && mArrive[1]) time = mArrive[1];
+        continue;
+      }
+      if (mPick) {
+        if (!time && mPick[1]) time = mPick[1];
+        continue;
+      }
+      out.push(line);
+    }
+    if (!time) time = arrive || '';
+    var label = '픽업시간: ' + (time || '미정');
+    var result = [];
+    var inserted = false;
+    for (i = 0; i < out.length; i++) {
+      result.push(out[i]);
+      if (inserted) continue;
+      var isDate = /^일자\s*:/.test(out[i]) || /^\d{2}\.\d{2}\.\d{2}/.test(out[i]) || out[i] === '날짜 미정';
+      if (!isDate) continue;
+      if (out[i + 1] === '') {
+        result.push('');
+        i++;
+      } else {
+        result.push('');
+      }
+      result.push(label);
+      inserted = true;
+    }
+    if (!inserted) {
+      result.push('');
+      result.push(label);
+    }
+    return result.join('\n').replace(/\n+$/, '');
+  }
   // 저장된 본문은 보존하고, 첫 줄의 종류만 현재 상담 표시 설정에 맞춘다.
+  // 픽업은 보여 주는·복사하는 글만 픽업시간으로 바꾼다. 입력 칸 이름은 도착 그대로다.
   function displayedQuoteText(row) {
-    return String(row.text || '').replace(/^\[(?:상담)?(배송세팅|배송|출장|반출장|픽업)\]/, function (_, type) {
+    var text = String(row.text || '').replace(/^\[(?:상담)?(배송세팅|배송|출장|반출장|픽업)\]/, function (_, type) {
       return '[' + (showSang && row.sang === '예' ? '상담' : '') + type + ']';
     });
+    if (isPickup(row.type)) return pickupCopyText(text, row.arrive);
+    return text;
   }
 
   /* ───────── 서버 요청 ───────── */
@@ -1020,7 +1069,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="cols"><div class="field"><label for="name">이름</label><input id="name" autocomplete="off" value="' + esc(d.name) + '"></div>' +
       '<div class="field"><label for="org">소속</label><input id="org" autocomplete="off" value="' + esc(d.org) + '"></div></div>' +
       '<div class="field"><label for="date">날짜 <span id="wd" class="muted"></span></label><input id="date" type="date" value="' + esc(d.date) + '"><span class="muted">아직 정해지지 않았으면 비워 두세요.</span></div>' +
-      '<div class="field"><span class="lbl" id="arriveLbl">' + (isPickup(d.type) ? '픽업시간' : '도착') + ' <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], isPickup(d.type) ? '픽업시간' : '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], isPickup(d.type) ? '픽업시간 두 번째' : '도착 두 번째') + '</div></div>' +
+      '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], '도착 두 번째') + '</div></div>' +
       '<div class="field"><span class="lbl">행사시간 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('e1', e[0], '행사시간') + '<span>~</span>' + timeInputHTML('e2', e[1], '행사시간 두 번째') + '</div></div>' +
       '<div class="field"><label for="place">장소</label><textarea id="place" rows="3">' + esc(d.place) + '</textarea></div>' +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
@@ -1079,19 +1128,12 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       btn.textContent = label;
       if (btn.dataset.label) btn.dataset.label = label;
     }
-    function syncArriveLabel() {
-      var el = $('#arriveLbl');
-      if (!el) return;
-      var pickup = isPickup(readDraft().type);
-      el.innerHTML = (pickup ? '픽업시간' : '도착') + ' <span class="muted">(두 번째 칸은 비워도 됨)</span>';
-    }
     var upd = function () {
       var dd = readDraft();
       var w = dateLabel(dd.date);
       $('#wd').textContent = w ? '· ' + w : '';
       $('#preview').textContent = dd.type && dd.name ? draftText(dd) : '';
       syncPrimaryBtn();
-      syncArriveLabel();
     };
     $all('input,select,textarea').forEach(function (el) { el.addEventListener('input', upd); el.addEventListener('change', upd); });
     upd();
@@ -1313,7 +1355,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       draftFormHTML(d) + '<div id="delDraftBox"></div></div>' +
       '<div class="card" id="specsCard"><h2>제원 입력</h2>' +
       '<div class="field" id="departField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="depart">출발</label>' + timeInputHTML('depart', row.depart || '', '출발') + '</div>' +
-      '<div class="field"><span class="muted" id="arriveSpecsHint">' + (isPickup(d.type) ? '위 견적문의의 픽업시간을 씁니다.' : '위 견적문의의 도착 시각을 씁니다.') + '</span></div>' +
+      '<div class="field"><span class="muted">위 견적문의의 도착 시각을 씁니다.</span></div>' +
       '<div id="costFields">' +
       '<div class="cols"><div class="field"><label for="km">편도거리 (km)</label><input id="km" type="number" min="0" step="any" inputmode="decimal" value="' + esc(n(row.km)) + '"></div>' +
       '<div class="field"><label for="fuel">편도 연료비 (원)</label><input id="fuel" type="number" min="0" step="any" inputmode="numeric" value="' + esc(n(row.fuel)) + '"></div></div>' +
@@ -1345,13 +1387,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var box = $('#costFields');
       var hint = $('#pickupCostHint');
       var dep = $('#departField');
-      var arriveHint = $('#arriveSpecsHint');
-      var arriveLbl = $('#arriveLbl');
       if (box) box.hidden = !!pickup;
       if (hint) hint.hidden = !pickup;
       if (dep) dep.hidden = !!pickup;
-      if (arriveHint) arriveHint.textContent = pickup ? '위 견적문의의 픽업시간을 씁니다.' : '위 견적문의의 도착 시각을 씁니다.';
-      if (arriveLbl) arriveLbl.innerHTML = (pickup ? '픽업시간' : '도착') + ' <span class="muted">(두 번째 칸은 비워도 됨)</span>';
     }
     syncCostFields();
 
