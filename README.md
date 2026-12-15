@@ -12,7 +12,7 @@ Cursor, 클로드, 챗지피티, 제미나이 등 **어떤 AI를 써도** 이 �
 - 급여: https://github.com/joogrowth/yosulson/tree/main/급여
 - 근퇴: https://github.com/joogrowth/yosulson/tree/main/근퇴
 - 식자재: https://github.com/joogrowth/yosulson/tree/main/식자재
-- 주문서: https://github.com/joogrowth/yosulson/tree/main/주문서
+- 견적서: https://github.com/joogrowth/yosulson/tree/main/견적서
 
 챗지피티, 클로드, 제미나이, 커서는 고칠 영역의 주소를 열고, 그 안 `기억.md`를 먼저 읽은 뒤 코드를 이어서 수정하고, 결과를 다시 이 저장소에 올린다.
 커서는 루트 `AGENTS.md`와 `.cursor/rules/`로 영역 역할을 공통으로 잡는다.
@@ -48,11 +48,11 @@ https://script.google.com/macros/s/AKfycbzEEnzF019IyqOCB6RF-gcJXMPuEmcHnXpcKERaT
 
 https://docs.google.com/spreadsheets/d/1WO7kMn7Hm5CACOj0WthlIpDA2KB-wHZ5bWwiJmPs7qk/edit
 
-## 주문서
+## 견적서
 
-양식은 아직 없다. 작업지시서와는 연결되어 있지 않다. 기록은 `주문서/기억.md`다.
+입력 화면은 아직 없다. 견적서 출력 틀(생성기와 지침서)은 `견적서/`에 있다. 작업지시서와는 연결되어 있지 않다. 기록은 `견적서/기억.md`다.
 
-화면: https://joogrowth.github.io/yosulson/주문서/
+화면: https://joogrowth.github.io/yosulson/견적서/
 
 ## 급여
 
@@ -67,4 +67,4 @@ https://drive.google.com/drive/folders/1WIGEvzWsNlLR2JalU1CRMy-5Ebs0WBw5
 - 식자재: https://drive.google.com/drive/folders/1NzS7cW80M5_j403etnZB9cg6rvyrepF9
 - 근퇴: https://drive.google.com/drive/folders/1qX132AZcDi09ymhKeSzGE4yyh38NgbRe
 - 급여: https://drive.google.com/drive/folders/1WIGEvzWsNlLR2JalU1CRMy-5Ebs0WBw5
-- 주문서: https://drive.google.com/drive/folders/1dGW-09hYWgbY9RAk99g9VGEEX_EoZHYC
+- 견적서: https://drive.google.com/drive/folders/1dGW-09hYWgbY9RAk99g9VGEEX_EoZHYC
