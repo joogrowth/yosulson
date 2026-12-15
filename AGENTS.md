@@ -20,6 +20,7 @@ Cursor, 클로드, 챗지피티, 제미나이 등 **누가 하든** 같다.
   - 근무기록 구글시트: https://docs.google.com/spreadsheets/d/1WO7kMn7Hm5CACOj0WthlIpDA2KB-wHZ5bWwiJmPs7qk/edit
   - 구글드라이브 근퇴 폴더: https://drive.google.com/drive/folders/1qX132AZcDi09ymhKeSzGE4yyh38NgbRe
 - 식자재: https://github.com/joogrowth/yosulson/tree/main/식자재
+- 주문서: https://github.com/joogrowth/yosulson/tree/main/주문서
 
 Cursor는 루트 `AGENTS.md`, `.cursor/rules/`, 각 영역 `AGENTS.md`·`기억.md`를 보고 역할을 잡는다.
 어느 채팅·어느 AI에서 시작해도 같은 규칙을 따른다.
@@ -38,6 +39,7 @@ Cursor는 루트 `AGENTS.md`, `.cursor/rules/`, 각 영역 `AGENTS.md`·`기억.
 | 근퇴 | `근퇴/기억.md`, `근퇴/README.md` | `.cursor/rules/geuntoe.mdc` |
 | 식자재 | `식자재/기억.md`, `식자재/지침.md` | `.cursor/rules/sikjjae.mdc` |
 | 급여 | `급여/기억.md` | `.cursor/rules/geubyeo.mdc` |
+| 주문서 | `주문서/기억.md` | `.cursor/rules/jumunseo.mdc` |
 
 공통 규칙: `.cursor/rules/always.mdc`
 
@@ -51,7 +53,7 @@ GitHub 링크는 `#숫자`가 아니라 `https://github.com/...` 전체 주소�
 
 배송 화면은 `배송/index.html`, 구글 연결 다리는 `배송/apps-script/` 를 읽고 고친다. 주소·시트는 `배송/기억.md`를 본다. 식자재 월간 보고는 `식자재/식재료시세분석/index.html` 과 `식자재/시세/scripts/` 를 읽고 고친다.
 
-근퇴 로그인 주소는 `근퇴/README.md`·`근퇴/기억.md` 에 있고, `근퇴/index.html` 이 그 화면을 연다. 코드는 `근퇴/apps-script/` 에서 고친다. 근무기록 시트는 복사하거나 이름을 바꾸지 않는다. 로그인 비밀번호는 GitHub에 넣지 않는다. 급여는 `급여/index.html` 이 드라이브 명세서 폴더를 연다. 급여 계산 코드는 이 저장소에 없다.
+근퇴 로그인 주소는 `근퇴/README.md`·`근퇴/기억.md` 에 있고, `근퇴/index.html` 이 그 화면을 연다. 코드는 `근퇴/apps-script/` 에서 고친다. 근무기록 시트는 복사하거나 이름을 바꾸지 않는다. 로그인 비밀번호는 GitHub에 넣지 않는다. 급여는 `급여/index.html` 이 드라이브 명세서 폴더를 연다. 급여 계산 코드는 이 저장소에 없다. 주문서는 `주문서/기억.md`를 읽고, 양식은 아직 없다. 작업지시서 시트는 주문서 작업에서 고치지 않는다.
 
 드라이브의 예전 지침 숫자는 현재 규칙으로 적용하지 않는다. 코드와 작업 결과는 이 저장소로 다시 올린다.
 네 영역을 하나로 묶는 원스톱 자동 연계는 만들지 않는다.
