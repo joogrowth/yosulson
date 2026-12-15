@@ -218,7 +218,7 @@ if _sp and not os.path.isabs(_sp):
 if _sp and os.path.exists(_sp):
     img = XLImage(stamp_png(_sp))
     img.anchor = OneCellAnchor(
-        _from=AnchorMarker(col=5, colOff=pixels_to_EMU(166), row=1, rowOff=pixels_to_EMU(140)),
+        _from=AnchorMarker(col=5, colOff=pixels_to_EMU(154), row=2, rowOff=pixels_to_EMU(21)),
         ext=XDRPositiveSize2D(pixels_to_EMU(77), pixels_to_EMU(77)))
 else:
     print("주의: 도장 파일이 없어 도장 없이 만듭니다." + (f" (찾은 경로: {_sp})" if _sp else ""))
