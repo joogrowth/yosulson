@@ -67,4 +67,4 @@ https://drive.google.com/drive/folders/1WIGEvzWsNlLR2JalU1CRMy-5Ebs0WBw5
 - 식자재: https://drive.google.com/drive/folders/1NzS7cW80M5_j403etnZB9cg6rvyrepF9
 - 근퇴: https://drive.google.com/drive/folders/1qX132AZcDi09ymhKeSzGE4yyh38NgbRe
 - 급여: https://drive.google.com/drive/folders/1WIGEvzWsNlLR2JalU1CRMy-5Ebs0WBw5
-- 견적서: https://drive.google.com/drive/folders/1dGW-09hYWgbY9RAk99g9VGEEX_EoZHYC
+- 견적서: https://drive.google.com/drive/folders/1S6AqoIy1ly6GZBgMkApDoYZ32w4z-BK-
