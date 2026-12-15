@@ -7,3 +7,4 @@
 - 메인: https://joogrowth.github.io/yosulson/
 - 이 폴더: https://github.com/joogrowth/yosulson/tree/main/주문서
 - 드라이브: https://drive.google.com/drive/folders/1dGW-09hYWgbY9RAk99g9VGEEX_EoZHYC
+- 이미지: https://drive.google.com/drive/folders/1vCxFw3hjy6EsU27FGamKPP2LRoGrPSJQ
