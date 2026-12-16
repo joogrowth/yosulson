@@ -20,6 +20,7 @@ var 가입 = (function () {
     var 이름 = 정리(요청.이름);
     var 값 = 요청.비밀번호 == null ? '' : String(요청.비밀번호);
     if (!이름 || !값) return { 됨: false, 이유: '입력' };
+    if (값.length < 4) return { 됨: false, 이유: '짧음' };
     if (의존.횟수기록) 의존.횟수기록(횟수 + 1);
     if (이름.toLowerCase() === 'admin') return { 됨: false, 이유: 'admin' };
     var 만든 = 비밀번호.입구({

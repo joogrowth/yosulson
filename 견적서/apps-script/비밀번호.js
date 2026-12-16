@@ -21,7 +21,7 @@ var 비밀번호 = (function () {
     요청 = 요청 || {};
     var 값 = 요청.값 == null ? '' : String(요청.값);
     if (요청.종류 === '만들기') {
-      if (!값 || 값.length > 200 || !요청.해시함수 || !요청.소금함수) return { 됨: false };
+      if (!값 || 값.length < 4 || 값.length > 200 || !요청.해시함수 || !요청.소금함수) return { 됨: false };
       var 소금 = String(요청.소금함수());
       var 해시 = String(요청.해시함수(값, 소금));
       return { 됨: true, 해시: 해시, 소금: 소금 };

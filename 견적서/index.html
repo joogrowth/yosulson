@@ -23,46 +23,61 @@ body{
   background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.5;
   padding:16px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px));
 }
-.wrap{width:100%;max-width:520px;margin:8vh auto 0}
+.wrap{width:100%;max-width:520px;margin:4vh auto 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
 h1{font-size:22px;margin:0}
+.where{margin:0;font-size:15px;font-weight:700}
 h2{font-size:16px;margin:8px 0 0}
 .who{margin:0;font-size:18px;font-weight:700}
+.note{margin:0;color:var(--muted);font-size:14px}
 .field{display:flex;flex-direction:column;gap:6px}
 label{font-size:14px;color:var(--muted)}
-input{
+input[type=text],input[type=password]{
   display:block;width:100%;font:inherit;color:var(--fg);background:var(--box);
   border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;
 }
-input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
-button{font:inherit;cursor:pointer;touch-action:manipulation}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .btn{
   background:var(--accent);color:var(--accent-fg);border:0;border-radius:10px;
-  min-height:48px;font-weight:700;
+  min-height:48px;font-weight:700;text-align:center;
 }
 .btn:disabled{opacity:.55;cursor:default}
 .btn.sub{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.link{
+  display:flex;align-items:center;justify-content:center;min-height:48px;
+  color:var(--accent);font-weight:700;text-decoration:underline;
+}
 .err{color:var(--danger);font-size:14px;min-height:1.3em;margin:0}
 .row{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
-.checks{display:flex;flex-direction:column;gap:6px}
-.checks label{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--fg);font-size:15px}
-.checks input{width:20px;height:20px;min-height:0}
+.checks{display:flex;flex-direction:column;gap:10px}
+.check{display:flex;gap:8px;align-items:flex-start}
+.check input{width:22px;height:22px;margin-top:2px;flex:0 0 auto}
+.check b{display:block}
+.check small{display:block;color:var(--muted);font-size:13px;font-weight:400}
 .btns{display:flex;gap:8px}
 .btns .btn{flex:1}
+ul.screens{margin:0;padding-left:1.2em}
+ul.screens li{margin:4px 0}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"></div>
-<noscript>이 화면은 자바스크립트가 필요합니다.</noscript>
+<noscript>이 화면은 자바스크립트가 필요합니다. 브라우저 설정에서 자바스크립트를 켜 주세요.</noscript>
 <script>
 (function () {
   'use strict';
 
-  /* API_URL: 배포한 Apps Script 웹앱의 /exec 주소. 비어 있으면 로그인 화면만 열린다.
-   * 비밀번호는 이 파일에 없다. 맞는지 확인은 웹앱이 스크립트 속성으로 한다.
+  /* API_URL: 배포한 Apps Script 웹앱의 /exec 주소. 비어 있으면 화면만 열리고 로그인되지 않는다.
+   * 비밀번호는 이 파일에 없다.
    */
   var API_URL = '';
   var 토큰열쇠 = '견적서_토큰';
+  var 화면설명 = [
+    { 이름: '메뉴 관리', 설명: '메뉴 이름과 재료를 다루는 곳입니다.' },
+    { 이름: '작업지시서 보기', 설명: '작업지시서를 보는 곳입니다.' },
+    { 이름: '금액이 있는 견적서 화면', 설명: '금액이 나오는 견적서를 보는 곳입니다.' }
+  ];
 
   function 토큰() {
     try { return localStorage.getItem(토큰열쇠) || ''; } catch (e) { return ''; }
@@ -78,10 +93,13 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
     err.code = code;
     return err;
   }
+  function 머리(화면이름) {
+    return '<h1>견적서 프로그램</h1><p class="where">지금 화면: ' + 화면이름 + '</p>';
+  }
 
   /* 서버로 나가는 입구는 이 함수 하나다. */
   function 요청(action, data) {
-    if (!API_URL) return Promise.reject(오류('setup', '웹앱 주소가 아직 없습니다.'));
+    if (!API_URL) return Promise.reject(오류('setup', '아직 서버가 연결되지 않았습니다. 관리자에게 알려 주세요.'));
     var 비밀번호가능 = action === '로그인' || action === '가입 신청';
     var body = { action: action, 토큰: 비밀번호가능 ? '' : 토큰() };
     Object.keys(data || {}).forEach(function (k) {
@@ -103,138 +121,193 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
       if (res && res.토큰) 토큰저장(res.토큰);
       if (!res || !res.ok) {
         if (res && res.error === 'auth') 토큰저장('');
-        throw 오류((res && res.error) || 'error', (res && res.message) || '요청을 처리하지 못했습니다.');
+        throw 오류((res && res.error) || 'error', (res && res.message) || '처리하지 못했습니다. 다시 눌러 주세요.');
       }
       return res;
     }, function () {
       clearTimeout(timer);
-      throw 오류('network', '서버에 연결하지 못했습니다. 잠시 후 다시 해 주세요.');
+      throw 오류('network', '서버에 연결하지 못했습니다. 인터넷을 확인한 뒤 다시 눌러 주세요.');
     });
   }
 
   var app = document.getElementById('app');
 
+  function 비밀번호보기(ids) {
+    var btn = document.getElementById('showPw');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var 보임 = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', 보임 ? 'false' : 'true');
+      btn.textContent = 보임 ? '비밀번호 보기' : '비밀번호 숨기기';
+      ids.forEach(function (id) {
+        var input = document.getElementById(id);
+        if (input) input.type = 보임 ? 'password' : 'text';
+      });
+    });
+  }
+
   function 로그인그리기(메시지) {
     app.innerHTML =
       '<form class="card" id="loginForm">' +
-        '<h1>견적서 프로그램</h1>' +
+        머리('로그인') +
         '<div class="field"><label for="name">이름</label>' +
-          '<input id="name" name="name" type="text" autocomplete="username" maxlength="50"></div>' +
+          '<input id="name" name="name" type="text" autocomplete="username" maxlength="50">' +
+          '<span class="note">본인 이름을 적어 주세요.</span></div>' +
         '<div class="field"><label for="pw">비밀번호</label>' +
           '<input id="pw" name="pw" type="password" autocomplete="current-password" maxlength="200"></div>' +
+        '<button class="btn sub" id="showPw" type="button" aria-pressed="false">비밀번호 보기</button>' +
         '<p class="err" id="loginErr" role="alert"></p>' +
         '<button class="btn" id="loginBtn" type="submit">로그인</button>' +
-        '<button class="btn sub" id="joinBtn" type="button">가입 신청</button>' +
+        '<a class="link" href="#가입-신청" id="joinLink">계정이 없으면 가입 신청</a>' +
       '</form>';
     var err = document.getElementById('loginErr');
     if (메시지) err.textContent = 메시지;
+    비밀번호보기(['pw']);
+    document.getElementById('joinLink').addEventListener('click', function (e) {
+      e.preventDefault();
+      가입그리기('');
+    });
     document.getElementById('loginForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var 이름 = document.getElementById('name').value.trim();
       var 비밀번호 = document.getElementById('pw').value;
       if (!이름 || !비밀번호) {
-        err.textContent = '이름과 비밀번호를 입력해 주세요.';
+        err.textContent = '이름과 비밀번호가 비어 있습니다. 둘 다 입력한 뒤 로그인을 눌러 주세요.';
         return;
       }
       var btn = document.getElementById('loginBtn');
       btn.disabled = true;
       요청('로그인', { 이름: 이름, 비밀번호: 비밀번호 }).then(function (res) {
-        메인그리기(res.이름, res.관리자);
+        메인그리기(res);
       }).catch(function (e2) {
-        err.textContent = e2.message || '이름 또는 비밀번호가 맞지 않습니다.';
+        err.textContent = e2.message || '이름 또는 비밀번호가 맞지 않습니다. 다시 입력해 주세요.';
         var pw = document.getElementById('pw');
         if (pw) pw.value = '';
         if (btn) btn.disabled = false;
       });
     });
-    document.getElementById('joinBtn').addEventListener('click', function () {
-      가입그리기('');
-    });
   }
-
-  var 화면이름 = ['메뉴 관리', '작업지시서 보기', '금액이 있는 견적서 화면'];
 
   function 가입그리기(메시지) {
     app.innerHTML =
       '<form class="card" id="joinForm">' +
-        '<h1>가입 신청</h1>' +
-        '<p class="err" id="joinHint" style="color:var(--muted)">승인 전에는 로그인할 수 없습니다.</p>' +
+        머리('가입 신청') +
+        '<p class="note">요술손케이터링 직원용입니다. 관리자가 승인하면 로그인할 수 있습니다.</p>' +
         '<div class="field"><label for="name">이름</label>' +
-          '<input id="name" name="name" type="text" autocomplete="username" maxlength="50"></div>' +
+          '<input id="name" name="name" type="text" autocomplete="username" maxlength="50">' +
+          '<span class="note">본인 이름을 적어 주세요.</span></div>' +
         '<div class="field"><label for="pw">비밀번호</label>' +
-          '<input id="pw" name="pw" type="password" autocomplete="new-password" maxlength="200"></div>' +
+          '<input id="pw" name="pw" type="password" autocomplete="new-password" maxlength="200">' +
+          '<span class="note">4글자 이상으로 해 주세요.</span></div>' +
+        '<div class="field"><label for="pw2">비밀번호 확인</label>' +
+          '<input id="pw2" name="pw2" type="password" autocomplete="new-password" maxlength="200"></div>' +
+        '<button class="btn sub" id="showPw" type="button" aria-pressed="false">비밀번호 보기</button>' +
         '<p class="err" id="joinErr" role="alert"></p>' +
         '<button class="btn" id="joinSubmit" type="submit">가입 신청</button>' +
-        '<button class="btn sub" id="backLogin" type="button">로그인</button>' +
+        '<a class="link" href="#로그인" id="loginLink">이미 계정이 있으면 로그인</a>' +
       '</form>';
     if (메시지) document.getElementById('joinErr').textContent = 메시지;
-    document.getElementById('backLogin').addEventListener('click', function () { 로그인그리기(''); });
+    비밀번호보기(['pw', 'pw2']);
+    document.getElementById('loginLink').addEventListener('click', function (e) {
+      e.preventDefault();
+      로그인그리기('');
+    });
     document.getElementById('joinForm').addEventListener('submit', function (e) {
       e.preventDefault();
       var 이름 = document.getElementById('name').value.trim();
       var 비밀번호 = document.getElementById('pw').value;
+      var 확인값 = document.getElementById('pw2').value;
       var err = document.getElementById('joinErr');
-      if (!이름 || !비밀번호) {
-        err.textContent = '이름과 비밀번호를 입력해 주세요.';
+      if (!이름 || !비밀번호 || !확인값) {
+        err.textContent = '이름, 비밀번호, 비밀번호 확인이 비어 있습니다. 모두 입력한 뒤 가입 신청을 눌러 주세요.';
+        return;
+      }
+      if (비밀번호.length < 4) {
+        err.textContent = '비밀번호는 4글자 이상으로 해 주세요.';
+        return;
+      }
+      if (비밀번호 !== 확인값) {
+        err.textContent = '비밀번호와 비밀번호 확인이 다릅니다. 다시 입력해 주세요.';
+        document.getElementById('pw').value = '';
+        document.getElementById('pw2').value = '';
         return;
       }
       var btn = document.getElementById('joinSubmit');
       btn.disabled = true;
       요청('가입 신청', { 이름: 이름, 비밀번호: 비밀번호 }).then(function () {
-        로그인그리기('가입 신청이 접수되었습니다. 승인 전에는 로그인할 수 없습니다.');
+        로그인그리기('신청했습니다. 관리자가 승인하면 로그인할 수 있습니다.');
       }).catch(function (e2) {
-        err.textContent = e2.message || '가입 신청을 처리하지 못했습니다.';
+        err.textContent = e2.message || '가입 신청을 처리하지 못했습니다. 다시 눌러 주세요.';
         var pw = document.getElementById('pw');
+        var pw2 = document.getElementById('pw2');
         if (pw) pw.value = '';
+        if (pw2) pw2.value = '';
         if (btn) btn.disabled = false;
       });
     });
   }
 
-  function 메인그리기(이름, 관리자) {
+  function 메인그리기(res) {
+    var 화면 = (res && res.화면) || [];
+    var 목록 = 화면.length ? '<ul class="screens">' + 화면.map(function (이름) {
+      return '<li></li>';
+    }).join('') + '</ul>' : '<p class="note">볼 수 있는 화면이 아직 없습니다. 관리자에게 알려 주세요.</p>';
+    var 대기 = res && res.관리자 && res.대기수 ? '<p class="note" id="waitCount">승인 대기 ' + Number(res.대기수) + '명</p>' : '';
     app.innerHTML =
       '<section class="card">' +
-        '<h1>견적서 프로그램</h1>' +
+        머리('메인') +
         '<p class="who" id="who"></p>' +
-        (관리자 ? '<button class="btn" id="approveBtn" type="button">승인 화면</button>' : '') +
+        '<p class="note">내가 볼 수 있는 화면</p>' +
+        목록 +
+        대기 +
+        (res && res.관리자 ? '<button class="btn" id="approveBtn" type="button">승인 화면</button>' : '') +
         '<button class="btn sub" id="logoutBtn" type="button">로그아웃</button>' +
       '</section>';
-    document.getElementById('who').textContent = 이름 || '';
+    document.getElementById('who').textContent = (res && res.이름) || '';
+    var items = app.querySelectorAll('.screens li');
+    화면.forEach(function (이름, i) { if (items[i]) items[i].textContent = 이름; });
     document.getElementById('logoutBtn').addEventListener('click', function () {
       토큰저장('');
       로그인그리기('');
     });
-    if (관리자) {
+    if (res && res.관리자) {
       document.getElementById('approveBtn').addEventListener('click', function () { 승인그리기(); });
     }
   }
 
   function 화면체크(고른것, 접두) {
-    return 화면이름.map(function (이름, i) {
+    return '<div class="checks">' + 화면설명.map(function (화면, i) {
       var id = 접두 + i;
-      var 체크 = (고른것 || []).indexOf(이름) >= 0 ? ' checked' : '';
-      return '<label><input type="checkbox" id="' + id + '" value="' + 이름 + '"' + 체크 + '>' + 이름 + '</label>';
-    }).join('');
+      var 체크 = (고른것 || []).indexOf(화면.이름) >= 0 ? ' checked' : '';
+      return '<label class="check"><input type="checkbox" id="' + id + '" value="' + 화면.이름 + '"' + 체크 + '>' +
+        '<span><b>' + 화면.이름 + '</b><small>' + 화면.설명 + '</small></span></label>';
+    }).join('') + '</div>';
   }
 
   function 고른화면(접두) {
     var out = [];
-    화면이름.forEach(function (_, i) {
+    화면설명.forEach(function (_, i) {
       var box = document.getElementById(접두 + i);
       if (box && box.checked) out.push(box.value);
     });
     return out;
   }
 
+  function 확인창(문장) {
+    return window.confirm(문장);
+  }
+
   function 승인그리기() {
-    app.innerHTML = '<section class="card"><h1>승인 화면</h1><p class="err" id="approveErr" role="alert"></p><div id="approveList"></div><button class="btn sub" id="approveBack" type="button">돌아가기</button></section>';
+    app.innerHTML = '<section class="card">' + 머리('승인') +
+      '<p class="err" id="approveErr" role="alert"></p><div id="approveList"></div>' +
+      '<button class="btn sub" id="approveBack" type="button">메인으로</button></section>';
     document.getElementById('approveBack').addEventListener('click', function () {
-      요청('메인').then(function (res) { 메인그리기(res.이름, res.관리자); }).catch(function () { 로그인그리기(''); });
+      요청('메인').then(메인그리기).catch(function () { 로그인그리기(''); });
     });
     요청('승인 목록').then(function (res) {
       승인목록그리기(res.목록 || []);
     }).catch(function (e2) {
-      document.getElementById('approveErr').textContent = e2.message || '목록을 불러오지 못했습니다.';
+      document.getElementById('approveErr').textContent = e2.message || '목록을 불러오지 못했습니다. 다시 눌러 주세요.';
     });
   }
 
@@ -245,47 +318,49 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
       if (사람.상태 === '승인대기') 대기.push(사람);
       else if (사람.상태 === '승인') 승인됨.push(사람);
     });
-    var html = '<h2>승인 대기</h2>';
-    if (!대기.length) html += '<p class="err" style="color:var(--muted)">신청이 없습니다.</p>';
+    var html = '<h2>신청 대기</h2>';
+    if (!대기.length) html += '<p class="note">신청이 없습니다.</p>';
     대기.forEach(function (사람, i) {
-      html += '<div class="row"><b class="name"></b><div class="checks">' + 화면체크([], 'w' + i + '-') + '</div><div class="btns">' +
-        '<button class="btn" type="button" data-act="승인" data-i="' + i + '">승인</button>' +
+      html += '<div class="row"><b class="name"></b>' + 화면체크([], 'w' + i + '-') +
+        '<div class="btns"><button class="btn" type="button" data-act="승인" data-i="' + i + '">승인</button>' +
         '<button class="btn sub" type="button" data-act="거절" data-i="' + i + '">거절</button></div></div>';
     });
     html += '<h2>승인된 사람</h2>';
-    if (!승인됨.length) html += '<p class="err" style="color:var(--muted)">없습니다.</p>';
+    if (!승인됨.length) html += '<p class="note">없습니다.</p>';
     승인됨.forEach(function (사람, i) {
-      html += '<div class="row"><b class="name"></b><div class="checks">' + 화면체크(사람.화면, 'a' + i + '-') + '</div><div class="btns">' +
-        '<button class="btn" type="button" data-act="화면 권한" data-i="' + i + '">화면 권한</button>' +
+      html += '<div class="row"><b class="name"></b>' + 화면체크(사람.화면, 'a' + i + '-') +
+        '<div class="btns"><button class="btn" type="button" data-act="화면 권한" data-i="' + i + '">권한 변경</button>' +
         '<button class="btn sub" type="button" data-act="삭제" data-i="' + i + '">삭제</button></div></div>';
     });
     var box = document.getElementById('approveList');
     box.innerHTML = html;
     var 이름칸 = box.querySelectorAll('.name');
-    var 순번 = 0;
-    대기.concat(승인됨).forEach(function (사람) {
-      이름칸[순번].textContent = 사람.이름;
-      순번++;
-    });
+    대기.concat(승인됨).forEach(function (사람, i) { 이름칸[i].textContent = 사람.이름; });
     box.querySelectorAll('button[data-act]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var act = btn.getAttribute('data-act');
         var i = Number(btn.getAttribute('data-i'));
         var 대상 = act === '승인' || act === '거절' ? 대기[i] : 승인됨[i];
-        var 접두 = act === '승인' ? 'w' + i + '-' : 'a' + i + '-';
+        var 접두 = (act === '승인' ? 'w' : 'a') + i + '-';
+        var 문장 = {
+          '승인': 대상.이름 + ' 님의 가입을 승인할까요?',
+          '거절': 대상.이름 + ' 님의 신청을 거절할까요?',
+          '화면 권한': 대상.이름 + ' 님의 화면 권한을 바꿀까요?',
+          '삭제': 대상.이름 + ' 님을 삭제할까요? 삭제하면 로그인할 수 없습니다.'
+        }[act];
+        if (!확인창(문장)) return;
         var data = { 이름: 대상.이름 };
         if (act === '승인' || act === '화면 권한') data.화면 = 고른화면(접두);
         요청(act, data).then(function () { 승인그리기(); }).catch(function (e2) {
-          document.getElementById('approveErr').textContent = e2.message || '처리하지 못했습니다.';
+          var err = document.getElementById('approveErr');
+          if (err) err.textContent = e2.message || '처리하지 못했습니다. 다시 눌러 주세요.';
         });
       });
     });
   }
 
   if (API_URL && 토큰()) {
-    요청('메인').then(function (res) {
-      메인그리기(res.이름, res.관리자);
-    }).catch(function () {
+    요청('메인').then(메인그리기).catch(function () {
       토큰저장('');
       로그인그리기('');
     });
