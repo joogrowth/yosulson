@@ -45,6 +45,16 @@ var 사람 = (function () {
     };
   }
 
+  function 표식만들기(소금) {
+    var s = String(소금 || '');
+    var n = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      n ^= s.charCodeAt(i);
+      n = Math.imul(n, 16777619);
+    }
+    return (n >>> 0).toString(16);
+  }
+
   function 자리(목록, 이름) {
     for (var i = 0; i < 목록.length; i++) {
       if (목록[i].이름 === 이름) return i;
@@ -67,13 +77,18 @@ var 사람 = (function () {
     var 이름 = 정리(요청.이름);
     if (요청.종류 === '찾기' || 요청.종류 === '공개') {
       if (관리자인가(이름)) {
-        return {
+        var 관리자답 = {
           있음: true,
           관리자: true,
           이름: 'admin',
           화면: 화면후보.slice(),
           상태: '승인'
         };
+        if (요청.종류 === '찾기') {
+          var 관리자소금 = 의존.관리자소금 ? 의존.관리자소금() : '';
+          관리자답.표식 = 표식만들기(관리자소금);
+        }
+        return 관리자답;
       }
       var at = 자리(목록, 이름);
       if (at < 0) return { 있음: false };
@@ -85,7 +100,8 @@ var 사람 = (function () {
         해시: 기록.해시,
         소금: 기록.소금,
         화면: 화면정리(기록.화면),
-        상태: 기록.상태
+        상태: 기록.상태,
+        표식: 표식만들기(기록.소금)
       };
     }
 
