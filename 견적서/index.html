@@ -24,6 +24,7 @@ body{
   padding:16px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px));
 }
 .wrap{width:100%;max-width:520px;margin:4vh auto 0}
+.wrap.wide{max-width:760px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
 h1{font-size:22px;margin:0}
 .where{margin:0;font-size:15px;font-weight:700}
@@ -32,10 +33,11 @@ h2{font-size:16px;margin:8px 0 0}
 .note{margin:0;color:var(--muted);font-size:14px}
 .field{display:flex;flex-direction:column;gap:6px}
 label{font-size:14px;color:var(--muted)}
-input[type=text],input[type=password]{
+input[type=text],input[type=password],input[type=number],textarea,select{
   display:block;width:100%;font:inherit;color:var(--fg);background:var(--box);
   border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;
 }
+textarea{min-height:88px;resize:vertical}
 input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .btn{
@@ -59,6 +61,10 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .btns .btn{flex:1}
 ul.screens{margin:0;padding-left:1.2em}
 ul.screens li{margin:4px 0}
+.item{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mini{min-height:40px;padding:6px 10px;font-size:14px}
+@media (max-width:640px){.pair{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -302,6 +308,379 @@ ul.screens li{margin:4px 0}
     });
   }
 
+  var 분류순서 = ['빵','밥','국','죽','요리','핑거','안주','샐러드','사이드','디저트','과일','음료','서비스'];
+  var 견적편집 = null;
+
+  function 기본구성() {
+    return [{ 분류: '빵', 이름: '' }, { 분류: '밥', 이름: '' }, { 분류: '요리', 이름: '' }, { 분류: '요리', 이름: '' }];
+  }
+
+  function 빈견적() {
+    return {
+      내부번호: '', 상태: '진행중', 읽기전용: false, 이력: [],
+      내용: {
+        머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 메모: '' },
+        품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
+        자유줄: [], 아래글: '', 부가세: '10'
+      }
+    };
+  }
+
+  function 구성정리(목록) {
+    return (목록 || []).map(function (값) {
+      if (값 && typeof 값 === 'object') return { 분류: 값.분류 || '', 이름: 값.이름 || '' };
+      return { 분류: '', 이름: String(값 || '') };
+    });
+  }
+
+  function 금액미리보기(내용) {
+    var 공급 = 0;
+    (내용.품목 || []).forEach(function (품목) { 공급 += (Number(품목.수량) || 0) * (Number(품목.단가) || 0); });
+    (내용.자유줄 || []).forEach(function (줄) { 공급 += Number(줄.금액) || 0; });
+    var 방식 = 내용.부가세 || '10';
+    var 세액 = 방식 === '없음' ? null : (방식 === '0' ? 0 : (공급 < 0 ? -1 : 1) * Math.round(Math.abs(공급 * 0.1)));
+    return { 공급가액: 공급, 세액: 세액, 최종금액: 공급 + (세액 == null ? 0 : 세액) };
+  }
+
+  function 칸(라벨, 값, 바꾸기, 잠금, 종류) {
+    var 묶음 = document.createElement('label');
+    묶음.className = 'field';
+    var 이름 = document.createElement('span');
+    이름.textContent = 라벨;
+    var 입력 = document.createElement(종류 === '긴글' ? 'textarea' : 'input');
+    if (종류 !== '긴글') 입력.type = 종류 || 'text';
+    입력.value = 값 == null ? '' : String(값);
+    입력.disabled = !!잠금;
+    입력.addEventListener('input', function () { 바꾸기(입력.value); });
+    묶음.appendChild(이름);
+    묶음.appendChild(입력);
+    return 묶음;
+  }
+
+  function 견적목록그리기() {
+    app.className = 'wrap wide';
+    자정예약();
+    app.innerHTML = '<section class="card">' + 머리('견적서') +
+      '<p class="err" id="listErr" role="alert"></p><div id="quoteList"></div>' +
+      '<button class="btn" id="newQuote" type="button">새 견적서</button>' +
+      '<button class="btn sub" id="listBack" type="button">메인으로</button></section>';
+    document.getElementById('newQuote').addEventListener('click', function () { 견적화면(빈견적()); });
+    document.getElementById('listBack').addEventListener('click', function () {
+      app.className = 'wrap';
+      요청('메인').then(메인그리기).catch(function (e2) {
+        if (세션풀림(e2)) return;
+        if (e2 && e2.code === 'network') 연결실패그리기();
+      });
+    });
+    요청('견적 목록').then(function (res) {
+      var 상자 = document.getElementById('quoteList');
+      var 목록 = res.목록 || [];
+      if (!목록.length) {
+        var 없음 = document.createElement('p');
+        없음.className = 'note';
+        없음.textContent = '저장된 견적서가 없습니다.';
+        상자.appendChild(없음);
+        return;
+      }
+      목록.forEach(function (행) {
+        var 단추 = document.createElement('button');
+        단추.type = 'button';
+        단추.className = 'btn sub';
+        단추.textContent = [행.견적번호 || '번호 없음', 행.고객 || '고객 없음', 행.상태 || '', 행.수정시각 || ''].join(' · ');
+        단추.addEventListener('click', function () {
+          요청('견적 열기', { 내부번호: 행.내부번호 }).then(function (연) {
+            견적화면({ 내부번호: 연.내부번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 빈견적().내용 });
+          }).catch(function (e2) {
+            if (세션풀림(e2)) return;
+            document.getElementById('listErr').textContent = (e2 && e2.message) || '열지 못했습니다.';
+          });
+        });
+        상자.appendChild(단추);
+      });
+    }).catch(function (e2) {
+      if (세션풀림(e2)) return;
+      var 곳 = document.getElementById('listErr');
+      if (곳) 곳.textContent = (e2 && e2.message) || '목록을 불러오지 못했습니다.';
+    });
+  }
+
+  function 견적화면(자료) {
+    자료.내용 = 자료.내용 || 빈견적().내용;
+    자료.내용.품목 = (자료.내용.품목 || []).map(function (품목) {
+      return { 내용: 품목.내용 || '', 제품구성: 구성정리(품목.제품구성), 수량: 품목.수량, 단가: 품목.단가 };
+    });
+    if (!자료.내용.품목.length) 자료.내용.품목 = 빈견적().내용.품목;
+    견적편집 = 자료;
+    app.className = 'wrap wide';
+    자정예약();
+    app.innerHTML = '<section class="card">' + 머리('견적서') +
+      '<p class="err" id="quoteErr" role="alert"></p>' +
+      '<div id="quoteHead"></div><div id="quoteItems"></div><div id="quoteFree"></div>' +
+      '<div id="quoteFoot"></div><p class="who" id="quoteMoney"></p><div id="quoteHistory"></div>' +
+      '<div class="btns" id="quoteActions"></div></section>';
+    견적머리그리기();
+    견적품목그리기();
+    견적자유그리기();
+    견적아래그리기();
+    견적이력그리기();
+    견적금액그리기();
+  }
+
+  function 견적머리그리기() {
+    var 머리값 = 견적편집.내용.머리;
+    var 잠금 = 견적편집.읽기전용;
+    var 상자 = document.getElementById('quoteHead');
+    상자.textContent = '';
+    [['고객명','고객 이름'],['행사일자','행사일자'],['행사장소','행사장소'],['도착시간','도착시간'],['행사시간시작','행사시간 시작'],['행사시간끝','행사시간 끝'],['연락처','연락처'],['인원','인원'],['메모','메모']].forEach(function (칸정보) {
+      상자.appendChild(칸(칸정보[1], 머리값[칸정보[0]], function (값) {
+        머리값[칸정보[0]] = 값;
+      }, 잠금, 칸정보[0] === '메모' ? '긴글' : 'text'));
+    });
+  }
+
+  function 견적품목그리기() {
+    var 상자 = document.getElementById('quoteItems');
+    상자.textContent = '';
+    var 잠금 = 견적편집.읽기전용;
+    견적편집.내용.품목.forEach(function (품목, index) {
+      var 카드 = document.createElement('div');
+      카드.className = 'item';
+      카드.appendChild(칸('내용', 품목.내용, function (값) { 품목.내용 = 값; }, 잠금, '긴글'));
+      var 구성상자 = document.createElement('div');
+      품목.제품구성.forEach(function (구성, ci) {
+        var 줄 = document.createElement('div');
+        줄.className = 'pair';
+        var 분류 = document.createElement('input');
+        분류.type = 'text';
+        분류.value = 구성.분류;
+        분류.disabled = true;
+        var 이름 = document.createElement('input');
+        이름.type = 'text';
+        이름.value = 구성.이름;
+        이름.placeholder = '메뉴 이름';
+        이름.disabled = 잠금;
+        이름.addEventListener('input', function () { 구성.이름 = 이름.value; });
+        줄.appendChild(분류);
+        줄.appendChild(이름);
+        if (!잠금) {
+          var 빼기 = document.createElement('button');
+          빼기.type = 'button';
+          빼기.className = 'btn sub mini';
+          빼기.textContent = '빼기';
+          빼기.addEventListener('click', function () {
+            품목.제품구성.splice(ci, 1);
+            견적품목그리기();
+          });
+          줄.appendChild(빼기);
+        }
+        구성상자.appendChild(줄);
+      });
+      카드.appendChild(구성상자);
+      if (!잠금) {
+        분류순서.forEach(function (분류명) {
+          var 추가 = document.createElement('button');
+          추가.type = 'button';
+          추가.className = 'btn sub mini';
+          추가.textContent = '+ 추가 ' + 분류명;
+          추가.addEventListener('click', function () {
+            품목.제품구성.push({ 분류: 분류명, 이름: '' });
+            견적품목그리기();
+          });
+          카드.appendChild(추가);
+        });
+      }
+      var 수량줄 = document.createElement('div');
+      수량줄.className = 'pair';
+      수량줄.appendChild(칸('수량', 품목.수량, function (값) { 품목.수량 = 값; 견적금액그리기(); }, 잠금, 'number'));
+      수량줄.appendChild(칸('단가', 품목.단가, function (값) { 품목.단가 = 값; 견적금액그리기(); }, 잠금, 'number'));
+      카드.appendChild(수량줄);
+      if (!잠금 && 견적편집.내용.품목.length > 1) {
+        var 삭제 = document.createElement('button');
+        삭제.type = 'button';
+        삭제.className = 'btn sub';
+        삭제.textContent = '품목 삭제';
+        삭제.addEventListener('click', function () {
+          견적편집.내용.품목.splice(index, 1);
+          견적품목그리기();
+          견적금액그리기();
+        });
+        카드.appendChild(삭제);
+      }
+      상자.appendChild(카드);
+    });
+    if (!잠금) {
+      var 더 = document.createElement('button');
+      더.type = 'button';
+      더.className = 'btn sub';
+      더.textContent = '품목 추가';
+      더.addEventListener('click', function () {
+        견적편집.내용.품목.push({ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' });
+        견적품목그리기();
+      });
+      상자.appendChild(더);
+    }
+  }
+
+  function 견적자유그리기() {
+    var 상자 = document.getElementById('quoteFree');
+    상자.textContent = '';
+    var 잠금 = 견적편집.읽기전용;
+    (견적편집.내용.자유줄 || []).forEach(function (줄, index) {
+      var 카드 = document.createElement('div');
+      카드.className = 'item';
+      카드.appendChild(칸('이름', 줄.이름, function (값) { 줄.이름 = 값; }, 잠금, 'text'));
+      var 쌍 = document.createElement('div');
+      쌍.className = 'pair';
+      쌍.appendChild(칸('수량', 줄.수량, function (값) { 줄.수량 = 값; }, 잠금, 'text'));
+      쌍.appendChild(칸('금액', 줄.금액, function (값) { 줄.금액 = 값; 견적금액그리기(); }, 잠금, 'number'));
+      카드.appendChild(쌍);
+      if (!잠금) {
+        var 삭제 = document.createElement('button');
+        삭제.type = 'button';
+        삭제.className = 'btn sub mini';
+        삭제.textContent = '줄 삭제';
+        삭제.addEventListener('click', function () {
+          견적편집.내용.자유줄.splice(index, 1);
+          견적자유그리기();
+          견적금액그리기();
+        });
+        카드.appendChild(삭제);
+      }
+      상자.appendChild(카드);
+    });
+    if (!잠금) {
+      var 추가 = document.createElement('button');
+      추가.type = 'button';
+      추가.className = 'btn sub';
+      추가.textContent = '예약금·할인 줄 추가';
+      추가.addEventListener('click', function () {
+        견적편집.내용.자유줄.push({ 이름: '', 수량: '', 금액: '' });
+        견적자유그리기();
+      });
+      상자.appendChild(추가);
+    }
+  }
+
+  function 견적아래그리기() {
+    var 상자 = document.getElementById('quoteFoot');
+    상자.textContent = '';
+    var 잠금 = 견적편집.읽기전용;
+    상자.appendChild(칸('아래 글', 견적편집.내용.아래글, function (값) { 견적편집.내용.아래글 = 값; }, 잠금, '긴글'));
+    var 묶음 = document.createElement('label');
+    묶음.className = 'field';
+    var 이름 = document.createElement('span');
+    이름.textContent = '부가세';
+    var 선택 = document.createElement('select');
+    선택.disabled = 잠금;
+    [['10','세액 10%'],['없음','세액 줄 없음'],['0','세액 0원 표시']].forEach(function (옵션) {
+      var 항 = document.createElement('option');
+      항.value = 옵션[0];
+      항.textContent = 옵션[1];
+      if ((견적편집.내용.부가세 || '10') === 옵션[0]) 항.selected = true;
+      선택.appendChild(항);
+    });
+    선택.addEventListener('change', function () { 견적편집.내용.부가세 = 선택.value; 견적금액그리기(); });
+    묶음.appendChild(이름);
+    묶음.appendChild(선택);
+    상자.appendChild(묶음);
+  }
+
+  function 견적금액그리기() {
+    var 돈 = 금액미리보기(견적편집.내용);
+    var 곳 = document.getElementById('quoteMoney');
+    곳.textContent = '공급가액 ' + 돈.공급가액 + (돈.세액 == null ? '' : ' · 세액 ' + 돈.세액) + ' · 최종금액 ' + 돈.최종금액;
+    var 동작 = document.getElementById('quoteActions');
+    동작.textContent = '';
+    function 단추(글, 클래스, 일) {
+      var 버튼 = document.createElement('button');
+      버튼.type = 'button';
+      버튼.className = 클래스;
+      버튼.textContent = 글;
+      버튼.addEventListener('click', 일);
+      동작.appendChild(버튼);
+    }
+    if (!견적편집.읽기전용) {
+      단추('진행중으로 저장', 'btn', function () { 견적저장('진행중'); });
+      단추('최종확정', 'btn', function () { 견적저장('최종확정'); });
+    }
+    단추('목록', 'btn sub', 견적목록그리기);
+  }
+
+  function 견적저장(상태) {
+    var 머리값 = 견적편집.내용.머리;
+    if (!String(머리값.도착시간 || '').trim() || !String(머리값.행사시간시작 || '').trim()) {
+      document.getElementById('quoteErr').textContent = '도착시간과 행사시간 시작을 입력해 주세요.';
+      return;
+    }
+    요청('견적 저장', { 내부번호: 견적편집.내부번호, 상태: 상태, 내용: 견적편집.내용 }).then(function (res) {
+      견적편집.내부번호 = res.내부번호;
+      견적편집.상태 = res.상태;
+      견적편집.읽기전용 = false;
+      요청('견적 열기', { 내부번호: res.내부번호 }).then(function (연) {
+        견적화면({ 내부번호: 연.내부번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 견적편집.내용 });
+      });
+    }).catch(function (e2) {
+      if (세션풀림(e2)) return;
+      document.getElementById('quoteErr').textContent = (e2 && e2.message) || '저장하지 못했습니다.';
+    });
+  }
+
+  function 견적이력그리기() {
+    var 상자 = document.getElementById('quoteHistory');
+    상자.textContent = '';
+    (견적편집.이력 || []).forEach(function (행) {
+      var 줄 = document.createElement('div');
+      줄.className = 'btns';
+      var 글 = document.createElement('p');
+      글.className = 'note';
+      글.textContent = 'v' + 행.버전 + ' · ' + (행.상태 || '') + (행.보냄 ? ' · 보냄' : '') + (행.최종 ? ' · 최종' : '') + ' · ' + (행.저장시각 || '');
+      상자.appendChild(글);
+      var 보기 = document.createElement('button');
+      보기.type = 'button';
+      보기.className = 'btn sub mini';
+      보기.textContent = '보기';
+      보기.addEventListener('click', function () {
+        요청('견적 이력', { 내부번호: 견적편집.내부번호, 버전: 행.버전 }).then(function (res) {
+          견적화면({ 내부번호: 견적편집.내부번호, 상태: 견적편집.상태, 읽기전용: true, 보는버전: res.버전, 이력: 견적편집.이력, 내용: res.내용 });
+        }).catch(function (e2) {
+          if (!세션풀림(e2)) document.getElementById('quoteErr').textContent = (e2 && e2.message) || '열지 못했습니다.';
+        });
+      });
+      줄.appendChild(보기);
+      if (!행.보냄) {
+        var 보냄 = document.createElement('button');
+        보냄.type = 'button';
+        보냄.className = 'btn sub mini';
+        보냄.textContent = '보냄';
+        보냄.addEventListener('click', function () {
+          요청('견적 보냄', { 내부번호: 견적편집.내부번호, 버전: 행.버전 }).then(function () {
+            요청('견적 열기', { 내부번호: 견적편집.내부번호 }).then(function (연) {
+              견적화면({ 내부번호: 연.내부번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 });
+            });
+          }).catch(function (e2) {
+            if (!세션풀림(e2)) document.getElementById('quoteErr').textContent = (e2 && e2.message) || '표시하지 못했습니다.';
+          });
+        });
+        줄.appendChild(보냄);
+      }
+      var 되돌림 = document.createElement('button');
+      되돌림.type = 'button';
+      되돌림.className = 'btn sub mini';
+      되돌림.textContent = '되돌리기';
+      되돌림.addEventListener('click', function () {
+        요청('견적 되돌리기', { 내부번호: 견적편집.내부번호, 버전: 행.버전 }).then(function (res) {
+          요청('견적 열기', { 내부번호: res.내부번호 || 견적편집.내부번호 }).then(function (연) {
+            견적화면({ 내부번호: 연.내부번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 });
+          });
+        }).catch(function (e2) {
+          if (!세션풀림(e2)) document.getElementById('quoteErr').textContent = (e2 && e2.message) || '되돌리지 못했습니다.';
+        });
+      });
+      줄.appendChild(되돌림);
+      상자.appendChild(줄);
+    });
+  }
+
   function 메인그리기(res) {
     var 화면 = (res && res.화면) || [];
     var 목록 = 화면.length ? '<ul class="screens">' + 화면.map(function (이름) {
@@ -315,6 +694,7 @@ ul.screens li{margin:4px 0}
         '<p class="note">내가 볼 수 있는 화면</p>' +
         목록 +
         대기 +
+        (화면.indexOf('금액이 있는 견적서 화면') >= 0 ? '<button class="btn" id="quoteBtn" type="button">견적서</button>' : '') +
         (res && res.관리자 ? '<button class="btn" id="approveBtn" type="button">승인 화면</button>' : '') +
         '<button class="btn sub" id="logoutBtn" type="button">로그아웃</button>' +
       '</section>';
@@ -325,6 +705,9 @@ ul.screens li{margin:4px 0}
       토큰저장('');
       로그인그리기('');
     });
+    if (화면.indexOf('금액이 있는 견적서 화면') >= 0) {
+      document.getElementById('quoteBtn').addEventListener('click', 견적목록그리기);
+    }
     if (res && res.관리자) {
       document.getElementById('approveBtn').addEventListener('click', function () { 승인그리기(); });
     }
