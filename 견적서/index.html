@@ -18,26 +18,33 @@
   }
 }
 *{box-sizing:border-box}
-html,body{margin:0}
+html,body{margin:0;max-width:100%}
 body{
   background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.5;
-  padding:16px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px));
+  padding:8px 16px 16px;
 }
-.wrap{width:100%;max-width:520px;margin:4vh auto 0}
-.wrap.wide{max-width:760px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
+.wrap{width:100%;max-width:720px;margin:0 auto;min-width:0}
+.wrap.wide{max-width:720px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;height:48px;min-width:0}
+.topbar h1{font-size:16px;line-height:1.2;margin:0;white-space:nowrap}
+.topbar .where{margin:0;font-size:13px;font-weight:700;white-space:nowrap;min-width:0}
 h1{font-size:22px;margin:0}
 .where{margin:0;font-size:15px;font-weight:700}
 h2{font-size:16px;margin:8px 0 0}
 .who{margin:0;font-size:18px;font-weight:700}
 .note{margin:0;color:var(--muted);font-size:14px}
-.field{display:flex;flex-direction:column;gap:6px}
-label{font-size:14px;color:var(--muted)}
-input[type=text],input[type=password],input[type=number],textarea,select{
-  display:block;width:100%;font:inherit;color:var(--fg);background:var(--box);
-  border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field > span{font-size:13px;color:var(--muted);line-height:1.2}
+label{font-size:13px;color:var(--muted)}
+input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],textarea,select{
+  display:block;width:100%;max-width:100%;min-width:0;font:inherit;font-size:16px;color:var(--fg);background:var(--box);
+  border:1px solid var(--line);border-radius:10px;padding:0 12px;height:48px;min-height:48px;
+  -webkit-appearance:none;appearance:none;text-align:left;
 }
-textarea{min-height:88px;resize:vertical}
+textarea{height:88px;min-height:88px;padding:10px 12px;resize:vertical}
+input[type=date]::-webkit-date-and-time-value,
+input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
 input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .btn{
@@ -61,23 +68,42 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .btns .btn{flex:1}
 ul.screens{margin:0;padding-left:1.2em}
 ul.screens li{margin:4px 0}
-.item{border:1px dashed var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
-.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.trio{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-.menu{display:flex;gap:8px;align-items:center}
-.menu input{min-width:0}
-.menu .x{flex:0 0 44px;min-width:44px;padding:0}
-.mini{min-height:44px;padding:8px 10px;font-size:16px}
-.quote{padding-bottom:168px}
+.item{border:1px dashed var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:14px;min-width:0;background:var(--card)}
+.linehead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:13px;color:var(--muted)}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;min-width:0}
+#quoteHead{display:flex;flex-direction:column;gap:14px;min-width:0}
+.menus{display:flex;flex-direction:column;gap:8px;min-width:0}
+.menu{display:grid;grid-template-columns:56px minmax(0,1fr) 44px;gap:8px;align-items:center;min-width:0}
+.menu .cat{width:56px;font-size:14px;white-space:nowrap;color:var(--fg)}
+.menu.addrow{grid-template-columns:minmax(0,1fr) auto}
+.menu .addmenu{width:112px;padding:0 6px;white-space:nowrap;font-size:15px}
+.x{width:44px;height:44px;min-height:44px;padding:0}
+.money{height:48px;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0}
+.addline{width:100%;margin-top:12px}
+.mini{min-height:48px;height:48px;padding:0 10px;font-size:16px}
+.quote{padding-bottom:calc(148px + env(safe-area-inset-bottom))}
+.quote .card{padding:0;border:0;background:transparent;gap:12px}
 .dock{
-  position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);
-  border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));
-  display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  position:fixed;left:0;right:0;bottom:0;width:100%;z-index:20;box-sizing:border-box;
+  background:var(--card);border-top:1px solid var(--line);
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
 }
-.dock .who{font-size:15px;flex:1 1 220px}
-.dock .btns{flex:1 1 280px}
-details.more{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
-details.more summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+.dock-sum{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;min-width:0}
+.dock-sub{margin:0;font-size:13px;color:var(--muted);min-width:0}
+.dock-total{margin:0;font-size:18px;font-weight:700;min-width:0}
+.dock-actions{display:grid;grid-template-columns:1.3fr 1fr 0.7fr;gap:8px;margin-top:8px;min-width:0}
+.dock-actions .btn{min-width:0;white-space:nowrap;height:48px;font-size:15px;padding:0 6px}
+#quoteList{display:flex;flex-direction:column;gap:8px;min-width:0}
+#quoteList .btn{width:100%;height:auto;min-height:48px;white-space:normal;text-align:left;line-height:1.35}
+.quote .btns{flex-wrap:wrap;min-width:0}
+.quote .btns .btn{min-width:0}
+details.more{border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);min-width:0}
+details.more summary{height:48px;min-height:48px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-weight:700;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:'▾'}
+details.more[open] summary::after{content:'▴'}
+details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:12px;min-width:0}
 </style>
 </head>
 <body>
@@ -162,7 +188,7 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
     return err;
   }
   function 머리(화면이름) {
-    return '<h1>견적서 프로그램</h1><p class="where">지금 화면: ' + 화면이름 + '</p>';
+    return '<header class="topbar"><h1>견적서 프로그램</h1><p class="where">지금 화면: ' + 화면이름 + '</p></header>';
   }
 
   /* 서버로 나가는 입구는 이 함수 하나다. */
@@ -362,6 +388,7 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
     이름.textContent = 라벨;
     var 입력 = document.createElement(종류 === '긴글' ? 'textarea' : 'input');
     if (종류 !== '긴글') 입력.type = 종류 || 'text';
+    if (종류 === 'number') 입력.inputMode = 'numeric';
     입력.value = 입력값(종류, 값);
     입력.disabled = !!잠금;
     입력.addEventListener('input', function () { 바꾸기(입력.value); });
@@ -445,7 +472,7 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
       '<p class="err" id="quoteErr" role="alert"></p>' +
       '<div id="quoteHead"></div><div id="quoteItems"></div><div id="quoteMore"></div>' +
       '<div id="quoteHistory"></div></section>' +
-      '<div class="dock"><p class="who" id="quoteMoney"></p><div class="btns" id="quoteActions"></div></div>';
+      '<div class="dock"><div class="dock-sum"><p class="dock-sub" id="quoteSub"></p><p class="dock-total" id="quoteMoney"></p></div><div class="dock-actions" id="quoteActions"></div></div>';
     견적머리그리기();
     견적품목그리기();
     견적더보기그리기();
@@ -487,6 +514,11 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
     견적편집.내용.품목.forEach(function (품목, index) {
       var 카드 = document.createElement('div');
       카드.className = 'item';
+      var 줄머리 = document.createElement('div');
+      줄머리.className = 'linehead';
+      var 줄이름 = document.createElement('span');
+      줄이름.textContent = '견적서 줄 ' + (index + 1);
+      줄머리.appendChild(줄이름);
       if (!잠금 && 견적편집.내용.품목.length > 1) {
         var 줄삭제 = document.createElement('button');
         줄삭제.type = 'button';
@@ -497,14 +529,17 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
           견적품목그리기();
           견적금액그리기();
         });
-        카드.appendChild(줄삭제);
+        줄머리.appendChild(줄삭제);
       }
+      카드.appendChild(줄머리);
       카드.appendChild(칸('내용', 품목.내용, function (값) { 품목.내용 = 값; }, 잠금, '긴글'));
       var 구성상자 = document.createElement('div');
+      구성상자.className = 'menus';
       품목.제품구성.forEach(function (구성, ci) {
         var 줄 = document.createElement('div');
         줄.className = 'menu';
         var 분류 = document.createElement('span');
+        분류.className = 'cat';
         분류.textContent = 구성.분류;
         var 이름 = document.createElement('input');
         이름.type = 'text';
@@ -530,7 +565,7 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
       카드.appendChild(구성상자);
       if (!잠금) {
         var 고르기 = document.createElement('div');
-        고르기.className = 'menu';
+        고르기.className = 'menu addrow';
         var 선택 = document.createElement('select');
         var 빈칸 = document.createElement('option');
         빈칸.value = '';
@@ -544,7 +579,7 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
         });
         var 추가 = document.createElement('button');
         추가.type = 'button';
-        추가.className = 'btn sub';
+        추가.className = 'btn sub addmenu';
         추가.textContent = '+ 메뉴 추가';
         추가.addEventListener('click', function () {
           if (!선택.value) {
@@ -568,7 +603,7 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
       var 금액이름 = document.createElement('span');
       금액이름.textContent = '금액';
       var 금액값 = document.createElement('p');
-      금액값.className = 'who';
+      금액값.className = 'money';
       금액값.setAttribute('data-line', String(index));
       금액칸.appendChild(금액이름);
       금액칸.appendChild(금액값);
@@ -579,7 +614,7 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
     if (!잠금) {
       var 더 = document.createElement('button');
       더.type = 'button';
-      더.className = 'btn sub';
+      더.className = 'btn sub addline';
       더.textContent = '+ 견적서 줄 추가';
       더.addEventListener('click', function () {
         견적편집.내용.품목.push({ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' });
@@ -601,11 +636,11 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
     제목.textContent = '더 보기';
     접기.appendChild(제목);
     var 상자 = document.createElement('div');
+    상자.className = 'inside';
     접기.appendChild(상자);
     바깥.appendChild(접기);
     var 잠금 = 견적편집.읽기전용;
     var 머리값 = 견적편집.내용.머리;
-    상자.appendChild(칸('메모', 머리값.메모, function (값) { 머리값.메모 = 값; }, 잠금, '긴글'));
     (견적편집.내용.자유줄 || []).forEach(function (줄, index) {
       var 카드 = document.createElement('div');
       카드.className = 'item';
@@ -658,16 +693,31 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
     묶음.appendChild(이름);
     묶음.appendChild(선택);
     상자.appendChild(묶음);
+    상자.appendChild(칸('메모', 머리값.메모, function (값) { 머리값.메모 = 값; }, 잠금, '긴글'));
+  }
+
+  function 쉼표(값) {
+    var 수 = Math.round(Number(값) || 0);
+    var 음수 = 수 < 0;
+    var 글 = String(Math.abs(수));
+    var 묶음 = '';
+    while (글.length > 3) {
+      묶음 = ',' + 글.slice(-3) + 묶음;
+      글 = 글.slice(0, -3);
+    }
+    return (음수 ? '-' : '') + 글 + 묶음;
   }
 
   function 견적금액그리기() {
     var 돈 = 금액미리보기(견적편집.내용);
+    var 작은 = document.getElementById('quoteSub');
     var 곳 = document.getElementById('quoteMoney');
-    곳.textContent = '공급가액 ' + 돈.공급가액 + (돈.세액 == null ? '' : ' · 세액 ' + 돈.세액) + ' · 최종금액 ' + 돈.최종금액;
+    작은.textContent = '공급가액 ' + 쉼표(돈.공급가액) + (돈.세액 == null ? '' : ' · 세액 ' + 쉼표(돈.세액));
+    곳.textContent = '최종금액 ' + 쉼표(돈.최종금액);
     var 줄금액 = document.querySelectorAll('[data-line]');
     (견적편집.내용.품목 || []).forEach(function (품목, index) {
       if (!줄금액[index]) return;
-      줄금액[index].textContent = String((Number(품목.수량) || 0) * (Number(품목.단가) || 0));
+      줄금액[index].textContent = 쉼표((Number(품목.수량) || 0) * (Number(품목.단가) || 0));
     });
     var 동작 = document.getElementById('quoteActions');
     동작.textContent = '';
@@ -680,7 +730,7 @@ details.more summary{min-height:44px;display:flex;align-items:center;cursor:poin
       동작.appendChild(버튼);
     }
     if (!견적편집.읽기전용) {
-      단추('진행중으로 저장', 'btn', function () { 견적저장('진행중'); });
+      단추('진행중으로 저장', 'btn sub', function () { 견적저장('진행중'); });
       단추('최종확정', 'btn', function () { 견적저장('최종확정'); });
     }
     단추('목록', 'btn sub', 견적목록그리기);
