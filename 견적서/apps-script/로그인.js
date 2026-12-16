@@ -20,11 +20,16 @@ var 로그인 = (function () {
     return diff === 0;
   }
 
+  function 이름정리(이름) {
+    return String(이름 == null ? '' : 이름).trim();
+  }
+
   function 입구(요청, 의존) {
     요청 = 요청 || {};
     의존 = 의존 || {};
-    var 실패 = Number(의존.실패횟수 ? 의존.실패횟수() : 0);
-    if (실패 >= 잠금횟수) return { 됨: false, 잠김: true };
+    var 이름 = 이름정리(요청.이름);
+    var 실패 = Number(의존.실패횟수 ? 의존.실패횟수(이름) : 0);
+    if (실패 >= 잠금횟수) return { 됨: false, 잠김: true, 이름: 이름 };
 
     var 찾은 = 사람.입구({ 종류: '찾기', 이름: 요청.이름 });
     var 속성값 = '';
@@ -39,9 +44,10 @@ var 로그인 = (function () {
       비밀번호.length > 0 &&
       비밀번호.length <= 비밀번호최대 &&
       글자비교(비밀번호, 속성값);
-    if (!맞음) return { 됨: false, 잠김: false };
+    if (!맞음) return { 됨: false, 잠김: false, 이름: 이름 };
     return {
       됨: true,
+      이름: 이름,
       사람: {
         이름: 찾은.이름,
         화면: (찾은.화면 || []).slice(),

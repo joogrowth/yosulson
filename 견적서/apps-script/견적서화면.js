@@ -8,10 +8,13 @@
  */
 var 견적서화면 = (function () {
   var 화면이름 = '금액이 있는 견적서 화면';
-  var 고정 = { '팀장님': true, '대표님': true };
+
+  function 고정이름(이름) {
+    return 이름 === '팀장님' || 이름 === '대표님';
+  }
 
   function 입구(사람) {
-    if (!사람 || !고정[사람.이름]) return { 열림: false };
+    if (!사람 || !고정이름(사람.이름)) return { 열림: false };
     var 검사 = 권한.입구({ 종류: '화면', 사람: 사람, 화면: 화면이름 });
     if (!검사.허용) return { 열림: false };
     return { 열림: true, 화면: 화면이름, 비어있음: true };

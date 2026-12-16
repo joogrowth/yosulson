@@ -12,7 +12,15 @@
  */
 
 var 토큰속성 = '견적서_토큰비밀';
-var 실패열쇠 = '견적서_로그인실패';
+
+function 로그인실패키(이름) {
+  var s = String(이름 == null ? '' : 이름);
+  var hex = '';
+  for (var i = 0; i < s.length; i++) {
+    hex += ('0000' + s.charCodeAt(i).toString(16)).slice(-4);
+  }
+  return ('견적서_로그인실패_' + hex).slice(0, 250);
+}
 
 function doGet() {
   return json_({ ok: true, service: '견적서' });
@@ -48,14 +56,14 @@ function 기본의존() {
       }
       return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(String(본문), 비밀));
     },
-    실패횟수: function () {
-      return Number(CacheService.getScriptCache().get(실패열쇠) || 0);
+    실패횟수: function (이름) {
+      return Number(CacheService.getScriptCache().get(로그인실패키(이름)) || 0);
     },
-    실패기록: function (n) {
-      CacheService.getScriptCache().put(실패열쇠, String(n), 600);
+    실패기록: function (이름, n) {
+      CacheService.getScriptCache().put(로그인실패키(이름), String(n), 600);
     },
-    실패지움: function () {
-      CacheService.getScriptCache().remove(실패열쇠);
+    실패지움: function (이름) {
+      CacheService.getScriptCache().remove(로그인실패키(이름));
     },
     잠시: function () {
       Utilities.sleep(800);
@@ -129,11 +137,11 @@ function 로그인처리(req, 의존) {
     return 실패응답('locked', '로그인 시도가 너무 많습니다. 10분 뒤에 다시 해 주세요.');
   }
   if (!결과.됨) {
-    var 횟수 = Number(의존.실패횟수 ? 의존.실패횟수() : 0) + 1;
-    if (의존.실패기록) 의존.실패기록(횟수);
+    var 횟수 = Number(의존.실패횟수 ? 의존.실패횟수(결과.이름) : 0) + 1;
+    if (의존.실패기록) 의존.실패기록(결과.이름, 횟수);
     if (의존.잠시) 의존.잠시();
     return 실패응답('password', '이름 또는 비밀번호가 맞지 않습니다.');
   }
-  if (의존.실패지움) 의존.실패지움();
+  if (의존.실패지움) 의존.실패지움(결과.이름);
   return { ok: true, 이름: 결과.사람.이름, 토큰: 토큰다시(결과.사람.이름, 의존) };
 }
