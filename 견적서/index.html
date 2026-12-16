@@ -112,6 +112,31 @@ ul.screens li{margin:4px 0}
     var 만료 = 토큰만료(값);
     return !만료 || 만료 <= Date.now();
   }
+  var 자정타이머 = 0;
+  function 자정해제() {
+    if (자정타이머) clearTimeout(자정타이머);
+    자정타이머 = 0;
+  }
+  function 자정로그아웃() {
+    if (!토큰() || !자정지남(토큰())) return;
+    자정해제();
+    토큰저장('');
+    로그인그리기(만료문구);
+  }
+  function 자정예약() {
+    자정해제();
+    var 남은 = 토큰만료(토큰()) - Date.now();
+    if (!토큰()) return;
+    if (남은 <= 0) {
+      자정로그아웃();
+      return;
+    }
+    자정타이머 = setTimeout(자정로그아웃, 남은);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') 자정로그아웃();
+  });
+  window.addEventListener('pageshow', function () { 자정로그아웃(); });
   function 오류(code, message) {
     var err = new Error(message);
     err.code = code;
@@ -175,6 +200,7 @@ ul.screens li{margin:4px 0}
   }
 
   function 로그인그리기(메시지) {
+    자정해제();
     app.innerHTML =
       '<form class="card" id="loginForm">' +
         머리('로그인') +
@@ -217,6 +243,7 @@ ul.screens li{margin:4px 0}
   }
 
   function 가입그리기(메시지) {
+    자정해제();
     app.innerHTML =
       '<form class="card" id="joinForm">' +
         머리('가입 신청') +
@@ -301,6 +328,7 @@ ul.screens li{margin:4px 0}
     if (res && res.관리자) {
       document.getElementById('approveBtn').addEventListener('click', function () { 승인그리기(); });
     }
+    자정예약();
   }
 
   function 화면체크(고른것, 접두) {
@@ -326,19 +354,23 @@ ul.screens li{margin:4px 0}
   }
 
   function 승인그리기() {
+    자정예약();
     app.innerHTML = '<section class="card">' + 머리('승인') +
       '<p class="err" id="approveErr" role="alert"></p><div id="approveList"></div>' +
       '<button class="btn sub" id="approveBack" type="button">메인으로</button></section>';
     document.getElementById('approveBack').addEventListener('click', function () {
       요청('메인').then(메인그리기).catch(function (e2) {
-        if (!만료면이동(e2)) 로그인그리기('');
+        if (세션풀림(e2)) return;
+        if (e2 && e2.code === 'network') 연결실패그리기();
+        else 로그인그리기('');
       });
     });
     요청('승인 목록').then(function (res) {
       승인목록그리기(res.목록 || []);
     }).catch(function (e2) {
-      if (만료면이동(e2)) return;
-      document.getElementById('approveErr').textContent = e2.message || '목록을 불러오지 못했습니다. 다시 눌러 주세요.';
+      if (세션풀림(e2)) return;
+      var err = document.getElementById('approveErr');
+      if (err) err.textContent = (e2 && e2.code === 'network') ? 연결문구 : ((e2 && e2.message) || '목록을 불러오지 못했습니다. 다시 눌러 주세요.');
     });
   }
 
@@ -383,7 +415,7 @@ ul.screens li{margin:4px 0}
         var data = { 이름: 대상.이름 };
         if (act === '승인' || act === '화면 권한') data.화면 = 고른화면(접두);
         요청(act, data).then(function () { 승인그리기(); }).catch(function (e2) {
-          if (만료면이동(e2)) return;
+          if (세션풀림(e2)) return;
           var err = document.getElementById('approveErr');
           if (err) err.textContent = e2.message || '처리하지 못했습니다. 다시 눌러 주세요.';
         });
@@ -391,21 +423,34 @@ ul.screens li{margin:4px 0}
     });
   }
 
-  function 만료면이동(e) {
-    if (!e || e.code !== 'expired') return false;
+  function 세션풀림(e) {
+    if (!e || (e.code !== 'expired' && e.code !== 'auth')) return false;
     토큰저장('');
-    로그인그리기(e.message || 만료문구);
+    로그인그리기(e.code === 'expired' ? (e.message || 만료문구) : (e.message || '다시 로그인해 주세요.'));
     return true;
+  }
+  var 연결문구 = '서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.';
+  function 연결실패그리기() {
+    자정해제();
+    app.innerHTML =
+      '<section class="card">' + 머리('로그인') +
+      '<p class="err" id="netErr" role="alert"></p>' +
+      '<button class="btn" id="retryBtn" type="button">다시 시도</button></section>';
+    document.getElementById('netErr').textContent = 연결문구;
+    document.getElementById('retryBtn').addEventListener('click', function () {
+      요청('메인').then(메인그리기).catch(세션확인실패);
+    });
+  }
+  function 세션확인실패(e2) {
+    if (세션풀림(e2)) return;
+    연결실패그리기();
   }
   var 저장된토큰 = 토큰();
   if (저장된토큰 && 자정지남(저장된토큰)) {
     토큰저장('');
     로그인그리기(만료문구);
   } else if (API_URL && 저장된토큰) {
-    요청('메인').then(메인그리기).catch(function (e2) {
-      토큰저장('');
-      로그인그리기(e2 && e2.code === 'expired' ? (e2.message || 만료문구) : '');
-    });
+    요청('메인').then(메인그리기).catch(세션확인실패);
   } else {
     로그인그리기('');
   }
