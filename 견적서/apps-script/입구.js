@@ -2,25 +2,21 @@
  * 웹 입구
  *
  * 화면은 doPost 하나만 부른다.
- * 비밀번호는 스크립트 속성에서만 읽고, 다른 블록은 각 입구로만 부른다.
- * 견적서화면 블록이 없어도 로그인과 메인은 그대로 동작한다.
+ * 다른 블록은 각 입구로만 부른다.
  *
- * 팀장님이 등록하는 스크립트 속성 (값은 코드에 없다)
- *   견적서_비밀번호_팀장님
- *   견적서_비밀번호_대표님
- * 견적서_토큰비밀은 비밀번호가 아니다. 처음 토큰을 만들 때 스크립트가 채운다.
+ * 팀장님이 한 번 등록하는 스크립트 속성 (값은 코드에 없다)
+ *   견적서_비밀번호_admin
+ * 처음 요청 때 서버가 해시로 바꾸고 이 속성은 지운다.
+ * 견적서_관리자해시, 견적서_관리자소금, 견적서_사람은 서버가 채운다.
+ * 견적서_토큰비밀은 비밀번호가 아니다.
  */
 
 var 토큰속성 = '견적서_토큰비밀';
-
-function 로그인실패키(이름) {
-  var s = String(이름 == null ? '' : 이름);
-  var hex = '';
-  for (var i = 0; i < s.length; i++) {
-    hex += ('0000' + s.charCodeAt(i).toString(16)).slice(-4);
-  }
-  return ('견적서_로그인실패_' + hex).slice(0, 250);
-}
+var 사람속성 = '견적서_사람';
+var 관리자원문 = '견적서_비밀번호_admin';
+var 관리자해시 = '견적서_관리자해시';
+var 관리자소금 = '견적서_관리자소금';
+var 가입열쇠 = '견적서_가입횟수';
 
 function doGet() {
   return json_({ ok: true, service: '견적서' });
@@ -41,12 +37,31 @@ function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 
+function 로그인실패키(이름) {
+  var s = String(이름 == null ? '' : 이름);
+  var hex = '';
+  for (var i = 0; i < s.length; i++) {
+    hex += ('0000' + s.charCodeAt(i).toString(16)).slice(-4);
+  }
+  return ('견적서_로그인실패_' + hex).slice(0, 250);
+}
+
 function 기본의존() {
   return {
     지금: function () { return Date.now(); },
     속성읽기: function (키) {
       return PropertiesService.getScriptProperties().getProperty(키);
     },
+    속성쓰기: function (키, 값) {
+      PropertiesService.getScriptProperties().setProperty(키, String(값));
+    },
+    속성지우기: function (키) {
+      PropertiesService.getScriptProperties().deleteProperty(키);
+    },
+    해시: function (값, 소금) {
+      return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(String(값), String(소금)));
+    },
+    소금: function () { return Utilities.getUuid(); },
     서명: function (본문) {
       var props = PropertiesService.getScriptProperties();
       var 비밀 = props.getProperty(토큰속성);
@@ -65,14 +80,56 @@ function 기본의존() {
     실패지움: function (이름) {
       CacheService.getScriptCache().remove(로그인실패키(이름));
     },
-    잠시: function () {
-      Utilities.sleep(800);
-    }
+    가입횟수: function () {
+      return Number(CacheService.getScriptCache().get(가입열쇠) || 0);
+    },
+    가입기록: function (n) {
+      CacheService.getScriptCache().put(가입열쇠, String(n), 600);
+    },
+    잠시: function () { Utilities.sleep(800); }
   };
 }
 
 function 실패응답(code, message) {
   return { ok: false, error: code, message: message };
+}
+
+function 사람저장(의존) {
+  return {
+    읽기: function () { return 의존.속성읽기(사람속성); },
+    쓰기: function (글) { 의존.속성쓰기(사람속성, 글); },
+    해시: 의존.해시,
+    소금: 의존.소금,
+    횟수: 의존.가입횟수,
+    횟수기록: 의존.가입기록,
+    실패횟수: 의존.실패횟수,
+    관리자해시: function () { return 의존.속성읽기(관리자해시); },
+    관리자소금: function () { return 의존.속성읽기(관리자소금); }
+  };
+}
+
+function 관리자준비(의존) {
+  var 원문 = 의존.속성읽기(관리자원문);
+  var 해시 = 의존.속성읽기(관리자해시);
+  if (원문 && !해시) {
+    var 만든 = 비밀번호.입구({
+      종류: '만들기',
+      값: 원문,
+      해시함수: 의존.해시,
+      소금함수: 의존.소금
+    });
+    if (만든.됨) {
+      의존.속성쓰기(관리자해시, 만든.해시);
+      의존.속성쓰기(관리자소금, 만든.소금);
+    }
+  }
+  if (원문) 의존.속성지우기(관리자원문);
+}
+
+function 사람찾기(의존, 이름) {
+  var 공개 = 사람.입구({ 종류: '공개', 이름: 이름 }, 사람저장(의존));
+  if (!공개.있음 || 공개.상태 !== '승인') return { 있음: false };
+  return 공개;
 }
 
 function 토큰다시(이름, 의존) {
@@ -85,27 +142,31 @@ function 들어온사람(의존, 토큰) {
     종류: '확인',
     토큰: 토큰,
     지금: 의존.지금(),
-    서명: 의존.서명
+    서명: 의존.서명,
+    찾기: function (이름) { return 사람찾기(의존, 이름); }
   });
   if (!세션결과.됨) return null;
-  return {
-    이름: 세션결과.사람.이름,
-    화면: 세션결과.사람.화면,
-    권한부여: !!세션결과.사람.권한부여
-  };
+  return 세션결과.사람;
 }
 
 function 처리(req, 의존) {
   req = req || {};
   의존 = 의존 || {};
+  관리자준비(의존);
   var action = String(req.action || '');
   if (action === '로그인') return 로그인처리(req, 의존);
+  if (action === '가입 신청') return 가입처리(req, 의존);
 
   var 사람기록 = 들어온사람(의존, req.토큰);
   if (!사람기록) return 실패응답('auth', '로그인이 필요합니다.');
 
   if (action === '메인') {
-    return { ok: true, 이름: 사람기록.이름, 토큰: 토큰다시(사람기록.이름, 의존) };
+    return {
+      ok: true,
+      이름: 사람기록.이름,
+      관리자: 사람기록.이름 === 'admin',
+      토큰: 토큰다시(사람기록.이름, 의존)
+    };
   }
   if (action === '금액이 있는 견적서 화면') {
     if (typeof 견적서화면 === 'undefined') return 실패응답('error', '요청을 처리하지 못했습니다.');
@@ -119,11 +180,21 @@ function 처리(req, 의존) {
       토큰: 토큰다시(사람기록.이름, 의존)
     };
   }
-  if (action === '권한부여') {
-    if (typeof 권한 === 'undefined') return 실패응답('error', '요청을 처리하지 못했습니다.');
-    var 부여 = 권한.입구({ 종류: '부여', 사람: 사람기록 });
-    if (!부여.허용) return 실패응답('forbidden', '권한 부여는 팀장님만 할 수 있습니다.');
-    return 실패응답('later', '이번 단계에는 권한을 바꾸는 일이 없습니다.');
+  if (action === '승인 목록' || action === '승인' || action === '거절' || action === '화면 권한' || action === '삭제') {
+    if (typeof 승인 === 'undefined') return 실패응답('error', '요청을 처리하지 못했습니다.');
+    var 종류 = action === '승인 목록' ? '목록' : (action === '화면 권한' ? '화면' : action);
+    var 결과 = 승인.입구({
+      종류: 종류,
+      사람: 사람기록,
+      이름: req.이름,
+      화면: req.화면
+    }, 사람저장(의존));
+    if (!결과.됨 && 결과.이유 === 'forbidden') return 실패응답('forbidden', '관리자만 할 수 있습니다.');
+    if (!결과.됨) return 실패응답('bad', '처리할 수 없습니다.');
+    var 응답 = { ok: true, 토큰: 토큰다시(사람기록.이름, 의존) };
+    if (결과.목록) 응답.목록 = 결과.목록;
+    if (결과.사람) 응답.사람 = 결과.사람;
+    return 응답;
   }
   return 실패응답('bad', '알 수 없는 요청입니다.');
 }
@@ -131,11 +202,10 @@ function 처리(req, 의존) {
 function 로그인처리(req, 의존) {
   var 결과 = 로그인.입구(
     { 이름: req.이름, 비밀번호: req.비밀번호 },
-    { 속성읽기: 의존.속성읽기, 실패횟수: 의존.실패횟수 }
+    사람저장(의존)
   );
-  if (결과.잠김) {
-    return 실패응답('locked', '로그인 시도가 너무 많습니다. 10분 뒤에 다시 해 주세요.');
-  }
+  if (결과.잠김) return 실패응답('locked', '로그인 시도가 너무 많습니다. 10분 뒤에 다시 해 주세요.');
+  if (결과.대기) return 실패응답('pending', '승인 대기입니다.');
   if (!결과.됨) {
     var 횟수 = Number(의존.실패횟수 ? 의존.실패횟수(결과.이름) : 0) + 1;
     if (의존.실패기록) 의존.실패기록(결과.이름, 횟수);
@@ -143,5 +213,25 @@ function 로그인처리(req, 의존) {
     return 실패응답('password', '이름 또는 비밀번호가 맞지 않습니다.');
   }
   if (의존.실패지움) 의존.실패지움(결과.이름);
-  return { ok: true, 이름: 결과.사람.이름, 토큰: 토큰다시(결과.사람.이름, 의존) };
+  return {
+    ok: true,
+    이름: 결과.사람.이름,
+    관리자: !!결과.사람.관리자,
+    토큰: 토큰다시(결과.사람.이름, 의존)
+  };
+}
+
+function 가입처리(req, 의존) {
+  var 결과 = 가입.입구(
+    { 이름: req.이름, 비밀번호: req.비밀번호 },
+    사람저장(의존)
+  );
+  if (!결과.됨) {
+    if (결과.이유 === '제한') return 실패응답('limited', '신청이 너무 많습니다. 10분 뒤에 다시 해 주세요.');
+    if (결과.이유 === '중복') return 실패응답('duplicate', '이미 있는 이름입니다.');
+    if (결과.이유 === 'admin') return 실패응답('admin', '이 이름으로는 가입할 수 없습니다.');
+    if (결과.이유 === '한도') return 실패응답('full', '신청이 많아 지금은 받을 수 없습니다.');
+    return 실패응답('bad', '이름과 비밀번호를 입력해 주세요.');
+  }
+  return { ok: true, 상태: '승인대기' };
 }
