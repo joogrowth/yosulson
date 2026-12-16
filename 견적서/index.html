@@ -88,6 +88,30 @@ ul.screens li{margin:4px 0}
       else localStorage.removeItem(토큰열쇠);
     } catch (e) { /* 저장 불가 */ }
   }
+  var 만료문구 = '밤 12시가 지나 로그아웃되었습니다. 다시 로그인해 주세요.';
+  function 밤12시(시각) {
+    var 하루 = 24 * 60 * 60 * 1000;
+    var 이동 = Number(시각) + 9 * 60 * 60 * 1000;
+    var 나머지 = 이동 % 하루;
+    if (나머지 < 0) 나머지 += 하루;
+    if (나머지 === 0) return Number(시각) + 하루;
+    return Number(시각) + (하루 - 나머지);
+  }
+  function 토큰만료(값) {
+    var 글 = String(값 || '');
+    var 첫 = 글.indexOf('.');
+    var 둘째 = 첫 < 0 ? -1 : 글.indexOf('.', 첫 + 1);
+    if (둘째 <= 첫) return 0;
+    var 적힌 = Number(글.slice(첫 + 1, 둘째));
+    if (!적힌) return 0;
+    var 하루 = 24 * 60 * 60 * 1000;
+    var 그날끝 = 밤12시(적힌 - 하루);
+    return 그날끝 < 적힌 ? 그날끝 : 적힌;
+  }
+  function 자정지남(값) {
+    var 만료 = 토큰만료(값);
+    return !만료 || 만료 <= Date.now();
+  }
   function 오류(code, message) {
     var err = new Error(message);
     err.code = code;
@@ -101,6 +125,10 @@ ul.screens li{margin:4px 0}
   function 요청(action, data) {
     if (!API_URL) return Promise.reject(오류('setup', '아직 서버가 연결되지 않았습니다. 관리자에게 알려 주세요.'));
     var 비밀번호가능 = action === '로그인' || action === '가입 신청';
+    if (!비밀번호가능 && 자정지남(토큰())) {
+      토큰저장('');
+      return Promise.reject(오류('expired', 만료문구));
+    }
     var body = { action: action, 토큰: 비밀번호가능 ? '' : 토큰() };
     Object.keys(data || {}).forEach(function (k) {
       if (k === '비밀번호' && !비밀번호가능) return;
@@ -120,7 +148,7 @@ ul.screens li{margin:4px 0}
       clearTimeout(timer);
       if (res && res.토큰) 토큰저장(res.토큰);
       if (!res || !res.ok) {
-        if (res && res.error === 'auth') 토큰저장('');
+        if (res && (res.error === 'auth' || res.error === 'expired')) 토큰저장('');
         throw 오류((res && res.error) || 'error', (res && res.message) || '처리하지 못했습니다. 다시 눌러 주세요.');
       }
       return res;
@@ -302,11 +330,14 @@ ul.screens li{margin:4px 0}
       '<p class="err" id="approveErr" role="alert"></p><div id="approveList"></div>' +
       '<button class="btn sub" id="approveBack" type="button">메인으로</button></section>';
     document.getElementById('approveBack').addEventListener('click', function () {
-      요청('메인').then(메인그리기).catch(function () { 로그인그리기(''); });
+      요청('메인').then(메인그리기).catch(function (e2) {
+        if (!만료면이동(e2)) 로그인그리기('');
+      });
     });
     요청('승인 목록').then(function (res) {
       승인목록그리기(res.목록 || []);
     }).catch(function (e2) {
+      if (만료면이동(e2)) return;
       document.getElementById('approveErr').textContent = e2.message || '목록을 불러오지 못했습니다. 다시 눌러 주세요.';
     });
   }
@@ -352,6 +383,7 @@ ul.screens li{margin:4px 0}
         var data = { 이름: 대상.이름 };
         if (act === '승인' || act === '화면 권한') data.화면 = 고른화면(접두);
         요청(act, data).then(function () { 승인그리기(); }).catch(function (e2) {
+          if (만료면이동(e2)) return;
           var err = document.getElementById('approveErr');
           if (err) err.textContent = e2.message || '처리하지 못했습니다. 다시 눌러 주세요.';
         });
@@ -359,10 +391,20 @@ ul.screens li{margin:4px 0}
     });
   }
 
-  if (API_URL && 토큰()) {
-    요청('메인').then(메인그리기).catch(function () {
+  function 만료면이동(e) {
+    if (!e || e.code !== 'expired') return false;
+    토큰저장('');
+    로그인그리기(e.message || 만료문구);
+    return true;
+  }
+  var 저장된토큰 = 토큰();
+  if (저장된토큰 && 자정지남(저장된토큰)) {
+    토큰저장('');
+    로그인그리기(만료문구);
+  } else if (API_URL && 저장된토큰) {
+    요청('메인').then(메인그리기).catch(function (e2) {
       토큰저장('');
-      로그인그리기('');
+      로그인그리기(e2 && e2.code === 'expired' ? (e2.message || 만료문구) : '');
     });
   } else {
     로그인그리기('');
