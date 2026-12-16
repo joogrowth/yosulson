@@ -69,42 +69,48 @@ var 보관시트 = (function () {
       var 수 = Number(값);
       return isFinite(수) ? 수 : 값;
     }
-    var 글값 = 값 == null ? '' : String(값);
-    if (/^[=+\-@]/.test(글값)) return "'" + 글값;
-    return 글값;
+    if (값 == null) return '';
+    if (Object.prototype.toString.call(값) === '[object Date]' && !isNaN(값.getTime())) return 값.toISOString();
+    return String(값);
   }
 
   function 행값(탭, 행) {
     return 행.map(function (값, 인덱스) { return 칸값(탭, 인덱스, 값); });
   }
 
-  function 칸서식(셀, 탭, 인덱스) {
-    셀.setNumberFormat(숫자칸(탭, 인덱스) ? '0' : '@');
+  function 서식이름(탭, 인덱스) {
+    return 숫자칸(탭, 인덱스) ? '0' : '@';
   }
 
-  function 읽기행(시트) {
+  function 서식먼저(시트, 탭, 줄, 칸수) {
+    for (var i = 0; i < 칸수; i++) 시트.getRange(줄, i + 1).setNumberFormat(서식이름(탭, i));
+  }
+
+  function 읽기행(시트, 탭) {
     var 끝 = 시트.getLastRow();
     if (끝 < 2) return [];
-    return 시트.getRange(2, 1, 끝 - 1, 시트.getLastColumn()).getValues();
+    return 시트.getRange(2, 1, 끝 - 1, 시트.getLastColumn()).getValues().map(function (행) {
+      return 행.map(function (값, 인덱스) { return 칸값(탭, 인덱스, 값); });
+    });
   }
 
   function 붙이기(시트, 탭, 행) {
     var 쓸값 = 행값(탭, 행);
-    시트.appendRow(쓸값);
-    var 줄 = 시트.getLastRow();
-    for (var i = 0; i < 쓸값.length; i++) 칸서식(시트.getRange(줄, i + 1), 탭, i);
+    var 줄 = 시트.getLastRow() + 1;
+    서식먼저(시트, 탭, 줄, 쓸값.length);
+    시트.getRange(줄, 1, 1, 쓸값.length).setValues([쓸값]);
   }
 
   function 행고치기(시트, 탭, 인덱스, 행) {
     var 쓸값 = 행값(탭, 행);
-    var 범위 = 시트.getRange(인덱스 + 2, 1, 1, 쓸값.length);
-    범위.setValues([쓸값]);
-    for (var i = 0; i < 쓸값.length; i++) 칸서식(시트.getRange(인덱스 + 2, i + 1), 탭, i);
+    var 줄 = 인덱스 + 2;
+    서식먼저(시트, 탭, 줄, 쓸값.length);
+    시트.getRange(줄, 1, 1, 쓸값.length).setValues([쓸값]);
   }
 
   function 칸고치기(시트, 탭, 인덱스, 칸, 값) {
     var 셀 = 시트.getRange(인덱스 + 2, 칸 + 1);
-    칸서식(셀, 탭, 칸);
+    셀.setNumberFormat(서식이름(탭, 칸));
     셀.setValue(칸값(탭, 칸, 값));
   }
 
@@ -122,7 +128,7 @@ var 보관시트 = (function () {
         }
       },
       읽기: function (탭) {
-        return 읽기행(책.getSheetByName(탭));
+        return 읽기행(책.getSheetByName(탭), 탭);
       },
       붙이기: function (탭, 행) {
         붙이기(책.getSheetByName(탭), 탭, 행);
@@ -145,7 +151,18 @@ var 보관시트 = (function () {
   function 입구(요청) {
     요청 = 요청 || {};
     if (요청.종류 === '의존') return 의존();
-    if (요청.종류 === '글자') return 칸값(요청.탭, Number(요청.칸), 요청.값);
+    if (요청.종류 === '붙이기') {
+      붙이기(요청.시트, 요청.탭, 요청.행);
+      return { 됨: true };
+    }
+    if (요청.종류 === '행고치기') {
+      행고치기(요청.시트, 요청.탭, 요청.인덱스, 요청.행);
+      return { 됨: true };
+    }
+    if (요청.종류 === '칸고치기') {
+      칸고치기(요청.시트, 요청.탭, 요청.인덱스, 요청.칸, 요청.값);
+      return { 됨: true };
+    }
     return { 됨: false, 이유: '입력' };
   }
 
