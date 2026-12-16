@@ -1,21 +1,170 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>요술손 견적서</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>견적서 프로그램</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;background:#f7f6f2;color:#28251d;line-height:1.6}
-main{max-width:640px;margin:0 auto;padding:48px 16px}
-h1{font-size:28px;margin-bottom:8px}
-p{color:#7a7974}
+:root{
+  --bg:#f3f5f8;--card:#ffffff;--fg:#1b2430;--muted:#5a6676;--line:#d9dee6;
+  --accent:#0f766e;--accent-fg:#ffffff;--box:#f7f9fb;--danger:#b42318;
+  --font:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#10151c;--card:#19202a;--fg:#e8edf3;--muted:#9aa7b8;--line:#2b3542;
+    --accent:#2dd4bf;--accent-fg:#06201d;--box:#121820;--danger:#ff8a80;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.5;
+  padding:16px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px));
+}
+.wrap{width:100%;max-width:420px;margin:10vh auto 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:22px;margin:0}
+.who{margin:0;font-size:18px;font-weight:700}
+.field{display:flex;flex-direction:column;gap:6px}
+label{font-size:14px;color:var(--muted)}
+input{
+  display:block;width:100%;font:inherit;color:var(--fg);background:var(--box);
+  border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;
+}
+input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+button{font:inherit;cursor:pointer;touch-action:manipulation}
+.btn{
+  background:var(--accent);color:var(--accent-fg);border:0;border-radius:10px;
+  min-height:48px;font-weight:700;
+}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.sub{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.err{color:var(--danger);font-size:14px;min-height:1.3em;margin:0}
 </style>
 </head>
 <body>
-<main>
-  <h1>견적서</h1>
-  <p>입력 화면은 아직 없습니다. 작업지시서와는 연결되어 있지 않습니다.</p>
-</main>
+<div class="wrap" id="app"></div>
+<noscript>이 화면은 자바스크립트가 필요합니다.</noscript>
+<script>
+(function () {
+  'use strict';
+
+  /* API_URL: 배포한 Apps Script 웹앱의 /exec 주소. 비어 있으면 로그인 화면만 열린다.
+   * 비밀번호는 이 파일에 없다. 맞는지 확인은 웹앱이 스크립트 속성으로 한다.
+   */
+  var API_URL = '';
+  var 토큰열쇠 = '견적서_토큰';
+
+  function 토큰() {
+    try { return localStorage.getItem(토큰열쇠) || ''; } catch (e) { return ''; }
+  }
+  function 토큰저장(값) {
+    try {
+      if (값) localStorage.setItem(토큰열쇠, 값);
+      else localStorage.removeItem(토큰열쇠);
+    } catch (e) { /* 저장 불가 */ }
+  }
+  function 오류(code, message) {
+    var err = new Error(message);
+    err.code = code;
+    return err;
+  }
+
+  /* 서버로 나가는 입구는 이 함수 하나다. */
+  function 요청(action, data) {
+    if (!API_URL) return Promise.reject(오류('setup', '웹앱 주소가 아직 없습니다.'));
+    var body = { action: action, 토큰: action === '로그인' ? '' : 토큰() };
+    Object.keys(data || {}).forEach(function (k) {
+      if (k === '비밀번호' && action !== '로그인') return;
+      body[k] = data[k];
+    });
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 30000) : 0;
+    return fetch(API_URL, {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body),
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      return r.json();
+    }).then(function (res) {
+      clearTimeout(timer);
+      if (res && res.토큰) 토큰저장(res.토큰);
+      if (!res || !res.ok) {
+        if (res && res.error === 'auth') 토큰저장('');
+        throw 오류((res && res.error) || 'error', (res && res.message) || '요청을 처리하지 못했습니다.');
+      }
+      return res;
+    }, function () {
+      clearTimeout(timer);
+      throw 오류('network', '서버에 연결하지 못했습니다. 잠시 후 다시 해 주세요.');
+    });
+  }
+
+  var app = document.getElementById('app');
+
+  function 로그인그리기(메시지) {
+    app.innerHTML =
+      '<form class="card" id="loginForm">' +
+        '<h1>견적서 프로그램</h1>' +
+        '<div class="field"><label for="name">이름</label>' +
+          '<input id="name" name="name" type="text" autocomplete="username" maxlength="50"></div>' +
+        '<div class="field"><label for="pw">비밀번호</label>' +
+          '<input id="pw" name="pw" type="password" autocomplete="current-password" maxlength="200"></div>' +
+        '<p class="err" id="loginErr" role="alert"></p>' +
+        '<button class="btn" id="loginBtn" type="submit">로그인</button>' +
+      '</form>';
+    var err = document.getElementById('loginErr');
+    if (메시지) err.textContent = 메시지;
+    document.getElementById('loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var 이름 = document.getElementById('name').value.trim();
+      var 비밀번호 = document.getElementById('pw').value;
+      if (!이름 || !비밀번호) {
+        err.textContent = '이름과 비밀번호를 입력해 주세요.';
+        return;
+      }
+      var btn = document.getElementById('loginBtn');
+      btn.disabled = true;
+      요청('로그인', { 이름: 이름, 비밀번호: 비밀번호 }).then(function (res) {
+        메인그리기(res.이름);
+      }).catch(function (e2) {
+        err.textContent = e2.message || '이름 또는 비밀번호가 맞지 않습니다.';
+        var pw = document.getElementById('pw');
+        if (pw) pw.value = '';
+        if (btn) btn.disabled = false;
+      });
+    });
+  }
+
+  function 메인그리기(이름) {
+    app.innerHTML =
+      '<section class="card">' +
+        '<h1>견적서 프로그램</h1>' +
+        '<p class="who" id="who"></p>' +
+        '<button class="btn sub" id="logoutBtn" type="button">로그아웃</button>' +
+      '</section>';
+    document.getElementById('who').textContent = 이름 || '';
+    document.getElementById('logoutBtn').addEventListener('click', function () {
+      토큰저장('');
+      로그인그리기('');
+    });
+  }
+
+  if (API_URL && 토큰()) {
+    요청('메인').then(function (res) {
+      메인그리기(res.이름);
+    }).catch(function () {
+      토큰저장('');
+      로그인그리기('');
+    });
+  } else {
+    로그인그리기('');
+  }
+})();
+</script>
 </body>
 </html>
