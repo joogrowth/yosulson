@@ -57,17 +57,61 @@ var 보관시트 = (function () {
     return 새책;
   }
 
-  function 읽기행(시트) {
-    var 끝 = 시트.getLastRow();
-    if (끝 < 2) return [];
-    return 시트.getRange(2, 1, 끝 - 1, 시트.getLastColumn()).getValues();
+  function 숫자칸(탭, 인덱스) {
+    if (탭 === '견적서') return 인덱스 === 2 || 인덱스 === 3 || 인덱스 === 7;
+    if (탭 === '이력') return 인덱스 === 2;
+    return false;
   }
 
-  function 쓰기행(시트, 행들, 칸수) {
+  function 칸값(탭, 인덱스, 값) {
+    if (숫자칸(탭, 인덱스)) {
+      if (값 === '' || 값 == null) return '';
+      var 수 = Number(값);
+      return isFinite(수) ? 수 : 값;
+    }
+    if (값 == null) return '';
+    if (Object.prototype.toString.call(값) === '[object Date]' && !isNaN(값.getTime())) return 값.toISOString();
+    return String(값);
+  }
+
+  function 행값(탭, 행) {
+    return 행.map(function (값, 인덱스) { return 칸값(탭, 인덱스, 값); });
+  }
+
+  function 서식이름(탭, 인덱스) {
+    return 숫자칸(탭, 인덱스) ? '0' : '@';
+  }
+
+  function 서식먼저(시트, 탭, 줄, 칸수) {
+    for (var i = 0; i < 칸수; i++) 시트.getRange(줄, i + 1).setNumberFormat(서식이름(탭, i));
+  }
+
+  function 읽기행(시트, 탭) {
     var 끝 = 시트.getLastRow();
-    if (끝 > 1) 시트.getRange(2, 1, 끝 - 1, 칸수).clearContent();
-    if (!행들.length) return;
-    시트.getRange(2, 1, 행들.length, 칸수).setValues(행들);
+    if (끝 < 2) return [];
+    return 시트.getRange(2, 1, 끝 - 1, 시트.getLastColumn()).getValues().map(function (행) {
+      return 행.map(function (값, 인덱스) { return 칸값(탭, 인덱스, 값); });
+    });
+  }
+
+  function 붙이기(시트, 탭, 행) {
+    var 쓸값 = 행값(탭, 행);
+    var 줄 = 시트.getLastRow() + 1;
+    서식먼저(시트, 탭, 줄, 쓸값.length);
+    시트.getRange(줄, 1, 1, 쓸값.length).setValues([쓸값]);
+  }
+
+  function 행고치기(시트, 탭, 인덱스, 행) {
+    var 쓸값 = 행값(탭, 행);
+    var 줄 = 인덱스 + 2;
+    서식먼저(시트, 탭, 줄, 쓸값.length);
+    시트.getRange(줄, 1, 1, 쓸값.length).setValues([쓸값]);
+  }
+
+  function 칸고치기(시트, 탭, 인덱스, 칸, 값) {
+    var 셀 = 시트.getRange(인덱스 + 2, 칸 + 1);
+    셀.setNumberFormat(서식이름(탭, 칸));
+    셀.setValue(칸값(탭, 칸, 값));
   }
 
   function 의존() {
@@ -84,11 +128,16 @@ var 보관시트 = (function () {
         }
       },
       읽기: function (탭) {
-        return 읽기행(책.getSheetByName(탭));
+        return 읽기행(책.getSheetByName(탭), 탭);
       },
-      쓰기: function (탭, 행들) {
-        var 칸수 = 탭 === '견적서' ? 보관.견적칸.length : 보관.이력칸.length;
-        쓰기행(책.getSheetByName(탭), 행들, 칸수);
+      붙이기: function (탭, 행) {
+        붙이기(책.getSheetByName(탭), 탭, 행);
+      },
+      행고치기: function (탭, 인덱스, 행) {
+        행고치기(책.getSheetByName(탭), 탭, 인덱스, 행);
+      },
+      칸고치기: function (탭, 인덱스, 칸, 값) {
+        칸고치기(책.getSheetByName(탭), 탭, 인덱스, 칸, 값);
       },
       지금: function () {
         return Utilities.formatDate(new Date(), 'Asia/Seoul', "yyyy-MM-dd'T'HH:mm:ssXXX");
@@ -102,6 +151,18 @@ var 보관시트 = (function () {
   function 입구(요청) {
     요청 = 요청 || {};
     if (요청.종류 === '의존') return 의존();
+    if (요청.종류 === '붙이기') {
+      붙이기(요청.시트, 요청.탭, 요청.행);
+      return { 됨: true };
+    }
+    if (요청.종류 === '행고치기') {
+      행고치기(요청.시트, 요청.탭, 요청.인덱스, 요청.행);
+      return { 됨: true };
+    }
+    if (요청.종류 === '칸고치기') {
+      칸고치기(요청.시트, 요청.탭, 요청.인덱스, 요청.칸, 요청.값);
+      return { 됨: true };
+    }
     return { 됨: false, 이유: '입력' };
   }
 
