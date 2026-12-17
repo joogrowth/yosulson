@@ -80,7 +80,7 @@ ul.screens li{margin:4px 0}
 .menu.addrow{grid-template-columns:minmax(0,1fr) auto}
 .menu .addmenu{width:112px;padding:0 6px;white-space:nowrap;font-size:15px}
 .x{width:44px;height:44px;min-height:44px;padding:0}
-.money{height:48px;margin:0;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0}
+.money{height:48px;margin:0;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .addline{width:100%;margin-top:12px}
 .mini{min-height:48px;height:48px;padding:0 10px;font-size:16px}
 .quote{padding-bottom:calc(148px + env(safe-area-inset-bottom))}
@@ -96,7 +96,7 @@ ul.screens li{margin:4px 0}
 }
 .dock-sum{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;gap:4px 8px;min-width:0}
 .dock-sub{margin:0;font-size:12px;line-height:1.3;color:var(--muted);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap}
+.dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .notice{
   position:fixed;left:12px;right:12px;z-index:30;max-width:696px;margin:0 auto;
   background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
@@ -385,6 +385,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 분류순서 = ['빵','밥','국','죽','요리','핑거','안주','샐러드','사이드','디저트','과일','음료','서비스'];
   var 견적편집 = null;
 
+  // 이전 견적서를 복사할 때는 복사본이 반드시 새 저장확인표를 받아야 한다.
   function 저장표만들기() {
     var 문자 = 'abcdefghijklmnopqrstuvwxyz0123456789';
     var 글 = '';
@@ -413,12 +414,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
 
+  function 원단위(값) {
+    var 수 = Number(값);
+    if (!isFinite(수)) return 0;
+    return (수 < 0 ? -1 : 1) * Math.round(Math.abs(수));
+  }
   function 금액미리보기(내용) {
     var 공급 = 0;
-    (내용.품목 || []).forEach(function (품목) { 공급 += (Number(숫자읽기(품목.수량)) || 0) * (Number(숫자읽기(품목.단가)) || 0); });
-    (내용.자유줄 || []).forEach(function (줄) { 공급 += Number(숫자읽기(줄.금액)) || 0; });
+    (내용.품목 || []).forEach(function (품목) { 공급 += 원단위((Number(숫자읽기(품목.수량)) || 0) * (Number(숫자읽기(품목.단가)) || 0)); });
+    (내용.자유줄 || []).forEach(function (줄) { 공급 += 원단위(숫자읽기(줄.금액)); });
     var 방식 = 내용.부가세 || '10';
-    var 세액 = 방식 === '없음' ? null : (방식 === '0' ? 0 : (공급 < 0 ? -1 : 1) * Math.round(Math.abs(공급 * 0.1)));
+    var 세액 = 방식 === '없음' ? null : (방식 === '0' ? 0 : 원단위(공급 * 0.1));
     return { 공급가액: 공급, 세액: 세액, 최종금액: 공급 + (세액 == null ? 0 : 세액) };
   }
 
@@ -974,13 +980,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 돈보이기(값) {
-    var 수 = Number(값);
-    if (!isFinite(수)) 수 = 0;
-    if (Math.abs(수 - Math.round(수)) < 1e-9) return 쉼표(수);
-    var 부호 = 수 < 0 ? '-' : '';
-    var 글 = String(Math.abs(수));
-    var 점 = 글.indexOf('.');
-    return 부호 + 쉼표(Number(글.slice(0, 점))) + '.' + 글.slice(점 + 1);
+    return 쉼표(값);
   }
   function 쉼표(값) {
     var 수 = Math.round(Number(값) || 0);
@@ -1008,7 +1008,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 줄금액 = document.querySelectorAll('[data-line]');
     (견적편집.내용.품목 || []).forEach(function (품목, index) {
       if (!줄금액[index]) return;
-      줄금액[index].textContent = 돈보이기((Number(숫자읽기(품목.수량)) || 0) * (Number(숫자읽기(품목.단가)) || 0));
+      줄금액[index].textContent = 돈보이기(원단위((Number(숫자읽기(품목.수량)) || 0) * (Number(숫자읽기(품목.단가)) || 0)));
     });
     var 동작 = document.getElementById('quoteActions');
     동작.textContent = '';
