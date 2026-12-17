@@ -238,7 +238,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
-  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true };
+  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true };
   /* 서버로 나가는 입구는 이 함수 하나다. */
   function 요청(action, data, 재시도함) {
     if (!API_URL) return Promise.reject(오류('setup', '아직 서버가 연결되지 않았습니다. 관리자에게 알려 주세요.'));
@@ -1450,6 +1450,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         대기 +
         (화면.indexOf('금액이 있는 견적서 화면') >= 0 ? '<button class="btn" id="quoteBtn" type="button">견적서</button>' : '') +
         (res && res.관리자 ? '<button class="btn" id="approveBtn" type="button">승인 화면</button>' : '') +
+        (res && res.관리자 ? '<button class="btn sub" id="rawBtn" type="button">로우 읽기 시험</button>' : '') +
         '<button class="btn sub" id="logoutBtn" type="button">로그아웃</button>' +
       '</section>';
     document.getElementById('who').textContent = (res && res.이름) || '';
@@ -1470,6 +1471,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     if (res && res.관리자) {
       document.getElementById('approveBtn').addEventListener('click', function () { 승인그리기(); });
+      document.getElementById('rawBtn').addEventListener('click', function () { 로우시험그리기(); });
     }
     자정예약();
   }
@@ -1496,6 +1498,65 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return window.confirm(문장);
   }
 
+  function 로우시험그리기() {
+    안내지우기();
+    자정예약();
+    app.innerHTML = '<section class="card">' + 머리('로우 읽기 시험') +
+      '<p class="err" id="rawErr" role="alert"></p><div id="rawOut"></div>' +
+      '<button class="btn sub" id="rawBack" type="button">메인으로</button></section>';
+    document.getElementById('rawBack').addEventListener('click', function () {
+      불러오는중('메인');
+      요청('메인').then(메인그리기).catch(function (e2) {
+        if (세션풀림(e2)) return;
+        if (e2 && e2.code === 'network') 연결실패그리기();
+        else 로그인그리기('');
+      });
+    });
+    var 기다림 = document.createElement('p');
+    기다림.className = 'note';
+    기다림.textContent = '불러오는 중…';
+    document.getElementById('rawOut').appendChild(기다림);
+    요청('로우 읽기').then(function (res) {
+      로우결과그리기(res);
+    }).catch(function (e2) {
+      if (세션풀림(e2)) return;
+      var 곳 = document.getElementById('rawOut');
+      if (곳) 곳.textContent = '';
+      var 알림 = document.getElementById('rawErr');
+      if (알림) 알림.textContent = (e2 && e2.message) || '로우 시트를 읽지 못했습니다.';
+    });
+  }
+  function 로우결과그리기(res) {
+    var 곳 = document.getElementById('rawOut');
+    if (!곳) return;
+    곳.textContent = '';
+    if (!res || !res.ok) {
+      var 알림 = document.getElementById('rawErr');
+      if (알림) 알림.textContent = (res && res.message) || '로우 시트를 읽지 못했습니다.';
+      return;
+    }
+    function 제목(글) {
+      var h = document.createElement('h2');
+      h.textContent = 글;
+      곳.appendChild(h);
+    }
+    function 항목(글) {
+      var p = document.createElement('p');
+      p.className = 'note';
+      p.textContent = 글;
+      곳.appendChild(p);
+    }
+    제목('종류 목록');
+    var 종류 = res.종류 || [];
+    if (!종류.length) 항목('비어 있음');
+    종류.forEach(function (글) { 항목(글); });
+    제목('분류 목록');
+    var 분류 = res.분류 || [];
+    if (!분류.length) 항목('비어 있음');
+    분류.forEach(function (행) {
+      항목(행.분류 + ' · 메뉴 ' + 행.메뉴수);
+    });
+  }
   function 승인그리기() {
     안내지우기();
     자정예약();

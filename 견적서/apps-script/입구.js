@@ -214,8 +214,22 @@ function 처리(req, 의존) {
     if (결과.사람) 응답.사람 = 결과.사람;
     return 응답;
   }
+  if (action === '로우 읽기') return 로우읽기처리(사람기록, 의존, 입장);
   if (action.indexOf('견적 ') === 0) return 견적처리(action, req, 사람기록, 의존, 입장);
   return 실패응답('bad', '알 수 없는 요청입니다.');
+}
+
+function 로우읽기처리(사람기록, 의존, 입장) {
+  if (사람기록.이름 !== 'admin') return 실패응답('forbidden', '관리자만 이 화면을 열 수 있습니다.');
+  if (typeof 로우읽기 === 'undefined') return 실패응답('error', '요청을 처리하지 못했습니다.');
+  var 결과 = 로우읽기.입구({ 종류: '읽기' }, 의존.로우값 ? { 값읽기: 의존.로우값 } : null);
+  if (!결과.됨) return 실패응답('read', 결과.이유 || '로우 시트를 읽지 못했습니다.');
+  return {
+    ok: true,
+    종류: 결과.종류,
+    분류: 결과.분류,
+    토큰: 토큰다시(사람기록.이름, 의존, 입장.만료, 입장.표식)
+  };
 }
 
 function 견적저장소(의존) {
