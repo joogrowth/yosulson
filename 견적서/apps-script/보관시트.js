@@ -124,6 +124,7 @@ var 보관시트 = (function () {
         try {
           return 일();
         } finally {
+          SpreadsheetApp.flush();
           잠금.releaseLock();
         }
       },
