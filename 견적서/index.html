@@ -103,11 +103,17 @@ ul.screens li{margin:4px 0}
 @media (min-width:768px){
   .when4{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
-.line5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:start;min-width:0}
-.line5 .field>span{font-size:12px}
+.line5{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end;min-width:0}
+.line5 > .span2{grid-column:1 / -1}
+.line5 .field>span{display:flex;align-items:flex-end;height:1.2em;line-height:1.2;font-size:13px;white-space:nowrap}
+@media (min-width:768px){
+  .line5{grid-template-columns:minmax(8.5rem,1.1fr) minmax(16rem,2.4fr) minmax(4.5rem,0.7fr) minmax(5rem,0.8fr) minmax(6rem,0.9fr)}
+  .line5 > .span2{grid-column:auto}
+  .line5 > .kindname{grid-column:1 / -1}
+}
 .field.strong > span{font-weight:700;color:var(--fg)}
-.timerow{display:flex;align-items:center;gap:4px;min-width:0}
-.timerow select{flex:1;min-width:0;padding:0 4px}
+.timerow{display:flex;align-items:center;gap:6px;min-width:0}
+.timerow select{flex:1;min-width:0;padding:0 8px}
 .timerow .colon{flex:0 0 auto;color:var(--muted)}
 .typeadd{background:none;border:0;color:var(--muted);font-size:13px;font-weight:400;min-height:0;height:auto;padding:0;text-decoration:underline;text-align:left}
 .paybox{border:2px solid var(--accent);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--card)}
@@ -141,13 +147,14 @@ body:has(.wrap.quote){background:#f6f2ec}
 .pinknote input,.pinknote textarea{color:#d9607c;font-weight:700}
 .top2{display:flex;flex-direction:column;gap:12px;min-width:0}
 @media (min-width:768px){
-  .top2{display:grid;grid-template-columns:1fr 1fr;align-items:start}
   .fold.desk > summary{display:none}
   .dash[data-wide]{font-size:0}
   .dash[data-wide]::after{content:attr(data-wide);font-size:14px}
 }
 .fold{min-width:0}
-.fold > summary{list-style:none;cursor:pointer;font-weight:700}
+.fold > summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;cursor:pointer;font-weight:700;min-width:0}
+.foldsum{color:var(--muted);font-weight:400;font-size:13px;min-width:0;text-align:right}
+.soft h2{margin:0}
 .fold > summary::-webkit-details-marker{display:none}
 .soft{background:#fffdf9;border:1px solid #eadfd4;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .taxrow{display:flex;flex-wrap:wrap;gap:8px}
@@ -469,7 +476,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   var 분류순서 = ['빵','밥','국','죽','요리','핑거푸드','안주','샐러드','사이드','디저트','과일','음료','서비스'];
-  var 행사유형목록 = ['키즈','성인','기업','돌잔치','잔치','웨딩','파티'];
   var 로우캐시 = { 종류: [], 메뉴: [], 분류줄: [] };
   var 로우불러옴 = false;
   var 견적편집 = null;
@@ -990,9 +996,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 메모 = document.createElement('details');
     메모.className = 'fold desk soft';
     메모.open = 넓음;
-    var 메모제목 = document.createElement('summary');
-    메모제목.textContent = '눌러서 열기 ›';
-    메모.appendChild(메모제목);
+    메모.appendChild(접힌제목('상담 메모', '눌러서 열기 ›'));
     var 메모안내 = document.createElement('p');
     메모안내.className = 'note';
     메모안내.textContent = '상담 메모는 견적서에 찍히지 않습니다.';
@@ -1001,8 +1005,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     상자.appendChild(메모);
     var 위 = document.createElement('div');
     위.className = 'top2';
-    var 고객 = document.createElement('section');
-    고객.className = 'soft';
+    var 고객 = document.createElement('details');
+    고객.className = 'fold desk soft';
+    고객.open = 넓음;
+    고객.appendChild(접힌제목('고객', 머리값.고객명 || ''));
     var 고객제목 = document.createElement('h2');
     고객제목.textContent = '고객';
     고객.appendChild(고객제목);
@@ -1020,9 +1026,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 행사 = document.createElement('details');
     행사.className = 'fold desk soft';
     행사.open = 넓음;
-    var 행사제목 = document.createElement('summary');
-    행사제목.textContent = 행사요약(머리값);
-    행사.appendChild(행사제목);
+    행사.appendChild(접힌제목('행사정보', 행사요약(머리값)));
     var 행사이름 = document.createElement('h2');
     행사이름.textContent = '행사정보';
     행사.appendChild(행사이름);
@@ -1046,9 +1050,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     상자.appendChild(위);
     var 유형카드 = document.createElement('details');
     유형카드.className = 'fold soft';
-    유형카드.open = 넓음 || !머리값.행사유형;
+    유형카드.open = 넓음;
     var 유형요약 = document.createElement('summary');
-    유형요약.textContent = 예산요약(머리값);
+    var 유형글 = document.createElement('span');
+    유형글.className = 'foldsum';
+    유형글.textContent = 예산요약(머리값);
+    유형요약.appendChild(유형글);
     유형카드.appendChild(유형요약);
     var 예산줄 = document.createElement('div');
     예산줄.className = 'trio';
@@ -1088,8 +1095,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 장소 = 머리값.행사장소 || '장소';
     return [짧게, 시간, 장소].filter(Boolean).join(' · ') + ' ›';
   }
+  function 접힌제목(제목, 요약) {
+    var 줄 = document.createElement('summary');
+    var 왼쪽 = document.createElement('span');
+    왼쪽.textContent = 제목;
+    var 오른쪽 = document.createElement('span');
+    오른쪽.className = 'foldsum';
+    오른쪽.textContent = 요약;
+    줄.appendChild(왼쪽);
+    줄.appendChild(오른쪽);
+    return 줄;
+  }
   function 예산요약(머리값) {
-    return [(머리값.행사유형 || '행사유형'), (머리값.인원 ? 머리값.인원 + '명' : '인원')].join(' · ') + ' ›';
+    return (머리값.인원 ? 머리값.인원 + '명' : '인원') + ' ›';
   }
   function 줄요약(품목) {
     var 이름 = (품목.종류 || '줄') + (품목.부연 ? ' ' + 품목.부연 : '');
@@ -1212,7 +1230,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 윗줄 = document.createElement('div');
       윗줄.className = 'line5';
       var 종류묶음 = document.createElement('label');
-      종류묶음.className = 'field strong';
+      종류묶음.className = 'field strong span2';
       var 종류글 = document.createElement('span');
       종류글.textContent = '케이터링 종류';
       var 종류선택 = document.createElement('select');
@@ -1259,23 +1277,27 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       종류묶음.appendChild(종류선택);
       윗줄.appendChild(종류묶음);
       if (품목.직접 && !잠금) {
-        윗줄.appendChild(칸('종류 이름', 품목.종류, function (값) {
+        var 종류이름 = 칸('종류 이름', 품목.종류, function (값) {
           품목.종류 = 값;
           내용맞추기(품목);
-        }, 잠금, 'text'));
+        }, 잠금, 'text');
+        종류이름.classList.add('kindname');
+        윗줄.appendChild(종류이름);
       } else if (품목.직접) {
-        윗줄.appendChild(칸('종류 이름', 품목.종류, function () {}, true, 'text'));
+        var 종류잠금 = 칸('종류 이름', 품목.종류, function () {}, true, 'text');
+        종류잠금.classList.add('kindname');
+        윗줄.appendChild(종류잠금);
       }
       var 설명칸 = 칸('아래에 적는 글 (비워도 됨)', 품목.부연, function (값) {
         품목.부연 = 값;
         내용맞추기(품목);
       }, 잠금, 'text');
-      설명칸.classList.add('pinknote');
+      설명칸.classList.add('pinknote', 'span2');
       윗줄.appendChild(설명칸);
       윗줄.appendChild(칸('수량', 품목.수량, function (값) { if (값 !== null) 품목.수량 = 값; 견적금액그리기(); }, 잠금, 'number'));
       윗줄.appendChild(칸('단가', 품목.단가, function (값) { if (값 !== null) 품목.단가 = 값; 견적금액그리기(); }, 잠금, '단가'));
       var 금액칸 = document.createElement('label');
-      금액칸.className = 'field';
+      금액칸.className = 'field span2';
       var 금액이름 = document.createElement('span');
       금액이름.textContent = '금액';
       var 금액값 = document.createElement('p');
