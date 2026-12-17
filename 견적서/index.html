@@ -97,12 +97,11 @@ ul.screens li{margin:4px 0}
 .menu .cat{width:40px;font-size:14px;white-space:nowrap;color:var(--fg)}
 .sheethead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .quotemark{margin:0;font-size:13px;color:var(--muted);text-align:right}
-.headname{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:12px}
-.times3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-@media (max-width:360px){
-  .times3{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .times3 .field:first-child{grid-column:1 / -1}
-}
+.headname{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.when4{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,0.8fr));gap:4px;min-width:0}
+.when4 .field>span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.when4 input,.when4 .timeface{padding:0 4px;font-size:13px}
+.typeadd{background:none;border:0;color:var(--muted);font-size:13px;font-weight:400;min-height:0;height:auto;padding:0;text-decoration:underline;text-align:left}
 .paybox{border:2px solid var(--accent);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--card)}
 .payline{margin:0;font-size:14px}
 .paytotal{margin:0;font-size:20px;font-weight:700}
@@ -451,7 +450,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return {
       내부번호: '', 상태: '진행중', 읽기전용: false, 이력: [],
       내용: {
-        머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 메모: '', 행사유형: '' },
+        머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 담당자연락처: '', 메모: '', 행사유형: '' },
         추가유형: [],
         품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
         자유줄: [], 아래글: '', 부가세: '10', 저장확인표: 저장표만들기()
@@ -899,6 +898,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 견적화면(자료, 선택함) {
     안내지우기();
     자료.내용 = 자료.내용 || 빈견적().내용;
+    자료.내용.머리 = 머리열기(자료.내용.머리);
     자료.내용.품목 = (자료.내용.품목 || []).map(function (품목) {
       var 내용 = 품목.내용 || '';
       var 종류 = 품목.종류 || '';
@@ -993,6 +993,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (isNaN(날.getTime())) return '';
     return '일월화수목금토'[날.getDay()];
   }
+  function 머리열기(머리) {
+    머리 = 머리 || {};
+    if (머리.담당자이름 == null) 머리.담당자이름 = '';
+    if (머리.담당자연락처 == null) 머리.담당자연락처 = '';
+    return 머리;
+  }
   function 견적표기() {
     if (!견적편집.내부번호 && !견적편집.견적번호) return '새 견적서';
     return (견적편집.견적번호 || '번호 없음') + ' · ' + (견적편집.상태 || '');
@@ -1014,10 +1020,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 이름줄 = document.createElement('div');
     이름줄.className = 'headname';
     넣기(이름줄, '고객명', '고객 이름', 'text');
-    넣기(이름줄, '인원', '인원', '인원');
+    넣기(이름줄, '연락처', '연락처', 'tel');
     상자.appendChild(이름줄);
     var 날짜줄 = document.createElement('div');
-    날짜줄.className = 'pair';
+    날짜줄.className = 'when4';
     var 날짜칸 = 칸('행사일자', 머리값.행사일자, function (값) {
       머리값.행사일자 = 값;
       var 이름 = 날짜칸.querySelector('span');
@@ -1027,15 +1033,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 첫요일 = 요일글(머리값.행사일자);
     if (첫요일) 날짜칸.querySelector('span').textContent = '행사일자 (' + 첫요일 + ')';
     날짜줄.appendChild(날짜칸);
-    넣기(날짜줄, '연락처', '연락처', 'tel');
+    넣기(날짜줄, '도착시간', '도착', 'time');
+    넣기(날짜줄, '행사시간시작', '시작', 'time');
+    넣기(날짜줄, '행사시간끝', '끝', 'time');
     상자.appendChild(날짜줄);
+    var 담당줄 = document.createElement('div');
+    담당줄.className = 'pair';
+    넣기(담당줄, '담당자이름', '담당자 이름', 'text');
+    넣기(담당줄, '담당자연락처', '담당자 연락처', 'tel');
+    상자.appendChild(담당줄);
     넣기(상자, '행사장소', '행사장소', 'text');
-    var 시간줄 = document.createElement('div');
-    시간줄.className = 'times3';
-    넣기(시간줄, '도착시간', '도착', 'time');
-    넣기(시간줄, '행사시간시작', '시작', 'time');
-    넣기(시간줄, '행사시간끝', '끝', 'time');
-    상자.appendChild(시간줄);
     var 유형줄 = document.createElement('div');
     유형줄.className = 'pair';
     var 유형묶음 = document.createElement('label');
@@ -1065,11 +1072,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
     유형묶음.appendChild(유형이름);
     유형묶음.appendChild(유형선택);
-    유형줄.appendChild(유형묶음);
     if (!잠금) {
       var 유형추가 = document.createElement('button');
       유형추가.type = 'button';
-      유형추가.className = 'btn sub';
+      유형추가.className = 'typeadd';
       유형추가.textContent = '+ 유형 추가';
       유형추가.addEventListener('click', function () {
         var 입력 = document.createElement('input');
@@ -1090,8 +1096,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         입력.addEventListener('change', 넣기);
         입력.addEventListener('keydown', function (이벤트) { if (이벤트.key === 'Enter') { 이벤트.preventDefault(); 넣기(); } });
       });
-      유형줄.appendChild(유형추가);
+      유형묶음.appendChild(유형추가);
     }
+    유형줄.appendChild(유형묶음);
+    넣기(유형줄, '인원', '인원', '인원');
     상자.appendChild(유형줄);
   }
   function 내용맞추기(품목) {
@@ -1122,7 +1130,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         줄.push(메뉴.분류);
       }
     });
-    return 줄;
+    return 줄.filter(function (이름) { return 이름 !== '스프레드'; });
   }
   function 분류메뉴(분류) {
     var 목록 = [];
@@ -1219,7 +1227,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       } else if (품목.직접) {
         카드.appendChild(칸('아래에 적는 글', 품목.종류, function () {}, true, 'text'));
       }
-      카드.appendChild(칸('내용', 품목.부연, function (값) {
+      카드.appendChild(칸('종류 설명(예: 3단, 50인)', 품목.부연, function (값) {
         품목.부연 = 값;
         내용맞추기(품목);
       }, 잠금, '내용'));
