@@ -248,6 +248,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
   function 불러오는중(화면이름) {
+    안내지우기();
     app.className = 'wrap';
     var 카드 = document.createElement('section');
     카드.className = 'card';
@@ -277,6 +278,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 로그인그리기(메시지) {
+    안내지우기();
     자정해제();
     app.innerHTML =
       '<form class="card" id="loginForm">' +
@@ -320,6 +322,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 가입그리기(메시지) {
+    안내지우기();
     자정해제();
     app.innerHTML =
       '<form class="card" id="joinForm">' +
@@ -542,6 +545,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 견적목록그리기() {
+    안내지우기();
     app.className = 'wrap wide';
     자정예약();
     app.innerHTML = '<section class="card">' + 머리('견적서') +
@@ -594,6 +598,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 견적화면(자료, 선택함) {
+    안내지우기();
     자료.내용 = 자료.내용 || 빈견적().내용;
     자료.내용.품목 = (자료.내용.품목 || []).map(function (품목) {
       return { 내용: 품목.내용 || '', 제품구성: 구성정리(품목.제품구성), 수량: 품목.수량, 단가: 품목.단가 };
@@ -619,6 +624,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       초안대기 = true;
       초안묻기(초안);
     } else 초안대기 = false;
+  }
+  function 안내지우기() {
+    var 알림 = document.querySelectorAll('.notice');
+    Array.prototype.forEach.call(알림, function (카드) { 카드.remove(); });
   }
   function 화면안붙이기(카드) {
     카드.className = 'notice';
@@ -1062,6 +1071,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 메인그리기(res) {
+    안내지우기();
     var 화면 = (res && res.화면) || [];
     var 목록 = 화면.length ? '<ul class="screens">' + 화면.map(function (이름) {
       return '<li></li>';
@@ -1123,6 +1133,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 승인그리기() {
+    안내지우기();
     자정예약();
     app.innerHTML = '<section class="card">' + 머리('승인') +
       '<p class="err" id="approveErr" role="alert"></p><div id="approveList"></div>' +
@@ -1205,6 +1216,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
   var 연결문구 = '서버에 연결하지 못했습니다. 잠시 뒤 다시 눌러 주세요.';
   function 연결실패그리기() {
+    안내지우기();
     자정해제();
     app.innerHTML =
       '<section class="card">' + 머리('연결 안 됨') +
