@@ -414,18 +414,42 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
 
-  function 원단위(값) {
+  var 안전한계 = 9007199254740991;
+  function 안전수(값) {
     var 수 = Number(값);
-    if (!isFinite(수)) return 0;
+    return isFinite(수) && Math.abs(수) <= 안전한계;
+  }
+  function 원단위(값) {
+    if (!안전수(값)) return null;
+    var 수 = Number(값);
     return (수 < 0 ? -1 : 1) * Math.round(Math.abs(수));
   }
   function 금액미리보기(내용) {
     var 공급 = 0;
-    (내용.품목 || []).forEach(function (품목) { 공급 += 원단위((Number(숫자읽기(품목.수량)) || 0) * (Number(숫자읽기(품목.단가)) || 0)); });
-    (내용.자유줄 || []).forEach(function (줄) { 공급 += 원단위(숫자읽기(줄.금액)); });
+    var 줄금액 = [];
+    var 품목들 = 내용.품목 || [];
+    for (var i = 0; i < 품목들.length; i++) {
+      var 곱 = (Number(숫자읽기(품목들[i].수량)) || 0) * (Number(숫자읽기(품목들[i].단가)) || 0);
+      var 금액 = 원단위(곱);
+      if (금액 == null || !안전수(공급 + 금액)) return { 됨: false, 이유: '큼', 줄: 줄금액 };
+      줄금액.push(금액);
+      공급 += 금액;
+    }
+    var 자유들 = 내용.자유줄 || [];
+    for (var j = 0; j < 자유들.length; j++) {
+      var 자유금액 = 원단위(숫자읽기(자유들[j].금액));
+      if (자유금액 == null || !안전수(공급 + 자유금액)) return { 됨: false, 이유: '큼', 줄: 줄금액 };
+      공급 += 자유금액;
+    }
     var 방식 = 내용.부가세 || '10';
-    var 세액 = 방식 === '없음' ? null : (방식 === '0' ? 0 : 원단위(공급 * 0.1));
-    return { 공급가액: 공급, 세액: 세액, 최종금액: 공급 + (세액 == null ? 0 : 세액) };
+    var 세액 = null;
+    if (방식 !== '없음') {
+      세액 = 방식 === '0' ? 0 : 원단위(공급 * 0.1);
+      if (세액 == null) return { 됨: false, 이유: '큼', 줄: 줄금액 };
+    }
+    var 최종 = 공급 + (세액 == null ? 0 : 세액);
+    if (!안전수(최종)) return { 됨: false, 이유: '큼', 줄: 줄금액 };
+    return { 됨: true, 줄: 줄금액, 공급가액: 공급, 세액: 세액, 최종금액: 최종 };
   }
 
   function 반각숫자(값) {
@@ -434,12 +458,20 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       .replace(/，/g, ',').replace(/．/g, '.').replace(/－/g, '-');
   }
   function 숫자판정(값, 정수만) {
-    var 글 = 반각숫자(값).replace(/,/g, '').replace(/\s/g, '');
+    var 글 = 반각숫자(값).trim();
     if (!글) return { 됨: true, 값: '' };
-    if (!/^-?\d+(\.\d+)?$/.test(글)) return { 됨: false, 이유: '숫자' };
-    var 수 = Number(글);
+    var 소수 = '';
+    var 본문 = 글;
+    var 점 = 글.indexOf('.');
+    if (점 >= 0) {
+      소수 = 글.slice(점);
+      본문 = 글.slice(0, 점);
+      if (!/^\.\d+$/.test(소수)) return { 됨: false, 이유: '숫자' };
+    }
+    if (!/^-?\d{1,3}(,\d{3})+$/.test(본문) && !/^-?\d+$/.test(본문)) return { 됨: false, 이유: '숫자' };
+    var 수 = Number(본문.replace(/,/g, '') + 소수);
     if (!isFinite(수) || Math.abs(수) >= 1000000000000) return { 됨: false, 이유: '큼' };
-    if (정수만) 수 = Math.round(수);
+    if (정수만 && Math.abs(수) >= 999999999999.5) return { 됨: false, 이유: '큼' };
     return { 됨: true, 값: 수 };
   }
   function 숫자읽기(값) {
@@ -534,14 +566,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 이름 = document.createElement('span');
     이름.textContent = 라벨;
     var 입력 = document.createElement(종류 === '긴글' ? 'textarea' : 'input');
-    if (종류 === '단가' || 종류 === '인원' || 종류 === 'tel') 입력.type = 'text';
+    if (종류 === '단가' || 종류 === '인원' || 종류 === 'tel' || 종류 === 'number' || 종류 === '금액') 입력.type = 'text';
     else if (종류 !== '긴글') 입력.type = 종류 || 'text';
-    if (종류 === 'number' || 종류 === '인원' || 종류 === '단가') 입력.inputMode = 'numeric';
+    if (종류 === 'number') 입력.inputMode = 'decimal';
+    if (종류 === '인원' || 종류 === '단가' || 종류 === '금액') 입력.inputMode = 'numeric';
     if (종류 === 'tel') 입력.inputMode = 'tel';
     var 정수칸 = 종류 === '단가' || 종류 === '금액' || 종류 === '인원';
     var 숫자칸 = 정수칸 || 종류 === 'number';
     var 처음판정 = 숫자칸 ? 숫자판정(값, 정수칸) : null;
-    if (정수칸) 입력.value = !처음판정.됨 || 처음판정.값 === '' ? '' : 쉼표(처음판정.값);
+    if (정수칸) 입력.value = !처음판정.됨 || 처음판정.값 === '' ? '' : (Math.abs(처음판정.값 - Math.round(처음판정.값)) < 1e-9 ? 쉼표(처음판정.값) : String(처음판정.값));
     else 입력.value = 입력값(종류, 값);
     입력.disabled = !!잠금;
     입력.addEventListener('input', function () {
@@ -556,8 +589,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           return;
         }
         바꾸기(판정.값 === '' ? '' : String(판정.값));
-        if (정수칸) {
-          var 보기 = 판정.값 === '' ? '' : 쉼표(판정.값);
+        if (정수칸 && 판정.값 !== '' && Math.abs(판정.값 - Math.round(판정.값)) < 1e-9) {
+          var 보기 = 쉼표(판정.값);
           if (입력.value !== 보기) 입력.value = 보기;
         }
       } else 바꾸기(입력.value);
@@ -983,7 +1016,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return 쉼표(값);
   }
   function 쉼표(값) {
-    var 수 = Math.round(Number(값) || 0);
+    var 수 = Number(값);
+    if (!isFinite(수) || Math.abs(수) > 9007199254740991) return '';
+    수 = Math.round(수);
     var 음수 = 수 < 0;
     var 글 = String(Math.abs(수));
     var 묶음 = '';
@@ -1003,12 +1038,20 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 돈 = 금액미리보기(견적편집.내용);
     var 작은 = document.getElementById('quoteSub');
     var 곳 = document.getElementById('quoteMoney');
-    작은.textContent = 부가세글(견적편집.내용.부가세) + ' · 공급가액 ' + 돈보이기(돈.공급가액) + (돈.세액 == null ? '' : ' · 세액 ' + 돈보이기(돈.세액));
-    곳.textContent = '최종금액 ' + 돈보이기(돈.최종금액);
+    var 오류곳 = document.getElementById('quoteErr');
+    if (!돈.됨) {
+      if (오류곳) 오류곳.textContent = '너무 큰 금액입니다';
+      작은.textContent = 부가세글(견적편집.내용.부가세);
+      곳.textContent = '최종금액';
+    } else {
+      if (오류곳 && 오류곳.textContent === '너무 큰 금액입니다') 오류곳.textContent = '';
+      작은.textContent = 부가세글(견적편집.내용.부가세) + ' · 공급가액 ' + 돈보이기(돈.공급가액) + (돈.세액 == null ? '' : ' · 세액 ' + 돈보이기(돈.세액));
+      곳.textContent = '최종금액 ' + 돈보이기(돈.최종금액);
+    }
     var 줄금액 = document.querySelectorAll('[data-line]');
     (견적편집.내용.품목 || []).forEach(function (품목, index) {
       if (!줄금액[index]) return;
-      줄금액[index].textContent = 돈보이기(원단위((Number(숫자읽기(품목.수량)) || 0) * (Number(숫자읽기(품목.단가)) || 0)));
+      줄금액[index].textContent = 돈.됨 && 돈.줄[index] != null ? 돈보이기(돈.줄[index]) : '';
     });
     var 동작 = document.getElementById('quoteActions');
     동작.textContent = '';
@@ -1072,10 +1115,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       return;
     }
     var 막힘 = 숫자막힘();
+    var 미리 = 금액미리보기(견적편집.내용);
+    if (!막힘 && !미리.됨) 막힘 = '너무 큰 금액입니다';
     if (막힘) {
       document.getElementById('quoteErr').textContent = 막힘;
       return;
     }
+    function 보낼숫자(값) {
+      var 판정 = 숫자판정(값, false);
+      return 판정.됨 && 판정.값 !== '' ? String(판정.값) : '';
+    }
+    (견적편집.내용.품목 || []).forEach(function (품목) {
+      품목.수량 = 보낼숫자(품목.수량);
+      품목.단가 = 보낼숫자(품목.단가);
+    });
+    (견적편집.내용.자유줄 || []).forEach(function (줄) {
+      줄.금액 = 보낼숫자(줄.금액);
+    });
     if (!견적편집.내부번호 && !견적편집.내용.저장확인표) 견적편집.내용.저장확인표 = 저장표만들기();
     var 이전번호 = 견적편집.내부번호;
     저장중 = true;

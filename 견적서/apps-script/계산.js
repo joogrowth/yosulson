@@ -5,15 +5,38 @@
  * 줄 금액은 수량 × 단가를 원 단위로 반올림한 값이다. 공급가액, 세액, 최종금액은 정수다.
  */
 var 계산 = (function () {
+  var 안전한계 = 9007199254740991;
+
+  function 반각(값) {
+    return String(값 == null ? '' : 값)
+      .replace(/[０-９]/g, function (글자) { return String.fromCharCode(글자.charCodeAt(0) - 0xFEE0); })
+      .replace(/，/g, ',').replace(/．/g, '.').replace(/－/g, '-').trim();
+  }
+
   function 숫자(값) {
-    var n = Number(값);
+    var 글 = 반각(값);
+    if (!글) return 0;
+    var 소수 = '';
+    var 본문 = 글;
+    var 점 = 글.indexOf('.');
+    if (점 >= 0) {
+      소수 = 글.slice(점);
+      본문 = 글.slice(0, 점);
+      if (!/^\.\d+$/.test(소수)) return 0;
+    }
+    if (!/^-?\d{1,3}(,\d{3})+$/.test(본문) && !/^-?\d+$/.test(본문)) return 0;
+    var n = Number(본문.replace(/,/g, '') + 소수);
     return isFinite(n) ? n : 0;
   }
 
+  function 안전(값) {
+    return isFinite(값) && Math.abs(값) <= 안전한계;
+  }
+
   function 반올림(값) {
-    var n = 숫자(값);
-    var 부호 = n < 0 ? -1 : 1;
-    return 부호 * Math.round(Math.abs(n));
+    if (!안전(값)) return null;
+    var 부호 = 값 < 0 ? -1 : 1;
+    return 부호 * Math.round(Math.abs(값));
   }
 
   function 입구(요청) {
@@ -23,17 +46,27 @@ var 계산 = (function () {
     var 줄 = [];
     var 공급 = 0;
     for (var i = 0; i < 품목.length; i++) {
-      var 금액 = 반올림(숫자(품목[i].수량) * 숫자(품목[i].단가));
+      var 곱 = 숫자(품목[i].수량) * 숫자(품목[i].단가);
+      var 금액 = 반올림(곱);
+      if (금액 == null || !안전(공급 + 금액)) return { 됨: false, 이유: '큼' };
       줄.push(금액);
       공급 += 금액;
     }
-    for (var j = 0; j < 자유.length; j++) 공급 += 반올림(자유[j].금액);
+    for (var j = 0; j < 자유.length; j++) {
+      var 자유금액 = 반올림(숫자(자유[j].금액));
+      if (자유금액 == null || !안전(공급 + 자유금액)) return { 됨: false, 이유: '큼' };
+      공급 += 자유금액;
+    }
     var 방식 = String(요청.부가세 || '10');
     var 세액 = null;
     if (방식 === '없음') 세액 = null;
     else if (방식 === '0') 세액 = 0;
-    else 세액 = 반올림(공급 * 0.1);
+    else {
+      세액 = 반올림(공급 * 0.1);
+      if (세액 == null) return { 됨: false, 이유: '큼' };
+    }
     var 최종 = 공급 + (세액 == null ? 0 : 세액);
+    if (!안전(최종)) return { 됨: false, 이유: '큼' };
     return {
       됨: true,
       줄: 줄,

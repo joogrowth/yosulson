@@ -121,12 +121,23 @@ var 보관시트 = (function () {
       잠그기: function (일) {
         var 잠금 = LockService.getScriptLock();
         잠금.waitLock(20000);
+        var 결과;
+        var 작업오류 = null;
         try {
-          return 일();
-        } finally {
-          SpreadsheetApp.flush();
-          잠금.releaseLock();
+          결과 = 일();
+        } catch (오류) {
+          작업오류 = 오류;
         }
+        var 반영실패 = false;
+        try {
+          SpreadsheetApp.flush();
+        } catch (오류) {
+          반영실패 = true;
+        }
+        잠금.releaseLock();
+        if (반영실패) return { 됨: false, 이유: '저장' };
+        if (작업오류) throw 작업오류;
+        return 결과;
       },
       읽기: function (탭) {
         return 읽기행(책.getSheetByName(탭), 탭);
