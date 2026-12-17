@@ -95,7 +95,7 @@ var 메뉴정리 = 화면.로우읽기.입구({
 var 입구글 = fs.readFileSync(path.join(스크립트, '입구.js'), 'utf8');
 확인(입구글.indexOf("action === '로우 메뉴'") >= 0 && 입구글.indexOf("화면: '금액이 있는 견적서 화면'") >= 0, '메뉴 읽기는 금액 화면 권한이 있어야 한다');
 var 입력글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('+ 유형 추가') >= 0, '종류, 없는 메뉴 표시, 행사유형 추가가 화면에 있다');
+확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('케이터링 종류') >= 0 && 입력글.indexOf('+ 유형 추가') < 0, '종류와 없는 메뉴 표시가 있고 행사유형 추가 단추는 없다');
 var 머리시작 = 입력글.indexOf('function 머리열기');
 var 머리끝 = 입력글.indexOf('function 견적표기', 머리시작);
 var 머리열기 = new Function(입력글.slice(머리시작, 머리끝) + '\nreturn 머리열기;')();

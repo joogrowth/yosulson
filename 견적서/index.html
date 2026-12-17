@@ -98,9 +98,17 @@ ul.screens li{margin:4px 0}
 .sheethead{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .quotemark{margin:0;font-size:13px;color:var(--muted);text-align:right}
 .headname{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
-.when4{display:grid;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,0.8fr));gap:4px;min-width:0}
-.when4 .field>span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.when4 input,.when4 .timeface{padding:0 4px;font-size:13px}
+.when4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;min-width:0}
+.when4 .field>span{font-size:13px;line-height:1.2;color:var(--muted)}
+@media (min-width:768px){
+  .when4{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.line5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;align-items:start;min-width:0}
+.line5 .field>span{font-size:12px}
+.field.strong > span{font-weight:700;color:var(--fg)}
+.timerow{display:flex;align-items:center;gap:4px;min-width:0}
+.timerow select{flex:1;min-width:0;padding:0 4px}
+.timerow .colon{flex:0 0 auto;color:var(--muted)}
 .typeadd{background:none;border:0;color:var(--muted);font-size:13px;font-weight:400;min-height:0;height:auto;padding:0;text-decoration:underline;text-align:left}
 .paybox{border:2px solid var(--accent);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--card)}
 .payline{margin:0;font-size:14px}
@@ -144,10 +152,20 @@ body:has(.wrap.quote){background:#f6f2ec}
 .soft{background:#fffdf9;border:1px solid #eadfd4;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .taxrow{display:flex;flex-wrap:wrap;gap:8px}
 .taxrow .chip{flex:1;min-width:0}
-.catgrid{display:flex;flex-direction:column;gap:8px;min-width:0}
-.catbox{min-width:0;border:1px solid var(--line);border-radius:14px;background:#fff;padding:8px 12px}
-.catbox .menu{grid-template-columns:minmax(0,1fr) 72px 44px}
-.catbox summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer}
+.catgrid{display:flex;flex-direction:column;gap:12px;min-width:0}
+.catline{display:flex;flex-direction:column;gap:8px;min-width:0}
+.menuside{display:flex;flex-direction:column;gap:8px;min-width:0}
+@media (min-width:768px){
+  .catline{flex-direction:row;align-items:flex-start}
+  .menuside{flex-direction:row;flex-wrap:wrap;flex:1}
+}
+.menupiece{position:relative;min-width:0;flex:1}
+.menupiece .count{position:absolute;right:6px;top:8px;width:64px;height:32px;min-height:32px;padding:0 6px;font-size:13px}
+.menupiece .menuname{padding-right:76px}
+.suggest{display:flex;flex-direction:column;gap:4px;min-width:0}
+.suggest button{text-align:left;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px}
+.dashinput{border-style:dashed;border-color:#d9607c;color:#d9607c}
+.quote h3{margin:0;font-size:15px;color:#d9607c}
 .catadd{min-height:36px;height:36px;padding:0 10px;font-size:14px}
 .menuname{min-width:0;overflow-wrap:anywhere}
 .miss{margin:0;color:#d9607c;font-size:12px;font-weight:700}
@@ -729,137 +747,62 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       분: 분숫자 % 10 === 0 && 분숫자 <= 50 ? 분 : ''
     };
   }
-  var 열린시간 = null;
   function 시간칸(라벨, 값, 바꾸기, 잠금) {
     var 묶음 = document.createElement('label');
     묶음.className = 'field';
     var 이름 = document.createElement('span');
     이름.textContent = 라벨;
-    var 상자 = document.createElement('div');
-    상자.className = 'timebox';
-    var 보기 = document.createElement('button');
-    보기.type = 'button';
-    보기.className = 'timeface';
-    보기.disabled = !!잠금;
-    function 보이기() { 보기.textContent = 시간글(값) || '선택'; }
-    보이기();
-    var 창 = null;
-    var 막 = null;
-    function 닫기() {
-      if (창) 창.remove();
-      if (막) 막.remove();
-      창 = null;
-      막 = null;
-      if (열린시간 === 닫기) 열린시간 = null;
-      document.removeEventListener('keydown', 키닫기);
+    var 줄 = document.createElement('span');
+    줄.className = 'timerow';
+    var 글 = 입력값('time', 값);
+    var 시값 = 글 ? 글.slice(0, 2) : '';
+    var 분값 = 글 ? 글.slice(3) : '';
+    var 시칸 = document.createElement('select');
+    시칸.disabled = !!잠금;
+    var 시빈 = document.createElement('option');
+    시빈.value = '';
+    시빈.textContent = '시';
+    시칸.appendChild(시빈);
+    var 시;
+    for (시 = 0; 시 < 24; 시++) {
+      var 시글 = (시 < 10 ? '0' : '') + 시;
+      var 시항 = document.createElement('option');
+      시항.value = 시글;
+      시항.textContent = 시글;
+      if (시값 === 시글) 시항.selected = true;
+      시칸.appendChild(시항);
     }
-    function 키닫기(이벤트) { if (이벤트.key === 'Escape') 닫기(); }
-    function 열기() {
-      if (잠금) return;
-      if (열린시간) 열린시간();
-      열린시간 = 닫기;
-      var 고름 = 시간풀기(값);
-      var 모바일 = window.matchMedia('(max-width: 600px)').matches;
-      if (모바일) {
-        막 = document.createElement('div');
-        막.className = 'timeback';
-        막.addEventListener('click', 닫기);
-        document.body.appendChild(막);
-      }
-      창 = document.createElement('div');
-      창.className = 'timepop';
-      창.addEventListener('click', function (이벤트) { 이벤트.stopPropagation(); });
-      function 칸버튼(글자, 켜짐, 누름) {
-        var 버튼 = document.createElement('button');
-        버튼.type = 'button';
-        버튼.className = 켜짐 ? 'on' : '';
-        버튼.textContent = 글자;
-        버튼.addEventListener('click', function (이벤트) {
-          이벤트.preventDefault();
-          이벤트.stopPropagation();
-          누름();
-        });
-        return 버튼;
-      }
-      function 지금글() {
-        return (고름.낮 || '?') + ' ' + (고름.시 || '?') + '시 ' + (고름.분 || '?') + '분';
-      }
-      function 이름붙이기(글자) {
-        var 이름 = document.createElement('p');
-        이름.className = 'timelabel';
-        이름.textContent = 글자;
-        return 이름;
-      }
-      function 다시() {
-        창.textContent = '';
-        var 미리 = document.createElement('p');
-        미리.className = 'timepreview';
-        미리.textContent = 지금글();
-        창.appendChild(미리);
-        창.appendChild(이름붙이기('오전/오후'));
-        var 낮줄 = document.createElement('div');
-        낮줄.className = 'ampm';
-        ['오전', '오후'].forEach(function (낮) {
-          낮줄.appendChild(칸버튼(낮, 고름.낮 === 낮, function () { 고름.낮 = 낮; 다시(); }));
-        });
-        창.appendChild(낮줄);
-        창.appendChild(이름붙이기('시'));
-        var 시줄 = document.createElement('div');
-        시줄.className = 'timehours';
-        var 시;
-        for (시 = 1; 시 <= 12; 시++) {
-          (function (번호) {
-            시줄.appendChild(칸버튼(String(번호), 고름.시 === String(번호), function () { 고름.시 = String(번호); 다시(); }));
-          })(시);
-        }
-        창.appendChild(시줄);
-        창.appendChild(이름붙이기('분'));
-        var 분줄 = document.createElement('div');
-        분줄.className = 'timemins';
-        var 분;
-        for (분 = 0; 분 < 60; 분 += 10) {
-          (function (단위) {
-            분줄.appendChild(칸버튼(단위, 고름.분 === 단위, function () { 고름.분 = 단위; 분확정(); }));
-          })((분 < 10 ? '0' : '') + 분);
-        }
-        창.appendChild(분줄);
-        var 지움 = 칸버튼('지우기', false, function () {
-          값 = '';
-          바꾸기('');
-          보이기();
-          초안예약();
-          닫기();
-        });
-        지움.className = 'timeclear';
-        창.appendChild(지움);
-      }
-      function 분확정() {
-        다시();
-        if (!고름.낮 || !고름.시 || !고름.분) return;
-        값 = 시간값(고름.낮, 고름.시, 고름.분);
-        바꾸기(값);
-        보이기();
-        초안예약();
-        닫기();
-      }
-      다시();
-      if (모바일) document.body.appendChild(창);
-      else 상자.appendChild(창);
-      document.addEventListener('keydown', 키닫기);
+    var 점 = document.createElement('span');
+    점.className = 'colon';
+    점.textContent = ':';
+    var 분칸 = document.createElement('select');
+    분칸.disabled = !!잠금;
+    var 분빈 = document.createElement('option');
+    분빈.value = '';
+    분빈.textContent = '분';
+    분칸.appendChild(분빈);
+    var 분들 = ['00', '10', '20', '30', '40', '50'];
+    if (분값 && 분들.indexOf(분값) < 0) 분들.push(분값);
+    분들.sort();
+    분들.forEach(function (단위) {
+      var 분항 = document.createElement('option');
+      분항.value = 단위;
+      분항.textContent = 단위;
+      if (분값 === 단위) 분항.selected = true;
+      분칸.appendChild(분항);
+    });
+    function 반영() {
+      if (!시칸.value || !분칸.value) 바꾸기('');
+      else 바꾸기(시칸.value + ':' + 분칸.value);
+      초안예약();
     }
-    보기.addEventListener('click', function (이벤트) {
-      이벤트.preventDefault();
-      이벤트.stopPropagation();
-      if (창) 닫기();
-      else 열기();
-    });
-    document.addEventListener('click', function (이벤트) {
-      if (!창 || 상자.contains(이벤트.target) || (막 && 막.contains(이벤트.target))) return;
-      닫기();
-    });
-    상자.appendChild(보기);
+    시칸.addEventListener('change', 반영);
+    분칸.addEventListener('change', 반영);
+    줄.appendChild(시칸);
+    줄.appendChild(점);
+    줄.appendChild(분칸);
     묶음.appendChild(이름);
-    묶음.appendChild(상자);
+    묶음.appendChild(줄);
     return 묶음;
   }
 
@@ -1081,7 +1024,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     행사제목.textContent = 행사요약(머리값);
     행사.appendChild(행사제목);
     var 행사이름 = document.createElement('h2');
-    행사이름.textContent = '행사 일시';
+    행사이름.textContent = '행사정보';
     행사.appendChild(행사이름);
     var 날짜줄 = document.createElement('div');
     날짜줄.className = 'when4';
@@ -1107,52 +1050,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 유형요약 = document.createElement('summary');
     유형요약.textContent = 예산요약(머리값);
     유형카드.appendChild(유형요약);
-    var 유형줄 = document.createElement('div');
-    유형줄.className = 'chiprow';
-    var 유형이름 = document.createElement('span');
-    유형이름.textContent = '행사유형';
-    유형카드.appendChild(유형이름);
-    var 유형선택 = { value: 머리값.행사유형 || '' };
-    행사유형목록.concat(견적편집.내용.추가유형 || []).forEach(function (이름) {
-      var 항 = document.createElement('button');
-      항.type = 'button';
-      항.className = 'chip' + ((머리값.행사유형 || '') === 이름 ? ' on' : '');
-      항.textContent = 이름;
-      항.disabled = 잠금;
-      항.addEventListener('click', function () {
-        머리값.행사유형 = 이름;
-        초안예약();
-        견적머리그리기();
-      });
-      유형줄.appendChild(항);
-    });
-    if (!잠금) {
-      var 유형추가 = document.createElement('button');
-      유형추가.type = 'button';
-      유형추가.className = 'dash';
-      유형추가.textContent = '+ 유형 추가';
-      유형추가.addEventListener('click', function () {
-        var 입력 = document.createElement('input');
-        입력.type = 'text';
-        입력.placeholder = '유형 이름';
-        유형추가.replaceWith(입력);
-        입력.focus();
-        function 넣기() {
-          var 글 = 입력.value.replace(/\s+/g, ' ').trim();
-          if (!글) return;
-          if ((견적편집.내용.추가유형 || []).indexOf(글) < 0 && 행사유형목록.indexOf(글) < 0) {
-            견적편집.내용.추가유형.push(글);
-          }
-          머리값.행사유형 = 글;
-          초안예약();
-          견적머리그리기();
-        }
-        입력.addEventListener('change', 넣기);
-        입력.addEventListener('keydown', function (이벤트) { if (이벤트.key === 'Enter') { 이벤트.preventDefault(); 넣기(); } });
-      });
-      유형줄.appendChild(유형추가);
-    }
-    유형카드.appendChild(유형줄);
     var 예산줄 = document.createElement('div');
     예산줄.className = 'trio';
     var 총칸 = document.createElement('label');
@@ -1238,6 +1135,27 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
     return 줄.filter(function (이름) { return 이름 !== '스프레드'; });
   }
+  function 쓴분류(품목) {
+    var 있음 = Object.create(null);
+    (품목.제품구성 || []).forEach(function (구성) {
+      if (구성.분류 && 구성.분류 !== '스프레드') 있음[구성.분류] = true;
+    });
+    var 줄 = [];
+    분류순서.forEach(function (이름) { if (있음[이름]) 줄.push(이름); });
+    Object.keys(있음).forEach(function (이름) {
+      if (분류순서.indexOf(이름) < 0) 줄.push(이름);
+    });
+    return 줄;
+  }
+  function 메뉴찾기(글) {
+    var 목록 = [];
+    (로우캐시.메뉴 || []).forEach(function (메뉴) {
+      if (!메뉴 || !메뉴.이름 || 메뉴.분류 === '스프레드') return;
+      if (메뉴.이름.indexOf(글) < 0) return;
+      목록.push(메뉴);
+    });
+    return 목록;
+  }
   function 분류메뉴(분류) {
     var 목록 = [];
     (로우캐시.메뉴 || []).forEach(function (메뉴) {
@@ -1291,15 +1209,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }
       카드.appendChild(줄머리);
       var 종류들 = 종류후보();
+      var 윗줄 = document.createElement('div');
+      윗줄.className = 'line5';
       var 종류묶음 = document.createElement('label');
-      종류묶음.className = 'field';
+      종류묶음.className = 'field strong';
       var 종류글 = document.createElement('span');
-      종류글.textContent = '종류';
+      종류글.textContent = '케이터링 종류';
       var 종류선택 = document.createElement('select');
       종류선택.disabled = 잠금;
       var 종류빈 = document.createElement('option');
       종류빈.value = '';
-      종류빈.textContent = '고르기';
+      종류빈.textContent = '선택';
       종류선택.appendChild(종류빈);
       종류들.forEach(function (이름) {
         var 항 = document.createElement('option');
@@ -1337,138 +1257,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       });
       종류묶음.appendChild(종류글);
       종류묶음.appendChild(종류선택);
-      카드.appendChild(종류묶음);
+      윗줄.appendChild(종류묶음);
       if (품목.직접 && !잠금) {
-        카드.appendChild(칸('종류 이름', 품목.종류, function (값) {
+        윗줄.appendChild(칸('종류 이름', 품목.종류, function (값) {
           품목.종류 = 값;
           내용맞추기(품목);
         }, 잠금, 'text'));
       } else if (품목.직접) {
-        카드.appendChild(칸('종류 이름', 품목.종류, function () {}, true, 'text'));
+        윗줄.appendChild(칸('종류 이름', 품목.종류, function () {}, true, 'text'));
       }
       var 설명칸 = 칸('아래에 적는 글 (비워도 됨)', 품목.부연, function (값) {
         품목.부연 = 값;
         내용맞추기(품목);
-      }, 잠금, '내용');
+      }, 잠금, 'text');
       설명칸.classList.add('pinknote');
-      카드.appendChild(설명칸);
-      if (품목.종류) {
-        var 안내 = document.createElement('p');
-        안내.className = 'note';
-        안내.textContent = '메뉴 옆 개수는 적지 않아도 됩니다. 작업지시서에만 들어갑니다.';
-        카드.appendChild(안내);
-        var 격자 = document.createElement('div');
-        격자.className = 'catgrid';
-        분류줄목록(품목).forEach(function (분류명) {
-          var 있는줄 = (품목.제품구성 || []).filter(function (구성) { return 구성.분류 === 분류명; });
-          var 열림 = !!(품목.펼침 && 품목.펼침[분류명]) || 있는줄.length > 0;
-          var 상자 = document.createElement('details');
-          상자.className = 'catbox';
-          상자.open = 열림;
-          var 요약 = document.createElement('summary');
-          var 제목 = document.createElement('span');
-          제목.className = 'pill';
-          제목.textContent = 분류명;
-          요약.appendChild(제목);
-          if (!잠금 && !열림) {
-            var 열기 = document.createElement('button');
-            열기.type = 'button';
-            열기.className = 'btn sub catadd';
-            열기.textContent = '+ 추가';
-            열기.addEventListener('click', function (이벤트) {
-              이벤트.preventDefault();
-              이벤트.stopPropagation();
-              품목.펼침 = 품목.펼침 || {};
-              품목.펼침[분류명] = true;
-              견적품목그리기();
-            });
-            요약.appendChild(열기);
-          }
-          상자.appendChild(요약);
-          if (열림) {
-            있는줄.forEach(function (구성) {
-              var 줄 = document.createElement('div');
-              줄.className = 'menu';
-              var 이름 = document.createElement('input');
-              이름.type = 'text';
-              이름.className = 'menuname';
-              이름.value = 구성.이름;
-              이름.disabled = 잠금;
-              var 없음 = document.createElement('p');
-              없음.className = 'miss';
-              없음.textContent = '로우에 없음';
-              없음.hidden = !(구성.이름 && 분류메뉴(분류명).indexOf(구성.이름) < 0);
-              이름.addEventListener('input', function () {
-                구성.이름 = 이름.value;
-                구성.로우없음 = 분류메뉴(구성.분류).indexOf(구성.이름) < 0;
-                초안예약();
-                없음.hidden = !구성.이름 || !구성.로우없음;
-              });
-              var 개수 = document.createElement('input');
-              개수.type = 'text';
-              개수.inputMode = 'numeric';
-              개수.placeholder = '개수';
-              개수.value = 구성.개수 || '';
-              개수.disabled = 잠금;
-              개수.addEventListener('input', function () { 구성.개수 = 개수.value; 초안예약(); });
-              줄.appendChild(이름);
-              줄.appendChild(개수);
-              if (!잠금) {
-                var 빼기 = document.createElement('button');
-                빼기.type = 'button';
-                빼기.className = 'btn sub x';
-                빼기.textContent = '✕';
-                빼기.addEventListener('click', function () {
-                  품목.제품구성.splice(품목.제품구성.indexOf(구성), 1);
-                  초안예약();
-                  견적품목그리기();
-                });
-                줄.appendChild(빼기);
-              }
-              상자.appendChild(줄);
-              상자.appendChild(없음);
-            });
-            if (!잠금) {
-              var 고르기 = document.createElement('div');
-              고르기.className = 'menu addrow';
-              var 입력 = document.createElement('input');
-              입력.type = 'text';
-              입력.placeholder = '+ 메뉴 이름을 치세요';
-              var 목록 = document.createElement('datalist');
-              var 목록번호 = 'menu-' + index + '-' + 분류명;
-              목록.id = 목록번호;
-              분류메뉴(분류명).forEach(function (메뉴이름) {
-                var 항 = document.createElement('option');
-                항.value = 메뉴이름;
-                목록.appendChild(항);
-              });
-              입력.setAttribute('list', 목록번호);
-              var 추가 = document.createElement('button');
-              추가.type = 'button';
-              추가.className = 'btn sub addmenu';
-              추가.textContent = '+ 메뉴 추가';
-              추가.addEventListener('click', function () {
-                var 글 = 입력.value.replace(/\s+/g, ' ').trim();
-                if (!글) return;
-                var 후보 = 분류메뉴(분류명);
-                품목.제품구성.push({ 분류: 분류명, 이름: 글, 개수: '', 로우없음: 후보.indexOf(글) < 0 });
-                초안예약();
-                견적품목그리기();
-              });
-              고르기.appendChild(입력);
-              고르기.appendChild(목록);
-              고르기.appendChild(추가);
-              상자.appendChild(고르기);
-            }
-          }
-          격자.appendChild(상자);
-        });
-        카드.appendChild(격자);
-      }
-      var 수량줄 = document.createElement('div');
-      수량줄.className = 'trio';
-      수량줄.appendChild(칸('수량', 품목.수량, function (값) { if (값 !== null) 품목.수량 = 값; 견적금액그리기(); }, 잠금, 'number'));
-      수량줄.appendChild(칸('단가', 품목.단가, function (값) { if (값 !== null) 품목.단가 = 값; 견적금액그리기(); }, 잠금, '단가'));
+      윗줄.appendChild(설명칸);
+      윗줄.appendChild(칸('수량', 품목.수량, function (값) { if (값 !== null) 품목.수량 = 값; 견적금액그리기(); }, 잠금, 'number'));
+      윗줄.appendChild(칸('단가', 품목.단가, function (값) { if (값 !== null) 품목.단가 = 값; 견적금액그리기(); }, 잠금, '단가'));
       var 금액칸 = document.createElement('label');
       금액칸.className = 'field';
       var 금액이름 = document.createElement('span');
@@ -1478,8 +1283,107 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       금액값.setAttribute('data-line', String(index));
       금액칸.appendChild(금액이름);
       금액칸.appendChild(금액값);
-      수량줄.appendChild(금액칸);
-      카드.appendChild(수량줄);
+      윗줄.appendChild(금액칸);
+      카드.appendChild(윗줄);
+      var 구성제목 = document.createElement('h3');
+      구성제목.textContent = '제품구성';
+      카드.appendChild(구성제목);
+      var 안내 = document.createElement('p');
+      안내.className = 'note';
+      안내.textContent = '메뉴 옆 개수는 적지 않아도 됩니다. 작업지시서에만 들어갑니다.';
+      카드.appendChild(안내);
+      var 격자 = document.createElement('div');
+      격자.className = 'catgrid';
+      쓴분류(품목).forEach(function (분류명) {
+        var 있는줄 = (품목.제품구성 || []).filter(function (구성) { return 구성.분류 === 분류명; });
+        var 한줄 = document.createElement('div');
+        한줄.className = 'catline';
+        var 제목 = document.createElement('span');
+        제목.className = 'pill';
+        제목.textContent = 분류명;
+        한줄.appendChild(제목);
+        var 옆 = document.createElement('div');
+        옆.className = 'menuside';
+        있는줄.forEach(function (구성) {
+          var 조각 = document.createElement('div');
+          조각.className = 'menupiece';
+          var 이름 = document.createElement('input');
+          이름.type = 'text';
+          이름.className = 'menuname';
+          이름.value = 구성.이름;
+          이름.disabled = 잠금;
+          var 없음 = document.createElement('p');
+          없음.className = 'miss';
+          없음.textContent = '로우에 없음';
+          없음.hidden = !(구성.이름 && 분류메뉴(구성.분류).indexOf(구성.이름) < 0);
+          이름.addEventListener('input', function () {
+            구성.이름 = 이름.value;
+            구성.로우없음 = 분류메뉴(구성.분류).indexOf(구성.이름) < 0;
+            초안예약();
+            없음.hidden = !구성.이름 || !구성.로우없음;
+          });
+          var 개수 = document.createElement('input');
+          개수.type = 'text';
+          개수.className = 'count';
+          개수.inputMode = 'numeric';
+          개수.placeholder = '개수';
+          개수.value = 구성.개수 || '';
+          개수.disabled = 잠금;
+          개수.addEventListener('input', function () { 구성.개수 = 개수.value; 초안예약(); });
+          조각.appendChild(이름);
+          조각.appendChild(개수);
+          if (!잠금) {
+            var 빼기 = document.createElement('button');
+            빼기.type = 'button';
+            빼기.className = 'btn sub x';
+            빼기.textContent = '✕';
+            빼기.addEventListener('click', function () {
+              품목.제품구성.splice(품목.제품구성.indexOf(구성), 1);
+              초안예약();
+              견적품목그리기();
+            });
+            조각.appendChild(빼기);
+          }
+          옆.appendChild(조각);
+          옆.appendChild(없음);
+        });
+        한줄.appendChild(옆);
+        격자.appendChild(한줄);
+      });
+      카드.appendChild(격자);
+      if (!잠금) {
+        var 입력 = document.createElement('input');
+        입력.type = 'text';
+        입력.className = 'dashinput';
+        입력.placeholder = '+ 메뉴 이름을 치세요';
+        var 제안 = document.createElement('div');
+        제안.className = 'suggest';
+        var 없음알림 = document.createElement('p');
+        없음알림.className = 'miss';
+        없음알림.textContent = '로우에 없음';
+        없음알림.hidden = true;
+        function 제안그리기() {
+          제안.textContent = '';
+          var 글 = 입력.value.replace(/\s+/g, ' ').trim();
+          var 후보 = 글 ? 메뉴찾기(글) : [];
+          없음알림.hidden = !글 || 후보.length > 0;
+          후보.forEach(function (메뉴) {
+            var 항 = document.createElement('button');
+            항.type = 'button';
+            항.textContent = 메뉴.이름 + ' · ' + 메뉴.분류;
+            항.addEventListener('click', function () {
+              품목.제품구성.push({ 분류: 메뉴.분류, 이름: 메뉴.이름, 개수: '', 로우없음: false });
+              초안예약();
+              견적품목그리기();
+            });
+            제안.appendChild(항);
+          });
+        }
+        입력.addEventListener('input', 제안그리기);
+        카드.appendChild(입력);
+        카드.appendChild(제안);
+        카드.appendChild(없음알림);
+      }
       상자.appendChild(카드);
     });
     if (!잠금) {
