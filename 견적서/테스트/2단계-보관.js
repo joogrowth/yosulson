@@ -277,7 +277,10 @@ var 저장함수 = 화면글.slice(화면글.indexOf('function 견적저장'), �
 확인(저장함수.indexOf('초안하나지우기') < 저장함수.indexOf('.catch'), '저장 실패 처리보다 앞에서만 초안을 지운다');
 var 토큰함수 = 화면글.slice(화면글.indexOf('function 토큰저장'), 화면글.indexOf('var 만료문구'));
 확인(토큰함수.indexOf('초안모두지우기()') >= 0, '로그아웃과 만료로 토큰을 지울 때 초안도 지운다');
-확인(화면글.indexOf("곳.textContent = '저장했습니다 · 견적 번호 '") >= 0, '저장 성공 안내가 있다');
+확인(화면글.indexOf("글.textContent = '저장했습니다 · 견적 번호 '") >= 0, '저장 성공 안내가 있다');
+확인(화면글.indexOf('position:fixed;left:12px;right:12px;z-index:30') >= 0, '알림 카드는 화면에 고정한다');
+확인(화면글.indexOf("카드.style.bottom = (높이 + 8) + 'px'") >= 0, '알림 카드는 아래 고정 줄 바로 위에 둔다');
+확인((화면글.match(/화면안붙이기\(/g) || []).length >= 3, '이어쓰기, 최종확정, 저장 안내를 화면 안에 붙인다');
 확인(화면글.indexOf("단추('최종확정', 'btn', 확정묻기)") >= 0, '최종확정 단추는 확인 카드를 연다');
 확인(화면글.indexOf("문장.textContent = '최종확정하면 이 견적서가 확정됩니다. 확정할까요?'") >= 0, '최종확정 확인 문장이 있다');
 var 확정함수 = 화면글.slice(화면글.indexOf('function 확정묻기'), 화면글.indexOf('function 저장알림'));

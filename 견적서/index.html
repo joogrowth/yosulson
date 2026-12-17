@@ -94,9 +94,14 @@ ul.screens li{margin:4px 0}
   background:var(--card);border-top:1px solid var(--line);
   padding:10px 12px calc(10px + env(safe-area-inset-bottom));
 }
-.dock-sum{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 12px;min-width:0}
-.dock-sub{margin:0;font-size:13px;color:var(--muted);min-width:0}
-.dock-total{margin:0;font-size:18px;font-weight:700;min-width:0}
+.dock-sum{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;gap:4px 8px;min-width:0}
+.dock-sub{margin:0;font-size:12px;line-height:1.3;color:var(--muted);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap}
+.notice{
+  position:fixed;left:12px;right:12px;z-index:30;max-width:696px;margin:0 auto;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
+  display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(27,36,48,.16);
+}
 .dock-actions{display:grid;grid-template-columns:1.3fr 1fr 0.7fr;gap:8px;margin-top:8px;min-width:0}
 .dock-actions .btn{min-width:0;white-space:nowrap;height:48px;font-size:15px;padding:0 6px}
 #quoteList{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -615,9 +620,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       초안묻기(초안);
     } else 초안대기 = false;
   }
+  function 화면안붙이기(카드) {
+    카드.className = 'notice';
+    document.body.appendChild(카드);
+    function 맞추기() {
+      var 고정줄 = document.querySelector('.dock');
+      var 높이 = 고정줄 ? 고정줄.offsetHeight : 104;
+      카드.style.bottom = (높이 + 8) + 'px';
+    }
+    맞추기();
+    window.addEventListener('resize', 맞추기);
+  }
   function 초안묻기(초안) {
     var 카드 = document.createElement('section');
-    카드.className = 'card';
     카드.id = 'draftAsk';
     var 문장 = document.createElement('p');
     문장.textContent = '작성 중이던 내용이 있습니다. 이어서 쓸까요?';
@@ -649,7 +664,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     줄.appendChild(지움);
     카드.appendChild(문장);
     카드.appendChild(줄);
-    app.insertBefore(카드, app.firstChild);
+    화면안붙이기(카드);
   }
 
   function 견적머리그리기() {
@@ -927,7 +942,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 확정묻기() {
     if (저장중 || document.getElementById('confirmCard')) return;
     var 카드 = document.createElement('section');
-    카드.className = 'card';
     카드.id = 'confirmCard';
     var 문장 = document.createElement('p');
     문장.textContent = '최종확정하면 이 견적서가 확정됩니다. 확정할까요?';
@@ -950,15 +964,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     줄.appendChild(취소);
     카드.appendChild(문장);
     카드.appendChild(줄);
-    app.insertBefore(카드, app.firstChild);
+    화면안붙이기(카드);
   }
   function 저장알림(번호) {
-    var 곳 = document.getElementById('quoteErr');
-    if (!곳) return;
-    곳.textContent = '저장했습니다 · 견적 번호 ' + (번호 || '');
-    setTimeout(function () {
-      if (곳.textContent.indexOf('저장했습니다') === 0) 곳.textContent = '';
-    }, 3000);
+    var 있던 = document.getElementById('savedNote');
+    if (있던) 있던.remove();
+    var 글 = document.createElement('p');
+    글.id = 'savedNote';
+    글.textContent = '저장했습니다 · 견적 번호 ' + (번호 || '');
+    화면안붙이기(글);
+    setTimeout(function () { if (글.parentNode) 글.remove(); }, 3000);
   }
   function 견적저장(상태) {
     if (저장중) return;
