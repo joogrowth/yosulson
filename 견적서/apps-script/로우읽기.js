@@ -38,7 +38,7 @@ var 로우읽기 = (function () {
 
   function 분류줄(메뉴들) {
     var 줄 = 분류기본.slice();
-    var 본 = {};
+    var 본 = Object.create(null);
     for (var i = 0; i < 줄.length; i++) 본[줄[i]] = true;
     var 메뉴 = 메뉴들 || [];
     for (var j = 0; j < 메뉴.length; j++) {

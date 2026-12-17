@@ -1107,6 +1107,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 아래 = 품목.부연 || '';
     품목.내용 = 아래 ? (위 + '\n' + 아래) : 위;
   }
+  var 직접값 = '\u0001';
+  function 종류모드(품목, 목록, 불러옴) {
+    var 이름 = 품목.종류 || '';
+    if (품목.직접) return '직접';
+    if (!이름 || 목록.indexOf(이름) >= 0) return '목록';
+    if (!불러옴) return '대기';
+    return '직접';
+  }
   function 종류후보() {
     var 목록 = ['개별다과박스'];
     (로우캐시.종류 || []).forEach(function (이름) {
@@ -1116,16 +1124,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
   function 분류줄목록(품목) {
     var 줄 = (로우캐시.분류줄 && 로우캐시.분류줄.length) ? 로우캐시.분류줄.slice() : 분류순서.slice();
-    var 본 = {};
+    var 본 = Object.create(null);
     줄.forEach(function (이름) { 본[이름] = true; });
     (품목.제품구성 || []).forEach(function (구성) {
-      if (구성.분류 && !본[구성.분류]) {
+      if (구성.분류 && !Object.prototype.hasOwnProperty.call(본, 구성.분류)) {
         본[구성.분류] = true;
         줄.push(구성.분류);
       }
     });
     (로우캐시.메뉴 || []).forEach(function (메뉴) {
-      if (메뉴.분류 && !본[메뉴.분류]) {
+      if (메뉴.분류 && !Object.prototype.hasOwnProperty.call(본, 메뉴.분류)) {
         본[메뉴.분류] = true;
         줄.push(메뉴.분류);
       }
@@ -1144,7 +1152,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     요청('로우 메뉴').then(function (res) {
       로우캐시 = { 종류: res.종류 || [], 메뉴: res.메뉴 || [], 분류줄: res.분류줄 || [] };
       로우불러옴 = true;
-      if (document.getElementById('quoteItems')) 견적품목그리기();
+      var 칸 = document.activeElement;
+      var 영역 = document.getElementById('quoteItems');
+      if (영역 && !(칸 && 영역.contains(칸))) 견적품목그리기();
+      견적금액그리기();
     }).catch(function (e2) {
       if (세션풀림(e2)) return;
       var 곳 = document.getElementById('quoteErr');
@@ -1196,16 +1207,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         종류선택.appendChild(항);
       });
       var 직접항 = document.createElement('option');
-      직접항.value = '직접';
-      직접항.textContent = '아래에 적는 글';
+      직접항.value = 직접값;
+      직접항.textContent = '직접 입력';
       종류선택.appendChild(직접항);
       var 지금종류 = 품목.종류 || '';
-      if (품목.직접 || (지금종류 && 종류들.indexOf(지금종류) < 0)) {
+      var 모드 = 종류모드(품목, 종류들, 로우불러옴);
+      if (모드 === '대기') {
+        var 임시 = document.createElement('option');
+        임시.value = 지금종류;
+        임시.textContent = 지금종류;
+        종류선택.appendChild(임시);
+        종류선택.value = 지금종류;
+      } else if (모드 === '직접') {
         품목.직접 = true;
-        종류선택.value = '직접';
+        종류선택.value = 직접값;
       } else 종류선택.value = 지금종류;
       종류선택.addEventListener('change', function () {
-        if (종류선택.value === '직접') {
+        if (종류선택.value === 직접값) {
           품목.직접 = true;
           if (종류들.indexOf(품목.종류) >= 0) 품목.종류 = '';
         } else {
@@ -1220,14 +1238,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       종류묶음.appendChild(종류선택);
       카드.appendChild(종류묶음);
       if (품목.직접 && !잠금) {
-        카드.appendChild(칸('아래에 적는 글', 품목.종류, function (값) {
+        카드.appendChild(칸('종류 이름', 품목.종류, function (값) {
           품목.종류 = 값;
           내용맞추기(품목);
         }, 잠금, 'text'));
       } else if (품목.직접) {
-        카드.appendChild(칸('아래에 적는 글', 품목.종류, function () {}, true, 'text'));
+        카드.appendChild(칸('종류 이름', 품목.종류, function () {}, true, 'text'));
       }
-      카드.appendChild(칸('종류 설명(예: 3단, 50인)', 품목.부연, function (값) {
+      카드.appendChild(칸('아래에 적는 글', 품목.부연, function (값) {
         품목.부연 = 값;
         내용맞추기(품목);
       }, 잠금, '내용'));
@@ -1268,12 +1286,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
               이름.className = 'menuname';
               이름.value = 구성.이름;
               이름.disabled = 잠금;
+              var 없음 = document.createElement('p');
+              없음.className = 'miss';
+              없음.textContent = '로우에 없음';
+              없음.hidden = !(구성.이름 && 분류메뉴(분류명).indexOf(구성.이름) < 0);
               이름.addEventListener('input', function () {
                 구성.이름 = 이름.value;
                 구성.로우없음 = 분류메뉴(구성.분류).indexOf(구성.이름) < 0;
                 초안예약();
-                var 표시 = 줄.querySelector('.miss');
-                if (표시) 표시.hidden = !구성.이름 || !구성.로우없음;
+                없음.hidden = !구성.이름 || !구성.로우없음;
               });
               var 개수 = document.createElement('input');
               개수.type = 'text';
@@ -1297,12 +1318,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
                 줄.appendChild(빼기);
               }
               상자.appendChild(줄);
-              if (구성.이름 && (구성.로우없음 || 분류메뉴(분류명).indexOf(구성.이름) < 0)) {
-                var 없음 = document.createElement('p');
-                없음.className = 'miss';
-                없음.textContent = '로우에 없음';
-                상자.appendChild(없음);
-              }
+              상자.appendChild(없음);
             });
             if (!잠금) {
               var 고르기 = document.createElement('div');
