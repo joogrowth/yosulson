@@ -3,19 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="light">
 <title>견적서 프로그램</title>
 <style>
 :root{
+  color-scheme:light;
   --bg:#f3f5f8;--card:#ffffff;--fg:#1b2430;--muted:#5a6676;--line:#d9dee6;
   --accent:#0f766e;--accent-fg:#ffffff;--box:#f7f9fb;--danger:#b42318;
   --font:'Noto Sans KR',-apple-system,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
-}
-@media (prefers-color-scheme:dark){
-  :root{
-    --bg:#10151c;--card:#19202a;--fg:#e8edf3;--muted:#9aa7b8;--line:#2b3542;
-    --accent:#2dd4bf;--accent-fg:#06201d;--box:#121820;--danger:#ff8a80;
-  }
 }
 *{box-sizing:border-box}
 html,body{margin:0;max-width:100%}
@@ -42,6 +37,11 @@ input[type=text],input[type=password],input[type=number],input[type=date],input[
   border:1px solid var(--line);border-radius:10px;padding:0 12px;height:48px;min-height:48px;
   -webkit-appearance:none;appearance:none;text-align:left;
 }
+select.timepick{
+  background-color:var(--box);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%235a6676' d='M1 1l5 5 5-5'/></svg>");
+  background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;padding-right:32px;
+}
 textarea{height:88px;min-height:88px;padding:10px 12px;resize:vertical}
 input[type=date]::-webkit-date-and-time-value,
 input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
@@ -58,6 +58,7 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
   color:var(--accent);font-weight:700;text-decoration:underline;
 }
 .err{color:var(--danger);font-size:14px;min-height:1.3em;margin:0}
+.err:empty{display:none;min-height:0}
 .row{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
 .checks{display:flex;flex-direction:column;gap:10px}
 .check{display:flex;gap:8px;align-items:flex-start}
@@ -79,11 +80,12 @@ ul.screens li{margin:4px 0}
 .menu.addrow{grid-template-columns:minmax(0,1fr) auto}
 .menu .addmenu{width:112px;padding:0 6px;white-space:nowrap;font-size:15px}
 .x{width:44px;height:44px;min-height:44px;padding:0}
-.money{height:48px;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0}
+.money{height:48px;margin:0;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0}
 .addline{width:100%;margin-top:12px}
 .mini{min-height:48px;height:48px;padding:0 10px;font-size:16px}
 .quote{padding-bottom:calc(148px + env(safe-area-inset-bottom))}
-.quote .card{padding:0;border:0;background:transparent;gap:12px}
+.quote .card{padding:0;border:0;background:transparent;gap:18px}
+.quote .topbar{height:auto;min-height:0}
 .dock{
   position:fixed;left:0;right:0;bottom:0;width:100%;z-index:20;box-sizing:border-box;
   background:var(--card);border-top:1px solid var(--line);
@@ -191,8 +193,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return '<header class="topbar"><h1>견적서 프로그램</h1><p class="where">지금 화면: ' + 화면이름 + '</p></header>';
   }
 
+  /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
+  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true };
   /* 서버로 나가는 입구는 이 함수 하나다. */
-  function 요청(action, data) {
+  function 요청(action, data, 재시도함) {
     if (!API_URL) return Promise.reject(오류('setup', '아직 서버가 연결되지 않았습니다. 관리자에게 알려 주세요.'));
     var 비밀번호가능 = action === '로그인' || action === '가입 신청';
     if (!비밀번호가능 && 자정지남(토큰())) {
@@ -224,8 +228,25 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       return res;
     }, function () {
       clearTimeout(timer);
+      if (!재시도함 && 읽기요청[action]) {
+        return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () {
+          return 요청(action, data, true);
+        });
+      }
       throw 오류('network', '서버에 연결하지 못했습니다. 인터넷을 확인한 뒤 다시 눌러 주세요.');
     });
+  }
+  function 불러오는중(화면이름) {
+    app.className = 'wrap';
+    var 카드 = document.createElement('section');
+    카드.className = 'card';
+    카드.innerHTML = 머리(화면이름);
+    var 글 = document.createElement('p');
+    글.className = 'note';
+    글.textContent = '불러오는 중…';
+    카드.appendChild(글);
+    app.textContent = '';
+    app.appendChild(카드);
   }
 
   var app = document.getElementById('app');
@@ -412,6 +433,44 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return 글;
   }
 
+  function 시간칸(라벨, 값, 바꾸기, 잠금) {
+    var 묶음 = document.createElement('label');
+    묶음.className = 'field';
+    var 이름 = document.createElement('span');
+    이름.textContent = 라벨;
+    var 선택 = document.createElement('select');
+    선택.className = 'timepick';
+    var 빈칸 = document.createElement('option');
+    빈칸.value = '';
+    빈칸.textContent = '선택';
+    선택.appendChild(빈칸);
+    var 있음 = {};
+    var 시, 분;
+    for (시 = 5; 시 <= 23; 시++) {
+      for (분 = 0; 분 < 60; 분 += 10) {
+        var 글자 = (시 < 10 ? '0' : '') + 시 + ':' + (분 < 10 ? '0' : '') + 분;
+        있음[글자] = true;
+        var 항 = document.createElement('option');
+        항.value = 글자;
+        항.textContent = 글자;
+        선택.appendChild(항);
+      }
+    }
+    var 현재 = 입력값('time', 값);
+    if (현재 && !있음[현재]) {
+      var 보존 = document.createElement('option');
+      보존.value = 현재;
+      보존.textContent = 현재;
+      선택.appendChild(보존);
+    }
+    선택.value = 현재;
+    선택.disabled = !!잠금;
+    선택.addEventListener('change', function () { 바꾸기(선택.value); });
+    묶음.appendChild(이름);
+    묶음.appendChild(선택);
+    return 묶음;
+  }
+
   function 견적목록그리기() {
     app.className = 'wrap wide';
     자정예약();
@@ -419,9 +478,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<p class="err" id="listErr" role="alert"></p><div id="quoteList"></div>' +
       '<button class="btn" id="newQuote" type="button">새 견적서</button>' +
       '<button class="btn sub" id="listBack" type="button">메인으로</button></section>';
+    var 기다리는글 = document.createElement('p');
+    기다리는글.className = 'note';
+    기다리는글.textContent = '불러오는 중…';
+    document.getElementById('quoteList').appendChild(기다리는글);
     document.getElementById('newQuote').addEventListener('click', function () { 견적화면(빈견적()); });
     document.getElementById('listBack').addEventListener('click', function () {
-      app.className = 'wrap';
+      불러오는중('메인');
       요청('메인').then(메인그리기).catch(function (e2) {
         if (세션풀림(e2)) return;
         if (e2 && e2.code === 'network') 연결실패그리기();
@@ -443,6 +506,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         단추.className = 'btn sub';
         단추.textContent = [행.견적번호 || '번호 없음', 행.고객 || '고객 없음', 행.상태 || '', 행.수정시각 || ''].join(' · ');
         단추.addEventListener('click', function () {
+          불러오는중('견적서');
           요청('견적 열기', { 내부번호: 행.내부번호 }).then(function (연) {
             견적화면({ 내부번호: 연.내부번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 빈견적().내용 });
           }).catch(function (e2) {
@@ -486,6 +550,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 상자 = document.getElementById('quoteHead');
     상자.textContent = '';
     function 넣기(부모, 키, 라벨, 종류) {
+      if (종류 === 'time') {
+        부모.appendChild(시간칸(라벨, 머리값[키], function (값) { 머리값[키] = 값; }, 잠금));
+        return;
+      }
       부모.appendChild(칸(라벨, 머리값[키], function (값) { 머리값[키] = 값; }, 잠금, 종류));
     }
     넣기(상자, '고객명', '고객 이름', 'text');
@@ -836,7 +904,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       로그인그리기('');
     });
     if (화면.indexOf('금액이 있는 견적서 화면') >= 0) {
-      document.getElementById('quoteBtn').addEventListener('click', 견적목록그리기);
+      document.getElementById('quoteBtn').addEventListener('click', function () { 견적화면(빈견적()); });
     }
     if (res && res.관리자) {
       document.getElementById('approveBtn').addEventListener('click', function () { 승인그리기(); });
@@ -871,7 +939,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     app.innerHTML = '<section class="card">' + 머리('승인') +
       '<p class="err" id="approveErr" role="alert"></p><div id="approveList"></div>' +
       '<button class="btn sub" id="approveBack" type="button">메인으로</button></section>';
+    var 승인기다림 = document.createElement('p');
+    승인기다림.className = 'note';
+    승인기다림.textContent = '불러오는 중…';
+    document.getElementById('approveList').appendChild(승인기다림);
     document.getElementById('approveBack').addEventListener('click', function () {
+      불러오는중('메인');
       요청('메인').then(메인그리기).catch(function (e2) {
         if (세션풀림(e2)) return;
         if (e2 && e2.code === 'network') 연결실패그리기();
@@ -946,11 +1019,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 연결실패그리기() {
     자정해제();
     app.innerHTML =
-      '<section class="card">' + 머리('로그인') +
+      '<section class="card">' + 머리('연결 안 됨') +
       '<p class="err" id="netErr" role="alert"></p>' +
       '<button class="btn" id="retryBtn" type="button">다시 시도</button></section>';
     document.getElementById('netErr').textContent = 연결문구;
     document.getElementById('retryBtn').addEventListener('click', function () {
+      불러오는중('메인');
       요청('메인').then(메인그리기).catch(세션확인실패);
     });
   }
@@ -963,6 +1037,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     토큰저장('');
     로그인그리기(만료문구);
   } else if (API_URL && 저장된토큰) {
+    불러오는중('메인');
     요청('메인').then(메인그리기).catch(세션확인실패);
   } else {
     로그인그리기('');
