@@ -722,14 +722,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         var 낮줄 = document.createElement('div');
         낮줄.className = 'ampm';
         ['오전', '오후'].forEach(function (낮) {
-          낮줄.appendChild(칸버튼(낮, 고름.낮 === 낮, function () { 고름.낮 = 낮; 확인(); }));
+          낮줄.appendChild(칸버튼(낮, 고름.낮 === 낮, function () { 고름.낮 = 낮; 다시(); }));
         });
         var 시줄 = document.createElement('div');
         시줄.className = 'timehours';
         var 시;
         for (시 = 1; 시 <= 12; 시++) {
           (function (번호) {
-            시줄.appendChild(칸버튼(String(번호), 고름.시 === String(번호), function () { 고름.시 = String(번호); 확인(); }));
+            시줄.appendChild(칸버튼(String(번호), 고름.시 === String(번호), function () { 고름.시 = String(번호); 다시(); }));
           })(시);
         }
         var 분줄 = document.createElement('div');
@@ -737,7 +737,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         var 분;
         for (분 = 0; 분 < 60; 분 += 10) {
           (function (단위) {
-            분줄.appendChild(칸버튼(단위, 고름.분 === 단위, function () { 고름.분 = 단위; 확인(); }));
+            분줄.appendChild(칸버튼(단위, 고름.분 === 단위, function () { 고름.분 = 단위; 분확정(); }));
           })((분 < 10 ? '0' : '') + 분);
         }
         var 지움 = 칸버튼('지우기', false, function () {
@@ -753,8 +753,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         창.appendChild(분줄);
         창.appendChild(지움);
       }
-      function 확인() {
-        if (!고름.낮 || !고름.시 || !고름.분) { 다시(); return; }
+      function 분확정() {
+        다시();
+        if (!고름.낮 || !고름.시 || !고름.분) return;
         값 = 시간값(고름.낮, 고름.시, 고름.분);
         바꾸기(값);
         보이기();
