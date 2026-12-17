@@ -589,13 +589,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           return;
         }
         바꾸기(판정.값 === '' ? '' : String(판정.값));
-        if (정수칸 && 판정.값 !== '' && Math.abs(판정.값 - Math.round(판정.값)) < 1e-9) {
-          var 보기 = 쉼표(판정.값);
-          if (입력.value !== 보기) 입력.value = 보기;
-        }
       } else 바꾸기(입력.value);
       초안예약();
     });
+    if (정수칸) {
+      입력.addEventListener('blur', function () {
+        var 판정 = 숫자판정(입력.value, true);
+        if (!판정.됨 || 판정.값 === '' || Math.abs(판정.값 - Math.round(판정.값)) >= 1e-9) return;
+        입력.value = 쉼표(판정.값);
+      });
+    }
     묶음.appendChild(이름);
     묶음.appendChild(입력);
     return 묶음;
@@ -621,36 +624,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     묶음.className = 'field';
     var 이름 = document.createElement('span');
     이름.textContent = 라벨;
-    var 선택 = document.createElement('select');
-    선택.className = 'timepick';
-    var 빈칸 = document.createElement('option');
-    빈칸.value = '';
-    빈칸.textContent = '선택';
-    선택.appendChild(빈칸);
-    var 있음 = {};
-    var 시, 분;
-    for (시 = 5; 시 <= 23; 시++) {
-      for (분 = 0; 분 < 60; 분 += 10) {
-        var 글자 = (시 < 10 ? '0' : '') + 시 + ':' + (분 < 10 ? '0' : '') + 분;
-        있음[글자] = true;
-        var 항 = document.createElement('option');
-        항.value = 글자;
-        항.textContent = 글자;
-        선택.appendChild(항);
-      }
-    }
-    var 현재 = 입력값('time', 값);
-    if (현재 && !있음[현재]) {
-      var 보존 = document.createElement('option');
-      보존.value = 현재;
-      보존.textContent = 현재;
-      선택.appendChild(보존);
-    }
-    선택.value = 현재;
-    선택.disabled = !!잠금;
-    선택.addEventListener('change', function () { 바꾸기(선택.value); 초안예약(); });
+    var 입력 = document.createElement('input');
+    입력.type = 'time';
+    입력.step = '600';
+    입력.className = 'timepick';
+    입력.value = 입력값('time', 값);
+    입력.disabled = !!잠금;
+    입력.addEventListener('input', function () { 바꾸기(입력.value); 초안예약(); });
     묶음.appendChild(이름);
-    묶음.appendChild(선택);
+    묶음.appendChild(입력);
     return 묶음;
   }
 
