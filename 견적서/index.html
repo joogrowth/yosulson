@@ -37,12 +37,29 @@ input[type=text],input[type=password],input[type=number],input[type=date],input[
   border:1px solid var(--line);border-radius:10px;padding:0 12px;height:48px;min-height:48px;
   -webkit-appearance:none;appearance:none;text-align:left;
 }
-select.timepick{
-  background-color:var(--box);
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%235a6676' d='M1 1l5 5 5-5'/></svg>");
-  background-repeat:no-repeat;background-position:right 8px center;background-size:12px 8px;padding-left:8px;padding-right:24px;
+.timebox{position:relative;min-width:0}
+.timeface{
+  display:block;width:100%;text-align:left;font:inherit;font-size:16px;color:var(--fg);background:var(--box);
+  border:1px solid var(--line);border-radius:10px;padding:0 12px;height:48px;min-height:48px;cursor:pointer;
 }
-.timepair{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,0.9fr);gap:8px;min-width:0}
+.timeface:disabled{opacity:.55;cursor:default}
+.timepop{
+  position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:40;box-sizing:border-box;
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;
+  display:flex;flex-direction:column;gap:10px;box-shadow:0 8px 24px rgba(27,36,48,.16);
+}
+.timepop .ampm,.timehours,.timemins{display:grid;gap:8px}
+.timepop .ampm{grid-template-columns:repeat(2,minmax(0,1fr))}
+.timehours,.timemins{grid-template-columns:repeat(6,minmax(0,1fr))}
+.timepop button{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--box);color:var(--fg);font:inherit;font-size:16px;padding:0 4px}
+.timepop button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:700}
+.timepop .timeclear{width:100%}
+.timeback{position:fixed;inset:0;z-index:39;background:rgba(27,36,48,.45)}
+@media (max-width:600px){
+  .timepop{position:fixed;left:0;right:0;top:auto;bottom:0;border-radius:16px 16px 0 0;max-height:85vh;overflow:auto;padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  .timehours{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .timemins{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
 textarea{height:88px;min-height:88px;padding:10px 12px;resize:vertical}
 input[type=date]::-webkit-date-and-time-value,
 input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
@@ -620,65 +637,148 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return 글;
   }
 
-  function 시간보기(값) {
+  function 시간글(값) {
     var 글 = 입력값('time', 값);
-    if (!글) return { 시: '', 분: '' };
+    if (!글) return '';
     var 시 = Number(글.slice(0, 2));
-    var 분 = Number(글.slice(3));
-    var 분칸 = Math.round(분 / 10) * 10;
-    if (분칸 === 60) { 분칸 = 0; 시 += 1; }
-    if (시 < 5) 시 = 5;
-    if (시 > 23) { 시 = 23; 분칸 = 50; }
-    return { 시: (시 < 10 ? '0' : '') + 시, 분: (분칸 < 10 ? '0' : '') + 분칸 };
+    var 분 = 글.slice(3);
+    var 시12 = 시 % 12;
+    if (시12 === 0) 시12 = 12;
+    return (시 < 12 ? '오전' : '오후') + ' ' + 시12 + ':' + 분;
   }
+  function 시간값(낮, 시12, 분) {
+    var 시 = Number(시12);
+    var 시각 = 낮 === '오전' ? (시 === 12 ? 0 : 시) : (시 === 12 ? 12 : 시 + 12);
+    return (시각 < 10 ? '0' : '') + 시각 + ':' + 분;
+  }
+  function 시간풀기(값) {
+    var 글 = 입력값('time', 값);
+    if (!글) return { 낮: '', 시: '', 분: '' };
+    var 시 = Number(글.slice(0, 2));
+    var 분 = 글.slice(3);
+    var 시12 = 시 % 12;
+    if (시12 === 0) 시12 = 12;
+    var 분숫자 = Number(분);
+    return {
+      낮: 시 < 12 ? '오전' : '오후',
+      시: String(시12),
+      분: 분숫자 % 10 === 0 && 분숫자 <= 50 ? 분 : ''
+    };
+  }
+  var 열린시간 = null;
   function 시간칸(라벨, 값, 바꾸기, 잠금) {
     var 묶음 = document.createElement('label');
     묶음.className = 'field';
     var 이름 = document.createElement('span');
     이름.textContent = 라벨;
-    var 줄 = document.createElement('div');
-    줄.className = 'timepair';
-    var 시선택 = document.createElement('select');
-    var 분선택 = document.createElement('select');
-    시선택.className = 'timepick';
-    분선택.className = 'timepick';
-    function 빈항목(선택) {
-      var 빈칸 = document.createElement('option');
-      빈칸.value = '';
-      빈칸.textContent = '선택';
-      선택.appendChild(빈칸);
+    var 상자 = document.createElement('div');
+    상자.className = 'timebox';
+    var 보기 = document.createElement('button');
+    보기.type = 'button';
+    보기.className = 'timeface';
+    보기.disabled = !!잠금;
+    function 보이기() { 보기.textContent = 시간글(값) || '선택'; }
+    보이기();
+    var 창 = null;
+    var 막 = null;
+    function 닫기() {
+      if (창) 창.remove();
+      if (막) 막.remove();
+      창 = null;
+      막 = null;
+      if (열린시간 === 닫기) 열린시간 = null;
+      document.removeEventListener('keydown', 키닫기);
     }
-    빈항목(시선택);
-    빈항목(분선택);
-    var 시;
-    for (시 = 5; 시 <= 23; 시++) {
-      var 시항 = document.createElement('option');
-      시항.value = (시 < 10 ? '0' : '') + 시;
-      시항.textContent = (시 < 12 ? '오전 ' + 시 : '오후 ' + (시 === 12 ? 12 : 시 - 12)) + '시';
-      시선택.appendChild(시항);
+    function 키닫기(이벤트) { if (이벤트.key === 'Escape') 닫기(); }
+    function 열기() {
+      if (잠금) return;
+      if (열린시간) 열린시간();
+      열린시간 = 닫기;
+      var 고름 = 시간풀기(값);
+      var 모바일 = window.matchMedia('(max-width: 600px)').matches;
+      if (모바일) {
+        막 = document.createElement('div');
+        막.className = 'timeback';
+        막.addEventListener('click', 닫기);
+        document.body.appendChild(막);
+      }
+      창 = document.createElement('div');
+      창.className = 'timepop';
+      창.addEventListener('click', function (이벤트) { 이벤트.stopPropagation(); });
+      function 칸버튼(글자, 켜짐, 누름) {
+        var 버튼 = document.createElement('button');
+        버튼.type = 'button';
+        버튼.className = 켜짐 ? 'on' : '';
+        버튼.textContent = 글자;
+        버튼.addEventListener('click', function (이벤트) {
+          이벤트.preventDefault();
+          이벤트.stopPropagation();
+          누름();
+        });
+        return 버튼;
+      }
+      function 다시() {
+        창.textContent = '';
+        var 낮줄 = document.createElement('div');
+        낮줄.className = 'ampm';
+        ['오전', '오후'].forEach(function (낮) {
+          낮줄.appendChild(칸버튼(낮, 고름.낮 === 낮, function () { 고름.낮 = 낮; 확인(); }));
+        });
+        var 시줄 = document.createElement('div');
+        시줄.className = 'timehours';
+        var 시;
+        for (시 = 1; 시 <= 12; 시++) {
+          (function (번호) {
+            시줄.appendChild(칸버튼(String(번호), 고름.시 === String(번호), function () { 고름.시 = String(번호); 확인(); }));
+          })(시);
+        }
+        var 분줄 = document.createElement('div');
+        분줄.className = 'timemins';
+        var 분;
+        for (분 = 0; 분 < 60; 분 += 10) {
+          (function (단위) {
+            분줄.appendChild(칸버튼(단위, 고름.분 === 단위, function () { 고름.분 = 단위; 확인(); }));
+          })((분 < 10 ? '0' : '') + 분);
+        }
+        var 지움 = 칸버튼('지우기', false, function () {
+          값 = '';
+          바꾸기('');
+          보이기();
+          초안예약();
+          닫기();
+        });
+        지움.className = 'timeclear';
+        창.appendChild(낮줄);
+        창.appendChild(시줄);
+        창.appendChild(분줄);
+        창.appendChild(지움);
+      }
+      function 확인() {
+        if (!고름.낮 || !고름.시 || !고름.분) { 다시(); return; }
+        값 = 시간값(고름.낮, 고름.시, 고름.분);
+        바꾸기(값);
+        보이기();
+        초안예약();
+        닫기();
+      }
+      다시();
+      if (모바일) document.body.appendChild(창);
+      else 상자.appendChild(창);
+      document.addEventListener('keydown', 키닫기);
     }
-    var 분;
-    for (분 = 0; 분 < 60; 분 += 10) {
-      var 분항 = document.createElement('option');
-      분항.value = (분 < 10 ? '0' : '') + 분;
-      분항.textContent = 분항.value;
-      분선택.appendChild(분항);
-    }
-    var 보기 = 시간보기(값);
-    시선택.value = 보기.시;
-    분선택.value = 보기.분;
-    시선택.disabled = !!잠금;
-    분선택.disabled = !!잠금;
-    function 반영() {
-      바꾸기(시선택.value && 분선택.value ? 시선택.value + ':' + 분선택.value : '');
-      초안예약();
-    }
-    시선택.addEventListener('change', 반영);
-    분선택.addEventListener('change', 반영);
-    줄.appendChild(시선택);
-    줄.appendChild(분선택);
+    보기.addEventListener('click', function (이벤트) {
+      이벤트.preventDefault();
+      이벤트.stopPropagation();
+      if (창) 닫기();
+      else 열기();
+    });
+    document.addEventListener('click', function (이벤트) {
+      if (!창 || 상자.contains(이벤트.target) || (막 && 막.contains(이벤트.target))) return;
+      닫기();
+    });
+    상자.appendChild(보기);
     묶음.appendChild(이름);
-    묶음.appendChild(줄);
+    묶음.appendChild(상자);
     return 묶음;
   }
 
