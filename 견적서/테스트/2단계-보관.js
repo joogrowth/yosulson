@@ -245,7 +245,9 @@ var 보이는말 = (화면글.match(/textContent = '([^']*)'/g) || []).join('\n'
 확인(보이는말.indexOf('품목') < 0, '화면에 품목이라는 말이 없다');
 확인(화면글.indexOf('prefers-color-scheme:dark') < 0, '다크 모드 모양을 따르지 않는다');
 확인(화면글.indexOf('color-scheme:light') >= 0 && 화면글.indexOf('content="light"') >= 0, '밝은 모양으로 고정한다');
-확인(화면글.indexOf("입력.type = 'time'") >= 0 && 화면글.indexOf("입력.step = '600'") >= 0, '시간은 10분 단위 시간 칸이다');
+확인(화면글.indexOf('시 = 5; 시 <= 23') >= 0 && 화면글.indexOf('분 += 10') >= 0, '시간은 시 05~23, 분 10분 단위 목록이다');
+확인(화면글.indexOf("빈칸.textContent = '선택'") >= 0, '시와 분 목록의 첫 항목은 선택이다');
+확인(화면글.indexOf('function 시간보기') >= 0, '10분 단위가 아닌 옛 시간은 가까운 목록으로 보여 준다');
 ['도착시간', '행사시간 시작', '행사시간 끝'].forEach(function (이름) {
   확인(화면글.indexOf("'" + 이름 + "', 'time'") >= 0, 이름 + ' 칸이 시간 칸이다');
 });

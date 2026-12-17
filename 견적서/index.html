@@ -40,8 +40,9 @@ input[type=text],input[type=password],input[type=number],input[type=date],input[
 select.timepick{
   background-color:var(--box);
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%235a6676' d='M1 1l5 5 5-5'/></svg>");
-  background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;padding-right:32px;
+  background-repeat:no-repeat;background-position:right 8px center;background-size:12px 8px;padding-left:8px;padding-right:24px;
 }
+.timepair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}
 textarea{height:88px;min-height:88px;padding:10px 12px;resize:vertical}
 input[type=date]::-webkit-date-and-time-value,
 input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
@@ -619,20 +620,65 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return 글;
   }
 
+  function 시간보기(값) {
+    var 글 = 입력값('time', 값);
+    if (!글) return { 시: '', 분: '' };
+    var 시 = Number(글.slice(0, 2));
+    var 분 = Number(글.slice(3));
+    var 분칸 = Math.round(분 / 10) * 10;
+    if (분칸 === 60) { 분칸 = 0; 시 += 1; }
+    if (시 < 5) 시 = 5;
+    if (시 > 23) { 시 = 23; 분칸 = 50; }
+    return { 시: (시 < 10 ? '0' : '') + 시, 분: (분칸 < 10 ? '0' : '') + 분칸 };
+  }
   function 시간칸(라벨, 값, 바꾸기, 잠금) {
     var 묶음 = document.createElement('label');
     묶음.className = 'field';
     var 이름 = document.createElement('span');
     이름.textContent = 라벨;
-    var 입력 = document.createElement('input');
-    입력.type = 'time';
-    입력.step = '600';
-    입력.className = 'timepick';
-    입력.value = 입력값('time', 값);
-    입력.disabled = !!잠금;
-    입력.addEventListener('input', function () { 바꾸기(입력.value); 초안예약(); });
+    var 줄 = document.createElement('div');
+    줄.className = 'timepair';
+    var 시선택 = document.createElement('select');
+    var 분선택 = document.createElement('select');
+    시선택.className = 'timepick';
+    분선택.className = 'timepick';
+    function 빈항목(선택) {
+      var 빈칸 = document.createElement('option');
+      빈칸.value = '';
+      빈칸.textContent = '선택';
+      선택.appendChild(빈칸);
+    }
+    빈항목(시선택);
+    빈항목(분선택);
+    var 시;
+    for (시 = 5; 시 <= 23; 시++) {
+      var 시항 = document.createElement('option');
+      시항.value = (시 < 10 ? '0' : '') + 시;
+      시항.textContent = 시항.value;
+      시선택.appendChild(시항);
+    }
+    var 분;
+    for (분 = 0; 분 < 60; 분 += 10) {
+      var 분항 = document.createElement('option');
+      분항.value = (분 < 10 ? '0' : '') + 분;
+      분항.textContent = 분항.value;
+      분선택.appendChild(분항);
+    }
+    var 보기 = 시간보기(값);
+    시선택.value = 보기.시;
+    분선택.value = 보기.분;
+    시선택.disabled = !!잠금;
+    분선택.disabled = !!잠금;
+    function 반영() {
+      바꾸기(시선택.value && 분선택.value ? 시선택.value + ':' + 분선택.value : '');
+      초안예약();
+    }
+    시선택.addEventListener('change', 반영);
+    분선택.addEventListener('change', 반영);
+    줄.appendChild(시선택);
+    줄.appendChild(분선택);
     묶음.appendChild(이름);
-    묶음.appendChild(입력);
+    묶음.appendChild(줄);
     return 묶음;
   }
 
