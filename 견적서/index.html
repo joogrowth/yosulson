@@ -40,8 +40,9 @@ input[type=text],input[type=password],input[type=number],input[type=date],input[
 select.timepick{
   background-color:var(--box);
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%235a6676' d='M1 1l5 5 5-5'/></svg>");
-  background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px;padding-right:32px;
+  background-repeat:no-repeat;background-position:right 8px center;background-size:12px 8px;padding-left:8px;padding-right:24px;
 }
+.timepair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}
 textarea{height:88px;min-height:88px;padding:10px 12px;resize:vertical}
 input[type=date]::-webkit-date-and-time-value,
 input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
@@ -80,7 +81,7 @@ ul.screens li{margin:4px 0}
 .menu.addrow{grid-template-columns:minmax(0,1fr) auto}
 .menu .addmenu{width:112px;padding:0 6px;white-space:nowrap;font-size:15px}
 .x{width:44px;height:44px;min-height:44px;padding:0}
-.money{height:48px;margin:0;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0}
+.money{height:48px;margin:0;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .addline{width:100%;margin-top:12px}
 .mini{min-height:48px;height:48px;padding:0 10px;font-size:16px}
 .quote{padding-bottom:calc(148px + env(safe-area-inset-bottom))}
@@ -96,7 +97,7 @@ ul.screens li{margin:4px 0}
 }
 .dock-sum{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;gap:4px 8px;min-width:0}
 .dock-sub{margin:0;font-size:12px;line-height:1.3;color:var(--muted);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap}
+.dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .notice{
   position:fixed;left:12px;right:12px;z-index:30;max-width:696px;margin:0 auto;
   background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
@@ -385,6 +386,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 분류순서 = ['빵','밥','국','죽','요리','핑거','안주','샐러드','사이드','디저트','과일','음료','서비스'];
   var 견적편집 = null;
 
+  // 이전 견적서를 복사할 때는 복사본이 반드시 새 저장확인표를 받아야 한다.
+  function 저장표만들기() {
+    var 문자 = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    var 글 = '';
+    for (var i = 0; i < 24; i++) 글 += 문자.charAt(Math.floor(Math.random() * 문자.length));
+    return 글;
+  }
   function 기본구성() {
     return [{ 분류: '빵', 이름: '' }, { 분류: '밥', 이름: '' }, { 분류: '요리', 이름: '' }, { 분류: '요리', 이름: '' }];
   }
@@ -395,7 +403,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       내용: {
         머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 메모: '' },
         품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
-        자유줄: [], 아래글: '', 부가세: '10'
+        자유줄: [], 아래글: '', 부가세: '10', 저장확인표: 저장표만들기()
       }
     };
   }
@@ -407,40 +415,129 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
 
+  var 안전한계 = 9007199254740991;
+  function 안전수(값) {
+    var 수 = Number(값);
+    return isFinite(수) && Math.abs(수) <= 안전한계;
+  }
+  function 원단위(값) {
+    if (!안전수(값)) return null;
+    var 수 = Number(값);
+    return (수 < 0 ? -1 : 1) * Math.round(Math.abs(수));
+  }
   function 금액미리보기(내용) {
     var 공급 = 0;
-    (내용.품목 || []).forEach(function (품목) { 공급 += (Number(숫자읽기(품목.수량)) || 0) * (Number(숫자읽기(품목.단가)) || 0); });
-    (내용.자유줄 || []).forEach(function (줄) { 공급 += Number(숫자읽기(줄.금액)) || 0; });
+    var 줄금액 = [];
+    var 품목들 = 내용.품목 || [];
+    for (var i = 0; i < 품목들.length; i++) {
+      var 곱 = (Number(숫자읽기(품목들[i].수량)) || 0) * (Number(숫자읽기(품목들[i].단가)) || 0);
+      var 금액 = 원단위(곱);
+      if (금액 == null || !안전수(공급 + 금액)) return { 됨: false, 이유: '큼', 줄: 줄금액 };
+      줄금액.push(금액);
+      공급 += 금액;
+    }
+    var 자유들 = 내용.자유줄 || [];
+    for (var j = 0; j < 자유들.length; j++) {
+      var 자유금액 = 원단위(숫자읽기(자유들[j].금액));
+      if (자유금액 == null || !안전수(공급 + 자유금액)) return { 됨: false, 이유: '큼', 줄: 줄금액 };
+      공급 += 자유금액;
+    }
     var 방식 = 내용.부가세 || '10';
-    var 세액 = 방식 === '없음' ? null : (방식 === '0' ? 0 : (공급 < 0 ? -1 : 1) * Math.round(Math.abs(공급 * 0.1)));
-    return { 공급가액: 공급, 세액: 세액, 최종금액: 공급 + (세액 == null ? 0 : 세액) };
+    var 세액 = null;
+    if (방식 !== '없음') {
+      세액 = 방식 === '0' ? 0 : 원단위(공급 * 0.1);
+      if (세액 == null) return { 됨: false, 이유: '큼', 줄: 줄금액 };
+    }
+    var 최종 = 공급 + (세액 == null ? 0 : 세액);
+    if (!안전수(최종)) return { 됨: false, 이유: '큼', 줄: 줄금액 };
+    return { 됨: true, 줄: 줄금액, 공급가액: 공급, 세액: 세액, 최종금액: 최종 };
   }
 
+  function 반각숫자(값) {
+    return String(값 == null ? '' : 값)
+      .replace(/[０-９]/g, function (글자) { return String.fromCharCode(글자.charCodeAt(0) - 0xFEE0); })
+      .replace(/，/g, ',').replace(/．/g, '.').replace(/－/g, '-');
+  }
+  function 숫자판정(값, 정수만) {
+    var 글 = 반각숫자(값).trim();
+    if (!글) return { 됨: true, 값: '' };
+    var 소수 = '';
+    var 본문 = 글;
+    var 점 = 글.indexOf('.');
+    if (점 >= 0) {
+      소수 = 글.slice(점);
+      본문 = 글.slice(0, 점);
+      if (!/^\.\d+$/.test(소수)) return { 됨: false, 이유: '숫자' };
+    }
+    if (!/^-?\d{1,3}(,\d{3})+$/.test(본문) && !/^-?\d+$/.test(본문)) return { 됨: false, 이유: '숫자' };
+    var 수 = Number(본문.replace(/,/g, '') + 소수);
+    if (!isFinite(수) || Math.abs(수) >= 1000000000000) return { 됨: false, 이유: '큼' };
+    if (정수만 && Math.abs(수) >= 999999999999.5) return { 됨: false, 이유: '큼' };
+    return { 됨: true, 값: 수 };
+  }
   function 숫자읽기(값) {
-    var 글 = String(값 == null ? '' : 값).replace(/,/g, '').replace(/[^\d.-]/g, '').trim();
-    if (!글 || 글 === '-' || 글 === '.') return '';
-    var 수 = Number(글);
-    return isNaN(수) ? '' : 수;
+    var 판정 = 숫자판정(값, false);
+    return 판정.됨 ? 판정.값 : '';
+  }
+  function 숫자안내(묶음, 이유) {
+    var 알림 = 묶음.querySelector('.numerr');
+    if (!알림) {
+      알림 = document.createElement('p');
+      알림.className = 'err numerr';
+      묶음.appendChild(알림);
+    }
+    알림.textContent = 이유 === '큼' ? '너무 큰 금액입니다' : (이유 === '숫자' ? '숫자만 입력해 주세요' : '');
+  }
+  function 숫자막힘() {
+    var 목록 = document.querySelectorAll('.numerr');
+    for (var i = 0; i < 목록.length; i++) if (목록[i].textContent) return 목록[i].textContent;
+    return '';
   }
   var 초안접두 = '견적서_초안_';
   var 초안타이머 = 0;
   var 초안대기 = false;
   var 저장중 = false;
+  function 지금계정() {
+    try { return localStorage.getItem('견적서_계정') || ''; } catch (e) { return ''; }
+  }
   function 초안키(내부번호) {
-    return 초안접두 + (내부번호 ? String(내부번호) : 'new');
+    return 초안접두 + encodeURIComponent(지금계정()) + '_' + (내부번호 ? String(내부번호) : 'new');
+  }
+  function 옛초안지우기() {
+    try {
+      var 지울 = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var 키 = localStorage.key(i);
+        if (!키 || 키.indexOf(초안접두) !== 0) continue;
+        var 나머지 = 키.slice(초안접두.length);
+        if (나머지.indexOf('_') <= 0) 지울.push(키);
+      }
+      지울.forEach(function (키) { localStorage.removeItem(키); });
+    } catch (e) { /* 없음 */ }
+  }
+  function 초안지남(시각) {
+    var 수 = Number(시각);
+    if (!수) return true;
+    return Date.now() >= 밤12시(수);
   }
   function 초안읽기(내부번호) {
+    옛초안지우기();
     try {
-      var 글 = localStorage.getItem(초안키(내부번호));
+      var 키 = 초안키(내부번호);
+      var 글 = localStorage.getItem(키);
       if (!글) return null;
       var 값 = JSON.parse(글);
-      return 값 && 값.내용 ? 값 : null;
+      if (!값 || !값.내용 || 초안지남(값.시각)) {
+        localStorage.removeItem(키);
+        return null;
+      }
+      return 값;
     } catch (e) { return null; }
   }
   function 초안쓰기() {
-    if (초안대기 || 저장중 || !견적편집 || 견적편집.읽기전용) return;
+    if (초안대기 || 저장중 || !견적편집 || 견적편집.읽기전용 || !지금계정()) return;
     try {
-      localStorage.setItem(초안키(견적편집.내부번호), JSON.stringify({ 내용: 견적편집.내용 }));
+      localStorage.setItem(초안키(견적편집.내부번호), JSON.stringify({ 내용: 견적편집.내용, 시각: Date.now() }));
     } catch (e) { /* 초안 저장 불가 */ }
   }
   function 초안예약() {
@@ -470,22 +567,39 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 이름 = document.createElement('span');
     이름.textContent = 라벨;
     var 입력 = document.createElement(종류 === '긴글' ? 'textarea' : 'input');
-    if (종류 === '단가' || 종류 === '인원' || 종류 === 'tel') 입력.type = 'text';
+    if (종류 === '단가' || 종류 === '인원' || 종류 === 'tel' || 종류 === 'number' || 종류 === '금액') 입력.type = 'text';
     else if (종류 !== '긴글') 입력.type = 종류 || 'text';
-    if (종류 === 'number' || 종류 === '인원' || 종류 === '단가') 입력.inputMode = 'numeric';
+    if (종류 === 'number') 입력.inputMode = 'decimal';
+    if (종류 === '인원' || 종류 === '단가' || 종류 === '금액') 입력.inputMode = 'numeric';
     if (종류 === 'tel') 입력.inputMode = 'tel';
-    var 처음 = 종류 === '단가' ? 숫자읽기(값) : 값;
-    입력.value = 종류 === '단가' ? (처음 === '' ? '' : 쉼표(처음)) : 입력값(종류, 값);
+    var 정수칸 = 종류 === '단가' || 종류 === '금액' || 종류 === '인원';
+    var 숫자칸 = 정수칸 || 종류 === 'number';
+    var 처음판정 = 숫자칸 ? 숫자판정(값, 정수칸) : null;
+    if (정수칸) 입력.value = !처음판정.됨 || 처음판정.값 === '' ? '' : (Math.abs(처음판정.값 - Math.round(처음판정.값)) < 1e-9 ? 쉼표(처음판정.값) : String(처음판정.값));
+    else 입력.value = 입력값(종류, 값);
     입력.disabled = !!잠금;
     입력.addEventListener('input', function () {
-      if (종류 === '단가') {
-        var 수 = 숫자읽기(입력.value);
-        var 보기 = 수 === '' ? '' : 쉼표(수);
-        바꾸기(수 === '' ? '' : String(수));
-        if (입력.value !== 보기) 입력.value = 보기;
+      if (숫자칸) {
+        var 판정 = 숫자판정(입력.value, 정수칸);
+        숫자안내(묶음, 판정.됨 ? '' : 판정.이유);
+        if (!판정.됨) {
+          바꾸기(null);
+          var 고정줄 = document.querySelector('.dock');
+          var 한계 = 고정줄 ? 고정줄.getBoundingClientRect().top : window.innerHeight;
+          if (묶음.getBoundingClientRect().bottom > 한계 - 8) 묶음.scrollIntoView({ block: 'center' });
+          return;
+        }
+        바꾸기(판정.값 === '' ? '' : String(판정.값));
       } else 바꾸기(입력.value);
       초안예약();
     });
+    if (정수칸) {
+      입력.addEventListener('blur', function () {
+        var 판정 = 숫자판정(입력.value, true);
+        if (!판정.됨 || 판정.값 === '' || Math.abs(판정.값 - Math.round(판정.값)) >= 1e-9) return;
+        입력.value = 쉼표(판정.값);
+      });
+    }
     묶음.appendChild(이름);
     묶음.appendChild(입력);
     return 묶음;
@@ -506,41 +620,65 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return 글;
   }
 
+  function 시간보기(값) {
+    var 글 = 입력값('time', 값);
+    if (!글) return { 시: '', 분: '' };
+    var 시 = Number(글.slice(0, 2));
+    var 분 = Number(글.slice(3));
+    var 분칸 = Math.round(분 / 10) * 10;
+    if (분칸 === 60) { 분칸 = 0; 시 += 1; }
+    if (시 < 5) 시 = 5;
+    if (시 > 23) { 시 = 23; 분칸 = 50; }
+    return { 시: (시 < 10 ? '0' : '') + 시, 분: (분칸 < 10 ? '0' : '') + 분칸 };
+  }
   function 시간칸(라벨, 값, 바꾸기, 잠금) {
     var 묶음 = document.createElement('label');
     묶음.className = 'field';
     var 이름 = document.createElement('span');
     이름.textContent = 라벨;
-    var 선택 = document.createElement('select');
-    선택.className = 'timepick';
-    var 빈칸 = document.createElement('option');
-    빈칸.value = '';
-    빈칸.textContent = '선택';
-    선택.appendChild(빈칸);
-    var 있음 = {};
-    var 시, 분;
+    var 줄 = document.createElement('div');
+    줄.className = 'timepair';
+    var 시선택 = document.createElement('select');
+    var 분선택 = document.createElement('select');
+    시선택.className = 'timepick';
+    분선택.className = 'timepick';
+    function 빈항목(선택) {
+      var 빈칸 = document.createElement('option');
+      빈칸.value = '';
+      빈칸.textContent = '선택';
+      선택.appendChild(빈칸);
+    }
+    빈항목(시선택);
+    빈항목(분선택);
+    var 시;
     for (시 = 5; 시 <= 23; 시++) {
-      for (분 = 0; 분 < 60; 분 += 10) {
-        var 글자 = (시 < 10 ? '0' : '') + 시 + ':' + (분 < 10 ? '0' : '') + 분;
-        있음[글자] = true;
-        var 항 = document.createElement('option');
-        항.value = 글자;
-        항.textContent = 글자;
-        선택.appendChild(항);
-      }
+      var 시항 = document.createElement('option');
+      시항.value = (시 < 10 ? '0' : '') + 시;
+      시항.textContent = 시항.value;
+      시선택.appendChild(시항);
     }
-    var 현재 = 입력값('time', 값);
-    if (현재 && !있음[현재]) {
-      var 보존 = document.createElement('option');
-      보존.value = 현재;
-      보존.textContent = 현재;
-      선택.appendChild(보존);
+    var 분;
+    for (분 = 0; 분 < 60; 분 += 10) {
+      var 분항 = document.createElement('option');
+      분항.value = (분 < 10 ? '0' : '') + 분;
+      분항.textContent = 분항.value;
+      분선택.appendChild(분항);
     }
-    선택.value = 현재;
-    선택.disabled = !!잠금;
-    선택.addEventListener('change', function () { 바꾸기(선택.value); 초안예약(); });
+    var 보기 = 시간보기(값);
+    시선택.value = 보기.시;
+    분선택.value = 보기.분;
+    시선택.disabled = !!잠금;
+    분선택.disabled = !!잠금;
+    function 반영() {
+      바꾸기(시선택.value && 분선택.value ? 시선택.value + ':' + 분선택.value : '');
+      초안예약();
+    }
+    시선택.addEventListener('change', 반영);
+    분선택.addEventListener('change', 반영);
+    줄.appendChild(시선택);
+    줄.appendChild(분선택);
     묶음.appendChild(이름);
-    묶음.appendChild(선택);
+    묶음.appendChild(줄);
     return 묶음;
   }
 
@@ -799,8 +937,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }
       var 수량줄 = document.createElement('div');
       수량줄.className = 'trio';
-      수량줄.appendChild(칸('수량', 품목.수량, function (값) { 품목.수량 = 숫자읽기(값); 견적금액그리기(); }, 잠금, 'number'));
-      수량줄.appendChild(칸('단가', 품목.단가, function (값) { 품목.단가 = 값; 견적금액그리기(); }, 잠금, '단가'));
+      수량줄.appendChild(칸('수량', 품목.수량, function (값) { if (값 !== null) 품목.수량 = 값; 견적금액그리기(); }, 잠금, 'number'));
+      수량줄.appendChild(칸('단가', 품목.단가, function (값) { if (값 !== null) 품목.단가 = 값; 견적금액그리기(); }, 잠금, '단가'));
       var 금액칸 = document.createElement('label');
       금액칸.className = 'field';
       var 금액이름 = document.createElement('span');
@@ -852,7 +990,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 쌍 = document.createElement('div');
       쌍.className = 'pair';
       쌍.appendChild(칸('수량', 줄.수량, function (값) { 줄.수량 = 값; }, 잠금, 'text'));
-      쌍.appendChild(칸('금액', 줄.금액, function (값) { 줄.금액 = 값; 견적금액그리기(); }, 잠금, 'number'));
+      쌍.appendChild(칸('금액', 줄.금액, function (값) { if (값 !== null) 줄.금액 = 값; 견적금액그리기(); }, 잠금, '금액'));
       카드.appendChild(쌍);
       if (!잠금) {
         var 삭제 = document.createElement('button');
@@ -902,8 +1040,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     상자.appendChild(칸('메모', 머리값.메모, function (값) { 머리값.메모 = 값; }, 잠금, '긴글'));
   }
 
+  function 돈보이기(값) {
+    return 쉼표(값);
+  }
   function 쉼표(값) {
-    var 수 = Math.round(Number(값) || 0);
+    var 수 = Number(값);
+    if (!isFinite(수) || Math.abs(수) > 9007199254740991) return '';
+    수 = Math.round(수);
     var 음수 = 수 < 0;
     var 글 = String(Math.abs(수));
     var 묶음 = '';
@@ -923,12 +1066,20 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 돈 = 금액미리보기(견적편집.내용);
     var 작은 = document.getElementById('quoteSub');
     var 곳 = document.getElementById('quoteMoney');
-    작은.textContent = 부가세글(견적편집.내용.부가세) + ' · 공급가액 ' + 쉼표(돈.공급가액) + (돈.세액 == null ? '' : ' · 세액 ' + 쉼표(돈.세액));
-    곳.textContent = '최종금액 ' + 쉼표(돈.최종금액);
+    var 오류곳 = document.getElementById('quoteErr');
+    if (!돈.됨) {
+      if (오류곳) 오류곳.textContent = '너무 큰 금액입니다';
+      작은.textContent = 부가세글(견적편집.내용.부가세);
+      곳.textContent = '최종금액';
+    } else {
+      if (오류곳 && 오류곳.textContent === '너무 큰 금액입니다') 오류곳.textContent = '';
+      작은.textContent = 부가세글(견적편집.내용.부가세) + ' · 공급가액 ' + 돈보이기(돈.공급가액) + (돈.세액 == null ? '' : ' · 세액 ' + 돈보이기(돈.세액));
+      곳.textContent = '최종금액 ' + 돈보이기(돈.최종금액);
+    }
     var 줄금액 = document.querySelectorAll('[data-line]');
     (견적편집.내용.품목 || []).forEach(function (품목, index) {
       if (!줄금액[index]) return;
-      줄금액[index].textContent = 쉼표((Number(숫자읽기(품목.수량)) || 0) * (Number(숫자읽기(품목.단가)) || 0));
+      줄금액[index].textContent = 돈.됨 && 돈.줄[index] != null ? 돈보이기(돈.줄[index]) : '';
     });
     var 동작 = document.getElementById('quoteActions');
     동작.textContent = '';
@@ -991,10 +1142,29 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       document.getElementById('quoteErr').textContent = '도착시간과 행사시간 시작을 입력해 주세요.';
       return;
     }
+    var 막힘 = 숫자막힘();
+    var 미리 = 금액미리보기(견적편집.내용);
+    if (!막힘 && !미리.됨) 막힘 = '너무 큰 금액입니다';
+    if (막힘) {
+      document.getElementById('quoteErr').textContent = 막힘;
+      return;
+    }
+    function 보낼숫자(값) {
+      var 판정 = 숫자판정(값, false);
+      return 판정.됨 && 판정.값 !== '' ? String(판정.값) : '';
+    }
+    (견적편집.내용.품목 || []).forEach(function (품목) {
+      품목.수량 = 보낼숫자(품목.수량);
+      품목.단가 = 보낼숫자(품목.단가);
+    });
+    (견적편집.내용.자유줄 || []).forEach(function (줄) {
+      줄.금액 = 보낼숫자(줄.금액);
+    });
+    if (!견적편집.내부번호 && !견적편집.내용.저장확인표) 견적편집.내용.저장확인표 = 저장표만들기();
     var 이전번호 = 견적편집.내부번호;
     저장중 = true;
     견적금액그리기();
-    요청('견적 저장', { 내부번호: 견적편집.내부번호, 상태: 상태, 내용: 견적편집.내용 }).then(function (res) {
+    요청('견적 저장', { 내부번호: 견적편집.내부번호, 상태: 상태, 내용: 견적편집.내용, 저장확인표: 견적편집.내용.저장확인표 || '' }).then(function (res) {
       초안하나지우기(이전번호);
       초안하나지우기(res.내부번호);
       저장중 = false;
