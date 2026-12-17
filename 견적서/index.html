@@ -42,7 +42,7 @@ select.timepick{
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='%235a6676' d='M1 1l5 5 5-5'/></svg>");
   background-repeat:no-repeat;background-position:right 8px center;background-size:12px 8px;padding-left:8px;padding-right:24px;
 }
-.timepair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;min-width:0}
+.timepair{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr) minmax(0,0.9fr);gap:8px;min-width:0}
 textarea{height:88px;min-height:88px;padding:10px 12px;resize:vertical}
 input[type=date]::-webkit-date-and-time-value,
 input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
@@ -622,14 +622,20 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
 
   function 시간보기(값) {
     var 글 = 입력값('time', 값);
-    if (!글) return { 시: '', 분: '' };
+    if (!글) return { 낮: '', 시: '', 분: '' };
     var 시 = Number(글.slice(0, 2));
     var 분 = Number(글.slice(3));
     var 분칸 = Math.round(분 / 10) * 10;
     if (분칸 === 60) { 분칸 = 0; 시 += 1; }
-    if (시 < 5) 시 = 5;
-    if (시 > 23) { 시 = 23; 분칸 = 50; }
-    return { 시: (시 < 10 ? '0' : '') + 시, 분: (분칸 < 10 ? '0' : '') + 분칸 };
+    if (시 >= 24) { 시 = 23; 분칸 = 50; }
+    var 시12 = 시 % 12;
+    if (시12 === 0) 시12 = 12;
+    return { 낮: 시 < 12 ? '오전' : '오후', 시: String(시12), 분: (분칸 < 10 ? '0' : '') + 분칸 };
+  }
+  function 시24(낮, 시12) {
+    var 시 = Number(시12);
+    if (낮 === '오전') return 시 === 12 ? 0 : 시;
+    return 시 === 12 ? 12 : 시 + 12;
   }
   function 시간칸(라벨, 값, 바꾸기, 잠금) {
     var 묶음 = document.createElement('label');
@@ -638,8 +644,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     이름.textContent = 라벨;
     var 줄 = document.createElement('div');
     줄.className = 'timepair';
+    var 낮선택 = document.createElement('select');
     var 시선택 = document.createElement('select');
     var 분선택 = document.createElement('select');
+    낮선택.className = 'timepick';
     시선택.className = 'timepick';
     분선택.className = 'timepick';
     function 빈항목(선택) {
@@ -648,12 +656,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       빈칸.textContent = '선택';
       선택.appendChild(빈칸);
     }
+    빈항목(낮선택);
     빈항목(시선택);
     빈항목(분선택);
+    ['오전', '오후'].forEach(function (낮) {
+      var 항 = document.createElement('option');
+      항.value = 낮;
+      항.textContent = 낮;
+      낮선택.appendChild(항);
+    });
     var 시;
-    for (시 = 5; 시 <= 23; 시++) {
+    for (시 = 1; 시 <= 12; 시++) {
       var 시항 = document.createElement('option');
-      시항.value = (시 < 10 ? '0' : '') + 시;
+      시항.value = String(시);
       시항.textContent = 시항.value;
       시선택.appendChild(시항);
     }
@@ -665,16 +680,24 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       분선택.appendChild(분항);
     }
     var 보기 = 시간보기(값);
+    낮선택.value = 보기.낮;
     시선택.value = 보기.시;
     분선택.value = 보기.분;
+    낮선택.disabled = !!잠금;
     시선택.disabled = !!잠금;
     분선택.disabled = !!잠금;
     function 반영() {
-      바꾸기(시선택.value && 분선택.value ? 시선택.value + ':' + 분선택.value : '');
+      if (!낮선택.value || !시선택.value || !분선택.value) 바꾸기('');
+      else {
+        var 시각 = 시24(낮선택.value, 시선택.value);
+        바꾸기((시각 < 10 ? '0' : '') + 시각 + ':' + 분선택.value);
+      }
       초안예약();
     }
+    낮선택.addEventListener('change', 반영);
     시선택.addEventListener('change', 반영);
     분선택.addEventListener('change', 반영);
+    줄.appendChild(낮선택);
     줄.appendChild(시선택);
     줄.appendChild(분선택);
     묶음.appendChild(이름);
@@ -828,16 +851,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     넣기(상자, '고객명', '고객 이름', 'text');
     넣기(상자, '행사장소', '행사장소', 'text');
-    var 날짜 = document.createElement('div');
-    날짜.className = 'pair';
-    넣기(날짜, '행사일자', '행사일자', 'date');
-    넣기(날짜, '도착시간', '도착시간', 'time');
-    상자.appendChild(날짜);
-    var 시간 = document.createElement('div');
-    시간.className = 'pair';
-    넣기(시간, '행사시간시작', '행사시간 시작', 'time');
-    넣기(시간, '행사시간끝', '행사시간 끝', 'time');
-    상자.appendChild(시간);
+    넣기(상자, '행사일자', '행사일자', 'date');
+    넣기(상자, '도착시간', '도착시간', 'time');
+    넣기(상자, '행사시간시작', '행사시간 시작', 'time');
+    넣기(상자, '행사시간끝', '행사시간 끝', 'time');
     var 연락 = document.createElement('div');
     연락.className = 'pair';
     넣기(연락, '연락처', '연락처', 'tel');
