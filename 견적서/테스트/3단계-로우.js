@@ -57,7 +57,26 @@ var 막힘 = 화면.로우읽기.입구({ 종류: '읽기' }, {
 var 글 = fs.readFileSync(path.join(스크립트, '로우읽기.js'), 'utf8');
 확인(글.indexOf('getDisplayValues') >= 0 && 글.indexOf("getRange('B2:K2')") >= 0 && 글.indexOf("getRange('B6:C277')") >= 0, '종류와 분류 범위만 읽는다');
 확인(글.indexOf('setValue') < 0 && 글.indexOf('appendRow') < 0 && 글.indexOf('clear(') < 0, '로우 시트에 쓰는 호출이 없다');
-확인(글.indexOf('getSheetByName') >= 0 && 글.indexOf("'로우'") >= 0, '로우 시트 이름으로만 연다');
+확인(글.indexOf('getSheetByName') >= 0 && 글.indexOf("'*로우'") >= 0 && 글.indexOf("'로우'") >= 0, '*로우를 먼저 찾고 없으면 로우를 찾는다');
+function 가짜책(있는) {
+  var 부른 = [];
+  return {
+    부른: 부른,
+    getSheetByName: function (이름) {
+      부른.push(이름);
+      return Object.prototype.hasOwnProperty.call(있는, 이름) ? 있는[이름] : null;
+    }
+  };
+}
+var 별책 = 가짜책({ '*로우': { 표시: '별' }, '로우': { 표시: '일반' } });
+var 별탭 = 화면.로우읽기.입구({ 종류: '탭', 책: 별책 });
+확인(별탭.됨 && 별탭.시트.표시 === '별' && 별책.부른.join('|') === '*로우', '*로우가 있으면 그 탭을 쓴다');
+var 일반책 = 가짜책({ '로우': { 표시: '일반' } });
+var 일반탭 = 화면.로우읽기.입구({ 종류: '탭', 책: 일반책 });
+확인(일반탭.됨 && 일반탭.시트.표시 === '일반' && 일반책.부른.join('|') === '*로우|로우', '*로우가 없으면 로우를 쓴다');
+var 빈책 = 가짜책({});
+var 없음 = 화면.로우읽기.입구({ 종류: '탭', 책: 빈책 });
+확인(없음.됨 === false && 없음.이유 === '로우 시트를 찾지 못했습니다.' && 빈책.부른.join('|') === '*로우|로우', '둘 다 없으면 같은 오류만 보여 준다');
 
 var 화면글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 확인(화면글.indexOf('로우 읽기 시험') >= 0 && 화면글.indexOf("res && res.관리자 ? '<button class=\"btn sub\" id=\"rawBtn\"") >= 0, '로우 읽기 시험 단추는 관리자 화면에만 있다');

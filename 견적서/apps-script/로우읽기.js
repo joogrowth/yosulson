@@ -4,7 +4,7 @@
  */
 var 로우읽기 = (function () {
   var 파일번호 = '1Ttv3dcO4qNnFIQ952MTY4aYlL0PoydX8B43eMBkiMyM';
-  var 시트이름 = '로우';
+  var 시트이름 = ['*로우', '로우'];
 
   function 칸글(값) {
     return String(값 == null ? '' : 값).replace(/[\r\n]+/g, ' ').replace(/ +/g, ' ').trim();
@@ -43,10 +43,17 @@ var 로우읽기 = (function () {
     return 목록;
   }
 
+  function 탭찾기(책) {
+    for (var i = 0; i < 시트이름.length; i++) {
+      var 시트 = 책.getSheetByName(시트이름[i]);
+      if (시트) return 시트;
+    }
+    throw new Error('로우 시트를 찾지 못했습니다.');
+  }
+
   function 시트값() {
     var 책 = SpreadsheetApp.openById(파일번호);
-    var 시트 = 책.getSheetByName(시트이름);
-    if (!시트) throw new Error('로우 시트를 찾지 못했습니다.');
+    var 시트 = 탭찾기(책);
     return {
       종류행: 시트.getRange('B2:K2').getDisplayValues()[0],
       분류행: 시트.getRange('B6:C277').getDisplayValues()
@@ -68,6 +75,13 @@ var 로우읽기 = (function () {
       요청 = 요청 || {};
       if (요청.종류 === '정리') {
         return { 됨: true, 종류: 종류목록(요청.종류행), 분류: 분류모으기(요청.분류행) };
+      }
+      if (요청.종류 === '탭') {
+        try {
+          return { 됨: true, 시트: 탭찾기(요청.책) };
+        } catch (e) {
+          return { 됨: false, 이유: e && e.message ? String(e.message) : '로우 시트를 찾지 못했습니다.' };
+        }
       }
       return 읽기(의존);
     }
