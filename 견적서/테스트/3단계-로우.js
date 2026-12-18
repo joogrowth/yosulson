@@ -97,6 +97,7 @@ var 입구글 = fs.readFileSync(path.join(스크립트, '입구.js'), 'utf8');
 var 입력글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('케이터링 종류') >= 0 && 입력글.indexOf('+ 유형 추가') < 0, '종류와 없는 메뉴 표시가 있고 행사유형 추가 단추는 없다');
 확인(입력글.indexOf("접힌제목('고객정보', 머리값.고객명 || '')") >= 0 && 입력글.indexOf("고객제목.textContent = '고객정보'") >= 0 && 입력글.indexOf('h2.desktitle{display:none}') >= 0, '고객 제목은 고객정보이고 폰에서는 한 번만 보인다');
+확인(입력글.indexOf('상담 메모') < 0 && 입력글.indexOf("칸('메모', 머리값.메모") >= 0, '상담 메모 카드는 없고 더 보기의 메모 칸이 머리 메모를 쓴다');
 var 요약시작 = 입력글.indexOf('function 행사요약');
 var 요약끝 = 입력글.indexOf('function 접힌제목', 요약시작);
 var 행사요약 = new Function('function 입력값(종류, 값){ return 값 || ""; } function 요일글(){ return "금"; } function 시간글(값){ return 값 || ""; }\n' + 입력글.slice(요약시작, 요약끝) + '\nreturn 행사요약;')();
