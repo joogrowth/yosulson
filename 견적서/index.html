@@ -135,7 +135,17 @@ textarea.grow{height:48px;min-height:48px;padding:12px 12px;overflow:hidden;resi
 .quote .card{padding:0;border:0;background:transparent;gap:18px}
 .quote .sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .quote .sheet h2,.quote .part-title{font-size:16px;margin:0}
-.quote input,.quote textarea,.quote select{background:var(--box)}
+.quote input,.quote textarea,.quote select{background-color:var(--box)}
+select{
+  padding-right:32px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;
+  background-position:right 12px center;
+  background-size:12px 8px;
+}
+select:disabled{opacity:.55;cursor:default}
+.timerow select{padding:0 28px 0 8px;background-position:right 8px center}
+select.kindpick{padding-right:16px;background-position:right 4px center;background-size:8px 6px}
 .quote .topbar{height:auto;min-height:0}
 body:has(.wrap.quote){background:#f6f2ec}
 .quote{--bg:#f6f2ec;--card:#fffdf9;--accent:#d9607c;--accent-fg:#ffffff;--box:#fffdf9;--line:#eadfd4;--block:18px;--after-title:12px;--label:6px}
@@ -1172,6 +1182,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 종류선택만들기(상태, 잠금, 바뀜) {
     var 종류들 = 종류후보();
     var 선택 = document.createElement('select');
+    선택.className = 'kindpick';
     선택.disabled = 잠금;
     var 빈칸 = document.createElement('option');
     빈칸.value = '';
