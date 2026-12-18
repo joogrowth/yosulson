@@ -124,6 +124,22 @@ ul.screens li{margin:4px 0}
 .timerow .colon{flex:0 0 auto;color:var(--muted)}
 .typeadd{background:none;border:0;color:var(--muted);font-size:13px;font-weight:400;min-height:0;height:auto;padding:0;text-decoration:underline;text-align:left}
 .paybox{border:2px solid var(--accent);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--card)}
+.freeline{display:grid;grid-template-columns:1fr 1fr;gap:12px;row-gap:18px;align-items:end;min-width:0}
+.freeline > .span2{grid-column:1 / -1}
+@media (min-width:768px){
+  .freeline{grid-template-columns:minmax(8rem,1.6fr) minmax(4.5rem,0.7fr) minmax(5rem,0.8fr) minmax(6rem,0.9fr)}
+  .freeline.discount{grid-template-columns:minmax(8rem,1.6fr) minmax(5rem,0.8fr) minmax(6rem,0.9fr)}
+  .freeline > .span2{grid-column:auto}
+}
+.deposit{display:flex;flex-wrap:wrap;align-items:end;gap:8px;min-width:0}
+.deposit .field{flex:1 1 8rem;min-width:0}
+.ratebox{flex:0 1 auto}
+.rateentry{display:flex;align-items:center;gap:4px;min-width:0}
+.rateentry input{width:4.5rem;flex:0 0 auto}
+.rateentry .pct{color:var(--muted);font-size:14px}
+.paystate{min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700}
+.paystate.on.unpaid{background:#b42318;color:#fff;border-color:#b42318}
+.paystate.on.paid{background:#157347;color:#fff;border-color:#157347}
 .payline{margin:0;font-size:14px}
 .paytotal{margin:0;font-size:20px;font-weight:700}
 textarea.grow{height:48px;min-height:48px;padding:12px 12px;overflow:hidden;resize:none}
@@ -541,11 +557,30 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 담당자연락처: '', 메모: '', 행사유형: '' },
         추가유형: [],
         품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
-        자유줄: [], 아래글: '', 부가세: '10', 저장확인표: 저장표만들기()
+        자유줄: [], 아래글: '', 부가세: '10', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 저장확인표: 저장표만들기()
       }
     };
   }
 
+  function 입금정리(값) {
+    값 = 값 || {};
+    return {
+      상태: 값.상태 === '입금' ? '입금' : '미입금',
+      금액: 값.금액 == null ? '' : 값.금액,
+      방법: 값.방법 || ''
+    };
+  }
+  function 자유줄열기(줄) {
+    줄 = 줄 || {};
+    if (줄.종류 === '할인') return { 종류: '할인', 이름: 줄.이름 || '할인', 할인율: 줄.할인율 == null ? '' : 줄.할인율, 금액: 줄.금액 == null ? '' : 줄.금액 };
+    if (줄.종류 === '직접') return { 종류: '직접', 이름: 줄.이름 || '', 수량: 줄.수량 == null ? '' : 줄.수량, 단가: 줄.단가 == null ? '' : 줄.단가, 금액: 줄.금액 == null ? '' : 줄.금액 };
+    return { 종류: '직접', 이름: 줄.이름 || '', 수량: '1', 단가: 줄.금액 == null ? '' : 줄.금액, 금액: 줄.금액 == null ? '' : 줄.금액 };
+  }
+  function 내용손질(내용) {
+    내용.자유줄 = (내용.자유줄 || []).map(자유줄열기);
+    내용.입금 = 입금정리(내용.입금);
+    return 내용;
+  }
   function 구성정리(목록) {
     return (목록 || []).map(function (값) {
       if (값 && typeof 값 === 'object') return { 분류: 값.분류 || '', 이름: 값.이름 || '', 개수: 값.개수 || '', 로우없음: !!값.로우없음 };
@@ -563,6 +598,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 수 = Number(값);
     return (수 < 0 ? -1 : 1) * Math.round(Math.abs(수));
   }
+  function 할인율판정(값) {
+    if (값 == null || String(값).trim() === '') return { 됨: true, 값: '' };
+    var 글 = String(값).trim();
+    if (/e/i.test(글) || !/^\d+(\.\d{1,2})?$/.test(글)) return { 됨: false, 값: '' };
+    var 수 = Number(글);
+    if (!isFinite(수) || 수 < 0 || 수 > 100) return { 됨: false, 값: '' };
+    return { 됨: true, 값: 수.toFixed(2).replace(/\.?0+$/, '') };
+  }
   function 금액미리보기(내용) {
     var 공급 = 0;
     var 줄금액 = [];
@@ -574,9 +617,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       줄금액.push(금액);
       공급 += 금액;
     }
+    var 품목합 = 공급;
     var 자유들 = 내용.자유줄 || [];
     for (var j = 0; j < 자유들.length; j++) {
-      var 자유금액 = 원단위(숫자읽기(자유들[j].금액));
+      var 자유금액;
+      if (!자유들[j].종류) 자유금액 = 원단위(숫자읽기(자유들[j].금액));
+      else if (자유들[j].종류 === '할인') {
+        var 율 = 할인율판정(자유들[j].할인율);
+        자유금액 = (!율.됨 || 율.값 === '') ? 0 : 원단위(-품목합 * Number(율.값) / 100);
+        if (자유금액 != null) 자유들[j].금액 = 자유금액;
+      } else {
+        자유금액 = 원단위((Number(숫자읽기(자유들[j].수량)) || 0) * (Number(숫자읽기(자유들[j].단가)) || 0));
+        if (자유금액 != null) 자유들[j].금액 = 자유금액;
+      }
       if (자유금액 == null || !안전수(공급 + 자유금액)) return { 됨: false, 이유: '큼', 줄: 줄금액 };
       공급 += 자유금액;
     }
@@ -628,7 +681,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     알림.textContent = 이유 === '큼' ? '너무 큰 금액입니다' : (이유 === '숫자' ? '숫자만 입력해 주세요' : '');
   }
   function 숫자막힘() {
-    var 목록 = document.querySelectorAll('.numerr');
+    var 목록 = document.querySelectorAll('.numerr,.rateerr');
     for (var i = 0; i < 목록.length; i++) if (목록[i].textContent) return 목록[i].textContent;
     return '';
   }
@@ -925,6 +978,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
     if (!자료.내용.추가유형) 자료.내용.추가유형 = [];
     if (!자료.내용.품목.length) 자료.내용.품목 = 빈견적().내용.품목;
+    내용손질(자료.내용);
     견적편집 = 자료;
     app.className = 'wrap wide quote';
     자정예약();
@@ -980,7 +1034,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     이어.className = 'btn';
     이어.textContent = '이어서 쓰기';
     이어.addEventListener('click', function () {
-      견적편집.내용 = 초안.내용;
+      견적편집.내용 = 내용손질(초안.내용);
       초안대기 = false;
       카드.remove();
       견적머리그리기();
@@ -1031,6 +1085,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 있던 = 상자.querySelector('details.fold');
     var 열림 = 있던 ? 있던.open : true;
     상자.textContent = '';
+    상자.appendChild(입금줄그리기());
     function 넣기(부모, 키, 라벨, 종류) {
       if (종류 === 'time') {
         부모.appendChild(시간칸(라벨, 머리값[키], function (값) { 머리값[키] = 값; }, 잠금));
@@ -1728,6 +1783,56 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     상자.appendChild(칸('아래 글', 견적편집.내용.아래글, function (값) { 견적편집.내용.아래글 = 값; }, 잠금, '긴글'));
     상자.appendChild(칸('메모', 머리값.메모, function (값) { 머리값.메모 = 값; }, 잠금, '긴글'));
   }
+  function 입금줄그리기() {
+    var 입금 = 입금정리(견적편집.내용.입금);
+    견적편집.내용.입금 = 입금;
+    var 줄 = document.createElement('div');
+    줄.className = 'deposit';
+    var 이름 = document.createElement('span');
+    이름.className = 'field strong';
+    var 글 = document.createElement('span');
+    글.textContent = '예약금';
+    이름.appendChild(글);
+    줄.appendChild(이름);
+    function 상태단추(상태, 클래스) {
+      var 단추 = document.createElement('button');
+      단추.type = 'button';
+      단추.className = 'paystate ' + 클래스 + (입금.상태 === 상태 ? ' on' : '');
+      단추.textContent = 상태;
+      단추.addEventListener('click', function () {
+        입금.상태 = 상태;
+        초안예약();
+        견적머리그리기();
+      });
+      줄.appendChild(단추);
+    }
+    상태단추('미입금', 'unpaid');
+    상태단추('입금', 'paid');
+    if (입금.상태 === '입금') {
+      줄.appendChild(칸('받은 금액', 입금.금액, function (값) { if (값 !== null) 입금.금액 = 값; }, false, '금액'));
+      var 방법칸 = document.createElement('label');
+      방법칸.className = 'field';
+      var 방법글 = document.createElement('span');
+      방법글.textContent = '받은 방법';
+      var 방법 = document.createElement('select');
+      [['', '고르기'], ['계좌이체', '계좌이체'], ['카드', '카드'], ['현금', '현금']].forEach(function (항) {
+        var 옵션 = document.createElement('option');
+        옵션.value = 항[0];
+        옵션.textContent = 항[1];
+        방법.appendChild(옵션);
+      });
+      방법.value = 입금.방법 || '';
+      방법.addEventListener('change', function () { 입금.방법 = 방법.value; 초안예약(); });
+      방법칸.appendChild(방법글);
+      방법칸.appendChild(방법);
+      줄.appendChild(방법칸);
+    }
+    if (견적편집.읽기전용) {
+      var 잠글 = 줄.querySelectorAll('button,input,select');
+      for (var i = 0; i < 잠글.length; i++) 잠글[i].disabled = true;
+    }
+    return 줄;
+  }
   function 금액상자그리기() {
     var 바깥 = document.getElementById('quotePay');
     if (!바깥) return;
@@ -1738,15 +1843,43 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     제목.textContent = '금액';
     상자.appendChild(제목);
     var 잠금 = 견적편집.읽기전용;
+    function 금액칸(표시) {
+      var 칸묶음 = document.createElement('label');
+      칸묶음.className = 'field';
+      var 칸이름 = document.createElement('span');
+      칸이름.textContent = '금액';
+      var 값 = document.createElement('p');
+      값.className = 'money';
+      값.setAttribute('data-free', 표시);
+      칸묶음.appendChild(칸이름);
+      칸묶음.appendChild(값);
+      return 칸묶음;
+    }
     (견적편집.내용.자유줄 || []).forEach(function (줄, index) {
       var 카드 = document.createElement('div');
       카드.className = 'item';
-      카드.appendChild(칸('이름', 줄.이름, function (값) { 줄.이름 = 값; }, 잠금, 'text'));
-      var 쌍 = document.createElement('div');
-      쌍.className = 'pair';
-      쌍.appendChild(칸('수량', 줄.수량, function (값) { 줄.수량 = 값; }, 잠금, 'text'));
-      쌍.appendChild(칸('금액', 줄.금액, function (값) { if (값 !== null) 줄.금액 = 값; 견적금액그리기(); }, 잠금, '금액'));
-      카드.appendChild(쌍);
+      var 격자 = document.createElement('div');
+      격자.className = 'freeline' + (줄.종류 === '할인' ? ' discount' : '');
+      var 이름칸 = 칸('이름', 줄.이름, function (값) { 줄.이름 = 값; }, 잠금, 'text');
+      이름칸.classList.add('span2');
+      격자.appendChild(이름칸);
+      if (줄.종류 === '할인') {
+        var 율글칸 = document.createElement('label');
+        율글칸.className = 'field';
+        var 율이름 = document.createElement('span');
+        율이름.textContent = '할인율';
+        var 율글 = document.createElement('p');
+        율글.className = 'money';
+        율글.setAttribute('data-rateshow', '1');
+        율글칸.appendChild(율이름);
+        율글칸.appendChild(율글);
+        격자.appendChild(율글칸);
+      } else {
+        격자.appendChild(칸('수량', 줄.수량, function (값) { 줄.수량 = 값; 견적금액그리기(); }, 잠금, 'number'));
+        격자.appendChild(칸('단가', 줄.단가, function (값) { if (값 !== null) 줄.단가 = 값; 견적금액그리기(); }, 잠금, '단가'));
+      }
+      격자.appendChild(금액칸(String(index)));
+      카드.appendChild(격자);
       if (!잠금) {
         var 삭제 = document.createElement('button');
         삭제.type = 'button';
@@ -1763,23 +1896,79 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       상자.appendChild(카드);
     });
     if (!잠금) {
-      var 자유단추 = document.createElement('div');
-      자유단추.className = 'chiprow';
-      [['예약금', '+ 예약금', '+ 예약금 줄'], ['할인', '+ 할인', '+ 할인 줄'], ['부대비용', '+ 부대비용', '+ 부대비용']].forEach(function (항) {
-        var 추가 = document.createElement('button');
-        추가.type = 'button';
-        추가.className = 'dash';
-        추가.textContent = 항[1];
-        추가.setAttribute('data-wide', 항[2]);
-        추가.addEventListener('click', function () {
-          견적편집.내용.자유줄.push({ 이름: 항[0], 수량: '', 금액: '' });
-          초안예약();
-          금액상자그리기();
-          견적금액그리기();
-        });
-        자유단추.appendChild(추가);
+      var 할인칩 = document.createElement('div');
+      할인칩.className = 'chiprow';
+      var 할인글 = document.createElement('span');
+      할인글.textContent = '할인';
+      할인칩.appendChild(할인글);
+      var 있는할인 = (견적편집.내용.자유줄 || []).filter(function (줄) { return 줄.종류 === '할인'; })[0];
+      function 할인찾기() {
+        return (견적편집.내용.자유줄 || []).filter(function (항목) { return 항목.종류 === '할인'; })[0];
+      }
+      function 할인율넣기(값, 다시) {
+        var 대상 = 할인찾기();
+        if (!대상) {
+          if (String(값).trim() === '') return;
+          견적편집.내용.자유줄.push({ 종류: '할인', 이름: '할인', 할인율: 값, 금액: '' });
+        } else 대상.할인율 = 값;
+        초안예약();
+        if (다시) 금액상자그리기();
+        견적금액그리기();
+      }
+      [5, 10, 15, 20].forEach(function (율) {
+        var 칩 = document.createElement('button');
+        칩.type = 'button';
+        칩.className = 'chip' + (있는할인 && 있는할인.할인율 === String(율) ? ' on' : '');
+        칩.setAttribute('data-ratechip', String(율));
+        칩.textContent = 율 + '%';
+        칩.addEventListener('click', function () { 할인율넣기(String(율), true); });
+        할인칩.appendChild(칩);
       });
-      상자.appendChild(자유단추);
+      var 직접칸 = document.createElement('label');
+      직접칸.className = 'field ratebox';
+      var 직접글 = document.createElement('span');
+      직접글.textContent = '직접';
+      var 직접줄 = document.createElement('div');
+      직접줄.className = 'rateentry';
+      var 직접입력 = document.createElement('input');
+      직접입력.type = 'text';
+      직접입력.className = 'ratepick';
+      직접입력.inputMode = 'decimal';
+      직접입력.value = 있는할인 ? (있는할인.할인율 || '') : '';
+      직접입력.addEventListener('input', function () {
+        var 있었음 = !!할인찾기();
+        할인율넣기(직접입력.value, !있었음 && String(직접입력.value).trim() !== '');
+        if (!있었음 && String(직접입력.value).trim() !== '') {
+          var 다시 = document.querySelector('.ratepick');
+          if (다시) {
+            다시.focus();
+            if (다시.setSelectionRange) 다시.setSelectionRange(다시.value.length, 다시.value.length);
+          }
+        }
+      });
+      var 퍼센트 = document.createElement('span');
+      퍼센트.className = 'pct';
+      퍼센트.textContent = '%';
+      직접줄.appendChild(직접입력);
+      직접줄.appendChild(퍼센트);
+      var 율알림 = document.createElement('p');
+      율알림.className = 'err rateerr';
+      직접칸.appendChild(직접글);
+      직접칸.appendChild(직접줄);
+      직접칸.appendChild(율알림);
+      할인칩.appendChild(직접칸);
+      상자.appendChild(할인칩);
+      var 직접단추 = document.createElement('button');
+      직접단추.type = 'button';
+      직접단추.className = 'dash';
+      직접단추.textContent = '+ 직접 입력';
+      직접단추.addEventListener('click', function () {
+        견적편집.내용.자유줄.push({ 종류: '직접', 이름: '', 수량: '', 단가: '', 금액: '' });
+        초안예약();
+        금액상자그리기();
+        견적금액그리기();
+      });
+      상자.appendChild(직접단추);
     }
     var 세금 = document.createElement('div');
     세금.className = 'taxrow';
@@ -1873,6 +2062,20 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (!줄금액[index]) return;
       줄금액[index].textContent = 돈.됨 && 돈.줄[index] != null ? 돈보이기(돈.줄[index]) : '';
     });
+    (견적편집.내용.자유줄 || []).forEach(function (줄, index) {
+      var 표시 = document.querySelector('[data-free="' + index + '"]');
+      if (표시) 표시.textContent = 돈.됨 && 줄.금액 !== '' && 줄.금액 != null ? 돈보이기(줄.금액) : '';
+      if (줄.종류 === '할인') {
+        var 율글 = document.querySelector('[data-rateshow]');
+        var 판정 = 할인율판정(줄.할인율);
+        if (율글) 율글.textContent = (판정.됨 && 판정.값 !== '' ? 판정.값 : (줄.할인율 || '0')) + '%';
+        var 알림 = document.querySelector('.rateerr');
+        if (알림) 알림.textContent = 판정.됨 ? '' : '0~100 사이 숫자로, 소수는 둘째 자리까지 적어 주세요';
+        document.querySelectorAll('[data-ratechip]').forEach(function (칩) {
+          칩.className = 'chip' + (판정.됨 && 판정.값 === 칩.getAttribute('data-ratechip') ? ' on' : '');
+        });
+      }
+    });
     var 동작 = document.getElementById('quoteActions');
     동작.textContent = '';
     function 단추(글, 클래스, 일) {
@@ -1934,6 +2137,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       document.getElementById('quoteErr').textContent = '도착시간과 행사시간 시작을 입력해 주세요.';
       return;
     }
+    (견적편집.내용.자유줄 || []).forEach(function (줄) {
+      if (줄.종류 !== '할인') return;
+      var 율 = 할인율판정(줄.할인율);
+      if (율.됨) 줄.할인율 = 율.값;
+    });
     var 막힘 = 숫자막힘();
     var 미리 = 금액미리보기(견적편집.내용);
     if (!막힘 && !미리.됨) 막힘 = '너무 큰 금액입니다';
@@ -1950,8 +2158,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       품목.단가 = 보낼숫자(품목.단가);
     });
     (견적편집.내용.자유줄 || []).forEach(function (줄) {
-      줄.금액 = 보낼숫자(줄.금액);
+      if (줄.종류 === '할인') {
+        var 율 = 할인율판정(줄.할인율);
+        줄.할인율 = 율.됨 ? 율.값 : '';
+        줄.금액 = 줄.금액 == null || 줄.금액 === '' ? '' : String(줄.금액);
+      } else if (줄.종류 === '직접') {
+        줄.수량 = 보낼숫자(줄.수량);
+        줄.단가 = 보낼숫자(줄.단가);
+        줄.금액 = 줄.금액 == null || 줄.금액 === '' ? '' : String(줄.금액);
+      } else 줄.금액 = 보낼숫자(줄.금액);
     });
+    if (견적편집.내용.입금) 견적편집.내용.입금.금액 = 보낼숫자(견적편집.내용.입금.금액);
     if (!견적편집.내부번호 && !견적편집.내용.저장확인표) 견적편집.내용.저장확인표 = 저장표만들기();
     var 이전번호 = 견적편집.내부번호;
     저장중 = true;
