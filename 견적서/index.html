@@ -1418,6 +1418,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (이름중복(구성, 자신, 새이름)) return { 이름: 이전이름, 알림: true };
     return { 이름: 새이름, 알림: false };
   }
+  function 이름반영(구성, 자신, 새이름, 유지이름) {
+    if (이름중복(구성, 자신, 새이름)) return 유지이름;
+    return 새이름;
+  }
   function 분류메뉴(분류) {
     var 목록 = [];
     (로우캐시.메뉴 || []).forEach(function (메뉴) {
@@ -1635,11 +1639,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           var 이전이름 = 구성.이름;
           이름.addEventListener('focus', function () { 이전이름 = 구성.이름; });
           이름.addEventListener('input', function () {
-            구성.이름 = 이름.value;
+            이름알림.hidden = true;
+            var 반영 = 이름반영(품목.제품구성, 구성, 이름.value, 이전이름);
+            if (반영 !== 이름.value) {
+              구성.이름 = 반영;
+              return;
+            }
+            구성.이름 = 반영;
+            이전이름 = 반영;
             if (로우불러옴) 구성.로우없음 = 메뉴연결({ 종류: '판단', 분류: 구성.분류, 이름: 구성.이름, 메뉴: 로우캐시.메뉴 }).로우없음;
             초안예약();
             없음.hidden = !로우불러옴 || !구성.이름 || !구성.로우없음;
-            이름알림.hidden = true;
           });
           function 이름검사() {
             var 결과 = 이름확정(품목.제품구성, 구성, 이름.value, 이전이름);
