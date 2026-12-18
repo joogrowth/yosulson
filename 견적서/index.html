@@ -2663,6 +2663,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.disabled = !!견적편집.읽기전용;
       버튼.addEventListener('click', function () {
         var 빈창 = 확장 === 'sheet' ? window.open('', '_blank') : null;
+        try {
+          빈창.document.title = '구글시트 준비 중';
+          빈창.document.body.style.cssText = 'font-family:sans-serif;font-size:18px;padding:32px;color:#333';
+          빈창.document.body.textContent = '구글시트를 만들고 있습니다. 10~20초 걸릴 수 있어요. 이 창을 닫지 말고 기다려 주세요.';
+        } catch (e) {}
         파일들.forEach(function (하나) { 하나.disabled = true; });
         견적파일받기(확장).then(function (res) {
           if (빈창 && res && res.주소) 빈창.location.href = res.주소;
