@@ -169,7 +169,7 @@ var 견적시트 = (function () {
     쌍('B8', '행사시간', 'C8', 시간, 11.5, 11, 'center', 'left');
     쌍('B9', '연락처', 'C9', 머리.연락처, 11.5, 11, 'center', 'left');
     합치기(시트, 'B11:C11');
-    글꼴(문자(범위(시트, 'B11'), 머리.메모 || '').setHorizontalAlignment('left'), 9, false);
+    글꼴(문자(범위(시트, 'B11'), 머리.메모 || '').setHorizontalAlignment('left').setVerticalAlignment('middle'), 9, false);
     쌍('E4', '대표자', 'F4', '윤지민', 9.5, 9.5, 'center', 'center');
     범위(시트, 'E4').setBackground('#ededed');
     쌍('E5', '상호', 'F5', 'YOSULSON', 9.5, 9, 'center', 'center');
@@ -180,8 +180,8 @@ var 견적시트 = (function () {
     합치기(시트, 'B12:F12');
     글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left'), 9.5, true);
     ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (이름, i) {
-      var 칸 = 글꼴(범위(시트, 'BCDEF'.charAt(i) + '13').setValue(이름).setBackground('#fef7ed').setHorizontalAlignment('center'), 9, false);
-      테두리(칸, true, true, true, true);
+      var 칸 = 글꼴(범위(시트, 'BCDEF'.charAt(i) + '13').setValue(이름).setBackground('#fef7ed').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9, false);
+      테두리(칸, true, i > 0, true, i < 4);
     });
     var 행 = 14;
     var 첫 = 행;
@@ -192,9 +192,9 @@ var 견적시트 = (function () {
         return 글.split('\n').length;
       }
       var 줄 = Math.max(줄수(구성), 줄수(내용글));
-      if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * 17 + 14));
-      글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setWrap(true), 9.5, false);
-      글꼴(문자(범위(시트, 'C' + 행), 구성).setHorizontalAlignment('center').setWrap(true), 9.5, false);
+      if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * 20 + 28));
+      글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 9.5, false);
+      글꼴(문자(범위(시트, 'C' + 행), 구성).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 9.5, false);
       var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right'), 9, false);
       var 단가칸 = 글꼴(범위(시트, 'E' + 행).setHorizontalAlignment('right'), 9, false);
       var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right'), 9, false);
@@ -206,7 +206,7 @@ var 견적시트 = (function () {
       if (단가칸.setNumberFormat) 단가칸.setNumberFormat('#,##0');
       if (금액칸.setNumberFormat) 금액칸.setNumberFormat('#,##0');
       if (금액식) 금액칸.setFormula(금액식);
-      'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 행), true, true, true, true); });
+      'BCDEF'.split('').forEach(function (열, i) { 테두리(범위(시트, 열 + 행), true, i > 0, true, i < 4); });
       행++;
     }
     (내용.품목 || []).forEach(function (품목) {
@@ -218,12 +218,12 @@ var 견적시트 = (function () {
     (내용.자유줄 || []).forEach(function (줄) {
       if (!줄 || 줄.종류 !== '할인') return;
       if (시트.setRowHeight) 시트.setRowHeight(행, 픽셀(87));
-      글꼴(문자(범위(시트, 'C' + 행), 줄.이름 || '할인').setHorizontalAlignment('center'), 9.5, false);
+      글꼴(문자(범위(시트, 'C' + 행), 줄.이름 || '할인').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9.5, false);
       var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right'), 9, false);
       if (줄.금액 === '' || 줄.금액 == null) 문자(금액칸, '');
       else 금액칸.setValue(Number(줄.금액));
       if (금액칸.setNumberFormat) 금액칸.setNumberFormat('#,##0');
-      'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 행), true, true, true, true); });
+      'BCDEF'.split('').forEach(function (열, i) { 테두리(범위(시트, 열 + 행), true, i > 0, true, i < 4); });
       행++;
     });
     (내용.자유줄 || []).forEach(function (줄) {
@@ -283,9 +283,13 @@ var 견적시트 = (function () {
       끝행 += 1;
       글꼴(범위(시트, 'B' + 끝행).setValue('입금 ' + 글(입금.금액) + (입금.방법 ? ' ' + 입금.방법 : '')).setHorizontalAlignment('left'), 9.5, false);
     }
-    for (var r = 1; r <= 끝행; r++) {
-      테두리(범위(시트, 'A' + r), r === 1, true, r === 끝행, false);
-      테두리(범위(시트, 'G' + r), r === 1, false, r === 끝행, true);
+    if (시트.getMaxColumns && 시트.deleteColumns) {
+      var 열수 = 시트.getMaxColumns();
+      if (열수 > 7) 시트.deleteColumns(8, 열수 - 7);
+    }
+    if (시트.getMaxRows && 시트.deleteRows) {
+      var 행수 = 시트.getMaxRows();
+      if (행수 > 끝행) 시트.deleteRows(끝행 + 1, 행수 - 끝행);
     }
     시트.합계 = { 세액행: 세액행, 공급행: 공급행, 최종행: 최종행, 방식: 방식, 계산: 돈 };
     return 시트;
@@ -297,9 +301,22 @@ var 견적시트 = (function () {
     return 글(투명) || 기본;
   }
 
+  function 도장자리() {
+    var 열너비 = [75, 174, 708, 235, 207, 354].map(픽셀);
+    var 표너비 = 열너비[1] + 열너비[2] + 열너비[3] + 열너비[4] + 열너비[5];
+    var 크기 = 77;
+    var x = Math.round(열너비[5] - 0.031 * 표너비 - 크기 / 2);
+    var 한계 = 열너비[5] - 크기;
+    if (x > 한계) x = 한계;
+    if (x < 0) x = 0;
+    var y = Math.round(픽셀(70) / 2 - 0.0087 * 표너비 - 크기 / 2);
+    return { 열: 6, 행: 4, x: x, y: y };
+  }
+
   function 도장붙이기(시트, 블롭) {
     if (!블롭 || !시트.insertImage) return;
-    var 그림 = 시트.insertImage(블롭, 6, 3, 154, 21);
+    var 자리 = 도장자리();
+    var 그림 = 시트.insertImage(블롭, 자리.열, 자리.행, 자리.x, 자리.y);
     if (그림 && 그림.setWidth) 그림.setWidth(77);
     if (그림 && 그림.setHeight) 그림.setHeight(77);
   }

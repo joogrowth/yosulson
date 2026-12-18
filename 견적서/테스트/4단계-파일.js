@@ -47,6 +47,9 @@ function 세상() {
       이미지: [],
       지운그림: 0,
       풀림: 0,
+      테두리: [],
+      지운열: null,
+      지운행: null,
       getName: function () { return 지금; },
       setName: function (값) { 지금 = 값; },
       getSheetId: function () { return 번호; },
@@ -74,7 +77,7 @@ function 세상() {
           setWrap: function () { return 곳; },
           setBackground: function (색) { 만든.배경[주소] = 색; return 곳; },
           setNumberFormat: function (형식) { 만든.서식[주소] = 형식; return 곳; },
-          setBorder: function () { return 곳; },
+          setBorder: function (위, 왼, 아래, 오른) { 만든.테두리.push({ 주소: 주소, 위: !!위, 왼: !!왼, 아래: !!아래, 오른: !!오른 }); return 곳; },
           breakApart: function () { 만든.풀림 += 1; return 곳; },
           clearFormat: function () { return 곳; },
           setFontLine: function () { return 곳; },
@@ -82,6 +85,10 @@ function 세상() {
         };
         return 곳;
       },
+      getMaxColumns: function () { return 10; },
+      getMaxRows: function () { return 40; },
+      deleteColumns: function (시작, 개수) { 만든.지운열 = { 시작: 시작, 개수: 개수 }; },
+      deleteRows: function (시작, 개수) { 만든.지운행 = { 시작: 시작, 개수: 개수 }; },
       insertImage: function (블롭, 열, 행, x, y) {
         만든.도장 = { 열: 열, 행: 행, x: x, y: y };
         var 그림 = { remove: function () { 만든.지운그림 += 1; var 자리 = 만든.이미지.indexOf(그림); if (자리 >= 0) 만든.이미지.splice(자리, 1); } };
@@ -199,13 +206,19 @@ function 픽셀(px) { return Math.round(px * 0.45); }
 var 모양 = 의존.파일들[0].책.getSheets()[0];
 확인(의존.파일들[0].책.getSheets().every(function (시트) { return 시트.getName() !== '시트1'; }), '새 월 파일의 빈 첫 탭은 지운다');
 확인(모양.열[1] === 픽셀(75) && 모양.열[3] === 픽셀(708) && 모양.열[6] === 픽셀(354) && 모양.열[7] === 픽셀(74), '열 너비는 기준 픽셀에 0.45를 적용한다');
-확인(모양.줄[1] === 픽셀(59) && 모양.줄[2] === 픽셀(189) && 모양.줄[13] === 픽셀(46) && 모양.줄[14] === 픽셀(87) && 모양.줄[15] === 픽셀(75), '줄 높이는 기준 픽셀에 0.45를 적용한다');
+확인(모양.줄[1] === 픽셀(59) && 모양.줄[2] === 픽셀(189) && 모양.줄[13] === 픽셀(46) && 모양.줄[14] === Math.max(픽셀(87), 1 * 20 + 28) && 모양.줄[15] === 픽셀(75), '줄 높이는 기준 픽셀에 0.45를 적용한다');
 확인(모양.줄[7] === 45, '사업장 소재지 줄은 두 줄 주소가 들어가게 키운다');
 확인(모양.병합.indexOf('D15:E15') >= 0 && 모양.병합.indexOf('D16:E16') >= 0 && 모양.병합.indexOf('D17:E17') >= 0 && 모양.병합.indexOf('B15:C17') >= 0, '합계 라벨과 왼쪽 빈 칸을 병합한다');
 확인(모양.배경.D17 === '#ffff00' && 모양.배경.E17 === '#ffff00' && 모양.배경.F17 !== '#ffff00', '노란색은 최종금액 라벨 칸만이다');
-확인(모양.도장 && 모양.도장.열 === 6 && 모양.도장.행 === 3 && 모양.도장.x === 154 && 모양.도장.y === 21 && 모양.도장.너비 === 77 && 모양.도장.높이 === 77, '도장은 대표자 칸 오른쪽 154, 21 위치에 77px로 둔다');
+var 표너비 = 픽셀(174) + 픽셀(708) + 픽셀(235) + 픽셀(207) + 픽셀(354);
+var 도장x = Math.min(Math.round(픽셀(354) - 0.031 * 표너비 - 77 / 2), 픽셀(354) - 77);
+var 도장y = Math.round(픽셀(70) / 2 - 0.0087 * 표너비 - 77 / 2);
+확인(모양.도장 && 모양.도장.열 === 6 && 모양.도장.행 === 4 && 모양.도장.x === 도장x && 모양.도장.y === 도장y && 모양.도장.x + 77 <= 픽셀(354) && 모양.도장.너비 === 77 && 모양.도장.높이 === 77, '도장은 대표자 줄에서 표 오른쪽 끝 안쪽에 77px로 둔다');
+function 선(목록, 주소) { return 목록.filter(function (값) { return 값.주소 === 주소; })[0]; }
+확인(!모양.테두리.some(function (값) { return 값.주소.charAt(0) === 'A' || 값.주소.charAt(0) === 'G'; }) && 선(모양.테두리, 'B13').왼 === false && 선(모양.테두리, 'F13').오른 === false && 선(모양.테두리, 'B14').왼 === false && 선(모양.테두리, 'F14').오른 === false && 선(모양.테두리, 'C14').왼 === true && 선(모양.테두리, 'C14').위 === true, '바깥 틀과 표 양쪽 끝 세로선은 없고 칸 사이 선은 남는다');
+확인(모양.지운열 && 모양.지운열.시작 === 8 && 모양.지운열.개수 === 3 && 모양.지운행 && 모양.지운행.시작 === 모양.합계.최종행 + 6, '내용 밖 열과 행만 지운다');
 var 시트원문 = fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8');
-확인(시트원문.indexOf('top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4&horizontal_alignment=CENTER') >= 0 && 시트원문.indexOf('size=A4&portrait=true&fitw=true&fith=true') >= 0, 'PDF는 A4 세로, 폭 맞춤, 여백 0.4, 가운데 정렬로 내보낸다');
+확인(시트원문.indexOf('top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4&horizontal_alignment=CENTER') >= 0 && 시트원문.indexOf('size=A4&portrait=true&fitw=true&fith=true') >= 0 && 시트원문.indexOf("테두리(범위(시트, 'A'") < 0 && 시트원문.indexOf('시트.getMaxColumns && 시트.deleteColumns') >= 0 && 시트원문.indexOf('시트.getMaxRows && 시트.deleteRows') >= 0, 'PDF는 A4 세로, 폭 맞춤, 여백 0.4, 가운데 정렬로 내보내고 바깥 틀은 없다');
 var 수식내용 = 내용('2026-03-04');
 수식내용.머리.고객명 = '=시험';
 수식내용.품목[0].내용 = '+내용';
@@ -219,7 +232,7 @@ var 긴내용 = 내용('2026-03-04');
 var 긴세상 = 세상();
 도구.견적시트.입구({ 종류: '파일', 내부번호: '긴', 확장: 'xlsx', 내용: 긴내용 }, 긴세상);
 var 긴줄 = 긴세상.파일들[0].책.getSheets()[0].줄[14];
-확인(긴줄 === Math.max(픽셀(87), 6 * 17 + 14) && 긴줄 > 픽셀(87), '메뉴 줄이 많으면 품목 칸이 잘리지 않게 높인다');
+확인(긴줄 === Math.max(픽셀(87), 6 * 20 + 28) && 긴줄 > 픽셀(87), '메뉴 줄이 많으면 품목 칸이 잘리지 않게 높인다');
 확인(수식세상.반영횟수 >= 2 && fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8').indexOf('SpreadsheetApp.flush') >= 0, '월 탭과 임시 시트를 쓴 뒤 flush를 부른다');
 도구.견적시트.입구({ 종류: '파일', 내부번호: '식', 확장: 'xlsx', 내용: 수식내용 }, 수식세상);
 수식시트 = 수식세상.파일들[0].책.getSheets()[0];
