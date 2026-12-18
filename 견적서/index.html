@@ -1301,15 +1301,30 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       return { 로우없음: !있음 };
     }
     var 결과 = [];
+    var 본 = Object.create(null);
+    function 후보넣기(메뉴, 보이는) {
+      var 키 = (메뉴.분류 || '') + '\n' + 보이는;
+      if (본[키]) return;
+      본[키] = true;
+      결과.push({ 분류: 메뉴.분류, 이름: 보이는 });
+    }
+    var 글 = 요청.글 || '';
     (요청.메뉴 || []).forEach(function (메뉴) {
       if (!메뉴 || !메뉴.이름 || 메뉴.분류 === '스프레드') return;
       var 연결 = 줄찾기(메뉴.분류, 메뉴.이름);
       var 보이는 = 연결 ? 연결[2] : 메뉴.이름;
-      var 글 = 요청.글 || '';
       var 줄임맞음 = 연결 && String(메뉴.이름).toLowerCase().indexOf(String(글).toLowerCase()) >= 0;
       if (글 && 메뉴.이름.indexOf(글) < 0 && 보이는.indexOf(글) < 0 && !줄임맞음) return;
-      결과.push({ 분류: 메뉴.분류, 이름: 보이는 });
+      후보넣기(메뉴, 보이는);
     });
+    if (글) {
+      (요청.메뉴 || []).forEach(function (메뉴) {
+        if (!메뉴 || !메뉴.이름 || 메뉴.분류 === '스프레드') return;
+        if (String(메뉴.분류 || '').indexOf(글) < 0) return;
+        var 연결 = 줄찾기(메뉴.분류, 메뉴.이름);
+        후보넣기(메뉴, 연결 ? 연결[2] : 메뉴.이름);
+      });
+    }
     return 결과;
   }
   function 메뉴찾기(글) {
