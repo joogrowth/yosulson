@@ -293,7 +293,10 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview-table col.c5{width:20%}
 .preview-sum td{border-top:1px solid #404040}
 .preview-sum .label{text-align:center}
-.preview-final td{background:#ffff00;font-weight:700}
+.preview-sum td.blank{border-top:none;border-right:none;border-bottom:none;border-left:1px solid #404040;background:#fff}
+.preview-sum td.blank.last{border-bottom:1px solid #404040}
+.preview-final td{background:#fff;font-weight:700}
+.preview-final .label{background:#ffff00}
 .preview-end{margin:18px 0 0;text-align:center}
 .preview-end p{margin:2px 0}
 .notice{
@@ -410,6 +413,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
   var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true, '도장': true };
   /* 서버로 나가는 입구는 이 함수 하나다. */
+  var 세션 = { 값: 1 };
+  function 응답판단(보낸세션, 지금세션, res) {
+    if (보낸세션 !== 지금세션) return { 버림: true, 토큰저장: false, 토큰삭제: false };
+    var 인증실패 = !!(res && (res.error === 'auth' || res.error === 'expired'));
+    return {
+      버림: false,
+      토큰저장: !!(res && res.토큰) && !인증실패,
+      토큰삭제: 인증실패,
+      실패: !res || res.ok !== true
+    };
+  }
   function 요청(action, data, 재시도함) {
     if (!API_URL) return Promise.reject(오류('setup', '아직 서버가 연결되지 않았습니다. 관리자에게 알려 주세요.'));
     var 비밀번호가능 = action === '로그인' || action === '가입 신청';
@@ -424,6 +438,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, 30000) : 0;
+    var 보낸세션 = 세션.값;
     return fetch(API_URL, {
       method: 'POST',
       redirect: 'follow',
@@ -434,14 +449,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       return r.json();
     }).then(function (res) {
       clearTimeout(timer);
-      if (res && res.토큰) 토큰저장(res.토큰);
-      if (!res || !res.ok) {
-        if (res && (res.error === 'auth' || res.error === 'expired')) 토큰저장('');
-        throw 오류((res && res.error) || 'error', (res && res.message) || '처리하지 못했습니다. 다시 눌러 주세요.');
-      }
+      var 판단 = 응답판단(보낸세션, 세션.값, res);
+      if (판단.버림) throw 오류('stale', '');
+      if (판단.토큰저장) 토큰저장(res.토큰);
+      if (판단.토큰삭제) 토큰저장('');
+      if (판단.실패) throw 오류((res && res.error) || 'error', (res && res.message) || '처리하지 못했습니다. 다시 눌러 주세요.');
       return res;
-    }, function () {
+    }, function (e2) {
       clearTimeout(timer);
+      if (e2 && e2.code === 'stale') throw e2;
+      if (보낸세션 !== 세션.값) throw 오류('stale', '');
       if (!재시도함 && 읽기요청[action]) {
         return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () {
           return 요청(action, data, true);
@@ -517,6 +534,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       요청('로그인', { 이름: 이름, 비밀번호: 비밀번호 }).then(function (res) {
         메인그리기(res);
       }).catch(function (e2) {
+        if (e2 && e2.code === 'stale') return;
         err.textContent = e2.message || '이름 또는 비밀번호가 맞지 않습니다. 다시 입력해 주세요.';
         var pw = document.getElementById('pw');
         if (pw) pw.value = '';
@@ -576,6 +594,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       요청('가입 신청', { 이름: 이름, 비밀번호: 비밀번호 }).then(function () {
         로그인그리기('신청했습니다. 관리자가 승인하면 로그인할 수 있습니다.');
       }).catch(function (e2) {
+        if (e2 && e2.code === 'stale') return;
         err.textContent = e2.message || '가입 신청을 처리하지 못했습니다. 다시 눌러 주세요.';
         var pw = document.getElementById('pw');
         var pw2 = document.getElementById('pw2');
@@ -2413,22 +2432,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     다음.focus();
   }
   function 도장통만들기() {
-    return { 캐시: null, 요청있음: false, 세션: 1 };
+    return { 캐시: null, 요청있음: false };
   }
-  function 도장비우기(통) {
+  function 도장비우기(통, 세션통) {
     통.캐시 = null;
     통.요청있음 = false;
-    통.세션 += 1;
+    세션통.값 += 1;
     return 통;
   }
-  function 도장요청시작(통) {
-    if (통.캐시 && 통.캐시.됨) return { 다시: false, 세션: 통.세션 };
-    if (통.요청있음) return { 다시: false, 기다림: true, 세션: 통.세션 };
+  function 도장요청시작(통, 세션통) {
+    var 번호 = 세션통.값;
+    if (통.캐시 && 통.캐시.됨) return { 다시: false, 세션: 번호 };
+    if (통.요청있음) return { 다시: false, 기다림: true, 세션: 번호 };
     통.요청있음 = true;
-    return { 다시: true, 세션: 통.세션 };
+    return { 다시: true, 세션: 번호 };
   }
-  function 도장응답적용(통, 보낸세션, 성공, src) {
-    if (보낸세션 !== 통.세션) return { 캐시: false, 버림: true };
+  function 도장응답적용(통, 보낸세션, 성공, src, 지금세션) {
+    if (보낸세션 !== 지금세션) return { 캐시: false, 버림: true };
     통.요청있음 = false;
     if (!성공) {
       통.캐시 = null;
@@ -2440,7 +2460,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 도장통함 = 도장통만들기();
   var 도장요청 = null;
   function 도장세션비우기() {
-    도장비우기(도장통함);
+    도장비우기(도장통함, 세션);
     도장요청 = null;
   }
   function 도장보관(글, mime) {
@@ -2463,7 +2483,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
   function 도장받기() {
-    var 시작 = 도장요청시작(도장통함);
+    var 시작 = 도장요청시작(도장통함, 세션);
     if (!시작.다시) {
       if (도장통함.캐시 && 도장통함.캐시.됨) return Promise.resolve(도장통함.캐시);
       if (도장요청) return 도장요청;
@@ -2472,11 +2492,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     도장요청 = 요청('도장').then(function (res) {
       return 도장보관(res.base64, res.mime);
     }).then(function (src) {
-      var 적용 = 도장응답적용(도장통함, 보낸세션, true, src);
+      var 적용 = 도장응답적용(도장통함, 보낸세션, true, src, 세션.값);
       if (도장요청 && 보낸세션 === 도장통함.세션) 도장요청 = null;
       return 적용.캐시 ? 도장통함.캐시 : { 됨: false };
     }, function () {
-      도장응답적용(도장통함, 보낸세션, false, '');
+      도장응답적용(도장통함, 보낸세션, false, '', 세션.값);
       if (보낸세션 === 도장통함.세션) 도장요청 = null;
       return { 됨: false };
     });
@@ -2646,12 +2666,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       });
       표.appendChild(행);
     });
-    function 합계행(이름, 값, 클래스) {
+    function 합계행(이름, 값, 클래스, 끝) {
       var 행 = document.createElement('tr');
       행.className = 'preview-sum' + (클래스 ? ' ' + 클래스 : '');
-      var 빈1 = document.createElement('td');
-      var 빈2 = document.createElement('td');
-      빈1.colSpan = 1;
+      var 빈 = document.createElement('td');
+      빈.colSpan = 2;
+      빈.className = 'blank' + (끝 ? ' last' : '');
       var 라벨 = document.createElement('td');
       라벨.colSpan = 2;
       라벨.className = 'label';
@@ -2659,15 +2679,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 금액 = document.createElement('td');
       금액.className = 'right';
       금액.textContent = 견적서돈(값);
-      행.appendChild(빈1);
-      행.appendChild(빈2);
+      행.appendChild(빈);
       행.appendChild(라벨);
       행.appendChild(금액);
       표.appendChild(행);
     }
-    합계행('세액', 양식.세액, '');
-    합계행('공급가액', 양식.공급가액, '');
-    합계행('최종금액', 양식.최종금액, 'preview-final');
+    합계행('세액', 양식.세액, '', false);
+    합계행('공급가액', 양식.공급가액, '', false);
+    합계행('최종금액', 양식.최종금액, 'preview-final', true);
     var 맺음 = document.createElement('div');
     맺음.className = 'preview-end';
     견적서맺음.forEach(function (글) {
@@ -3071,6 +3090,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 세션풀림(e) {
+    if (e && e.code === 'stale') return true;
     if (!e || (e.code !== 'expired' && e.code !== 'auth')) return false;
     토큰저장('');
     로그인그리기(e.code === 'expired' ? (e.message || 만료문구) : (e.message || '다시 로그인해 주세요.'));
