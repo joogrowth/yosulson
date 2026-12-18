@@ -130,7 +130,7 @@ var 직접칸 = 행사구간.slice(행사구간.indexOf("칸('종류 이름'"), 
 var 따라 = 직접칸.slice(직접칸.indexOf('if (첫줄따라옴 &&'), 직접칸.indexOf('첫줄종류채우기'));
 확인(행사구간.indexOf('첫.종류 ===') < 0 && 따라.indexOf('첫줄종류글맞추기') >= 0 && 따라.indexOf('견적품목그리기') < 0, '행사정보가 채운 줄은 글자 비교 없이 기억하고, 따라오는 중에는 전체를 다시 그리지 않는다');
 확인(입력글.indexOf('if (index === 0) 첫줄따라옴 = false') >= 0, '줄에서 종류를 고치면 그 기억이 풀린다');
-var 검색함수 = 입력글.slice(입력글.indexOf('function 검색유지'), 입력글.indexOf('var 토글받음'));
+var 검색함수 = 입력글.slice(입력글.indexOf('function 검색유지'), 입력글.indexOf('function 견적품목그리기'));
 확인(직접칸.indexOf('검색유지') >= 0 && 검색함수.indexOf('.dashinput') >= 0 && 검색함수.indexOf('setSelectionRange') >= 0, '종류 칸을 다시 그릴 때는 검색칸 글과 커서를 되돌린다');
 확인(검색함수.indexOf('selectionStart') >= 0 && 검색함수.indexOf('selectionEnd') >= 0 && 검색함수.indexOf('setSelectionRange(끝') < 0 && 검색함수.indexOf('후보닫힘') >= 0, '검색칸 커서는 중간 자리를 되돌리고 닫아 둔 후보는 열지 않는다');
 var 행사콜백 = 행사구간.slice(행사구간.indexOf('종류선택만들기({ 값: 머리값.행사유형'), 행사구간.indexOf('if (만든.모드'));
@@ -165,9 +165,9 @@ var 읽기모드 = new Function('var 견적편집 = { 읽기전용: true };\n' +
 var 응답구간 = 입력글.slice(입력글.indexOf("요청('로우 메뉴')"), 입력글.indexOf('function 견적품목그리기'));
 확인(응답구간.indexOf('견적품목그리기()') >= 0 && 응답구간.indexOf('setSelectionRange') >= 0 && 응답구간.indexOf("dispatchEvent(new Event('input'))") >= 0 && 응답구간.indexOf('견적금액그리기()') > 응답구간.indexOf('로우불러옴 = true'), '읽기가 끝나면 종류와 경고를 다시 그리고 치던 글과 커서를 되돌린다');
 확인(입력글.indexOf('없음알림.hidden = !로우불러옴 || !글 || 메뉴찾기(글).length > 0') >= 0, '로우 읽기 전에는 로우에 없음을 보이지 않는다');
-확인(입력글.indexOf('new WeakMap()') >= 0 && 입력글.indexOf('줄열림.set(품목, 카드.open)') >= 0, '줄 열림은 줄 번호가 아니라 그 줄에만 붙는다');
-var 유지 = 입력글.slice(입력글.indexOf('function 메뉴뒤유지'), 입력글.indexOf('function 견적품목그리기'));
-확인(유지.indexOf('줄열림.set(견적편집.내용.품목[index], true)') >= 0 && 유지.indexOf('견적금액그리기()') > 유지.indexOf('견적품목그리기()') && 유지.indexOf('입력칸.focus()') > 유지.indexOf("입력칸.value = ''"), '메뉴를 넣은 뒤에도 줄은 열려 있고 금액 표시와 커서가 남는다');
+확인(입력글.indexOf('function 줄요약') < 0 && 입력글.indexOf('줄열림') < 0 && 입력글.indexOf('linehead') < 0 && 입력글.indexOf("줄삭제.className = 'btn sub x linex'") >= 0 && 입력글.indexOf('품목.length > 1') >= 0, '견적 줄은 제목 없이 펼쳐 있고 삭제는 두 줄부터다');
+var 유지 = 입력글.slice(입력글.indexOf('function 메뉴뒤유지'), 입력글.indexOf('function 첫줄종류글맞추기'));
+확인(유지.indexOf('줄열림') < 0 && 유지.indexOf('견적금액그리기()') > 유지.indexOf('견적품목그리기()') && 유지.indexOf('입력칸.focus()') > 유지.indexOf("입력칸.value = ''"), '메뉴를 넣은 뒤에도 금액 표시와 커서가 남는다');
 확인(입력글.indexOf('없음.hidden = !로우불러옴 || !구성.이름 || !구성.로우없음') >= 0, '메뉴 이름을 고치면 로우에 없음 표시가 바뀐다');
 var 속성 = 화면.로우읽기.입구({ 종류: '정리', 종류행: ['직접'], 분류행: [['constructor', '시험메뉴']] });
 확인(속성.종류.indexOf('직접') >= 0, '시트 종류 이름이 직접이어도 목록에 남는다');
