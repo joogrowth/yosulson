@@ -242,7 +242,7 @@ function 열합(목록) { return 목록.reduce(function (합, px) { return 합 +
 확인(모양.줄[7] === 45, '사업장 소재지 줄은 두 줄 주소가 들어가게 키운다');
 확인(모양.병합.indexOf('D15:E15') >= 0 && 모양.병합.indexOf('D16:E16') >= 0 && 모양.병합.indexOf('D17:E17') >= 0 && 모양.병합.indexOf('B15:C17') >= 0, '합계 라벨과 왼쪽 빈 칸을 병합한다');
 확인(모양.배경.D17 === '#ffff00' && 모양.배경.E17 === '#ffff00' && 모양.배경.F17 !== '#ffff00', '노란색은 최종금액 라벨 칸만이다');
-확인(모양.도장 && 모양.도장.열 === 6 && 모양.도장.행 === 3 && 모양.도장.x === 109 && 모양.도장.y === 15 && 모양.도장.너비 === 55 && 모양.도장.높이 === 55, '도장은 F열 3행에서 109, 15 위치에 55px로 둔다');
+확인(모양.도장 && 모양.도장.열 === 6 && 모양.도장.행 === 3 && 모양.도장.x === 96 && 모양.도장.y === 15 && 모양.도장.너비 === 55 && 모양.도장.높이 === 55, '도장은 F열 3행에서 96, 15 위치에 55px로 둔다');
 확인(['D14', 'E14', 'F14', 'D15', 'F15', 'D16', 'F16', 'D17', 'F17'].every(function (칸) { return 모양.세로[칸] === 'middle'; }), '수량·단가·금액과 합계 칸은 세로 가운데다');
 function 선(목록, 주소) { return 목록.filter(function (값) { return 값.주소 === 주소; })[0]; }
 function 네변(칸) { return 칸 && 칸.위 && 칸.왼 && 칸.아래 && 칸.오른; }
@@ -267,7 +267,7 @@ var 없음시트 = 없음세상.파일들[0].책.getSheets()[0];
 확인(모양.글자.E9 === 10 && 모양.글자.F9 === 9 && 모양.글자.F10 === 9 && 모양.글자.F11 === 9 && ['847-14-02025', '010 3922 6247', 'yosulson-food@naver.com'].every(function (글) { return 글.length * 6 <= 모양.열[6]; }), '사업자번호·연락처·이메일 값은 9이고 한 줄에 들어간다');
 확인(모양.지운열 && 모양.지운열.시작 === 8 && 모양.지운열.개수 === 3 && 모양.지운행 && 모양.지운행.시작 === 모양.합계.최종행 + 6, '내용 밖 열과 행만 지운다');
 var 시트원문 = fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8');
-확인(시트원문.indexOf('top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4&horizontal_alignment=CENTER') >= 0 && 시트원문.indexOf('size=A4&portrait=true&fitw=true&fith=true') >= 0 && 시트원문.indexOf("테두리(범위(시트, 'A'") < 0 && 시트원문.indexOf('시트.getMaxColumns && 시트.deleteColumns') >= 0 && 시트원문.indexOf('시트.getMaxRows && 시트.deleteRows') >= 0, 'PDF는 A4 세로, 폭 맞춤, 여백 0.4, 가운데 정렬로 내보내고 바깥 틀은 없다');
+확인(시트원문.indexOf('top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4&horizontal_alignment=CENTER') >= 0 && 시트원문.indexOf('size=A4&portrait=true&scale=4') >= 0 && 시트원문.indexOf('fitw=true') < 0 && 시트원문.indexOf("테두리(범위(시트, 'A'") < 0 && 시트원문.indexOf('시트.getMaxColumns && 시트.deleteColumns') >= 0 && 시트원문.indexOf('시트.getMaxRows && 시트.deleteRows') >= 0, 'PDF는 A4 세로, scale=4로 한 쪽에 맞추고 여백 0.4, 가운데 정렬로 내보낸다');
 var 수식내용 = 내용('2026-03-04');
 수식내용.머리.고객명 = '=시험';
 수식내용.품목[0].내용 = '+내용';
