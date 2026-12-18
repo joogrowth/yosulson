@@ -250,12 +250,47 @@ body:has(.wrap.quote){background:#f6f2ec}
 .dock-sum{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;gap:4px 8px;min-width:0}
 .dock-sub{margin:0;font-size:12px;line-height:1.3;color:var(--muted);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.preview{position:fixed;inset:0;z-index:40;background:rgba(20,24,28,.55);display:flex;align-items:flex-start;justify-content:center;padding:12px}
+.preview-box{background:#fff;color:#111;color-scheme:light;width:min(980px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;border-radius:8px;overflow:hidden}
+.preview-bar{display:flex;justify-content:flex-end;padding:8px 8px 0;background:#fff}
+.preview-scroll{overflow:auto;flex:1;background:#fff}
+.preview-fit{width:100%}
+.preview-paper{width:920px;box-sizing:border-box;transform-origin:top left;background:#fff;color:#111;padding:28px 32px 40px;font-size:13px;line-height:1.35}
+.preview-no{margin:0;font-size:12px;letter-spacing:.04em}
+.preview-noline{width:150px;height:1px;background:#404040;margin:6px 0 18px}
+.preview-title{margin:0 0 22px;text-align:center;font-size:32px;font-weight:400;text-decoration:underline;text-underline-offset:6px}
+.preview-head{display:grid;grid-template-columns:1.15fr .95fr;gap:8px 28px;margin-bottom:14px}
+.preview-pair{display:grid;grid-template-columns:108px 1fr;gap:4px 8px;align-items:center;margin:0 0 6px}
+.preview-pair b{font-weight:400;text-align:center}
+.preview-pair b.gray{background:#ededed;padding:6px 4px;font-weight:400}
+.preview-pair b.strong{font-weight:700}
+.preview-pair span{white-space:pre-line}
+.preview-memo{margin:8px 0 0;min-height:1.2em}
+.preview-note{margin:8px 0 10px;font-weight:700}
+.preview-table{width:100%;border-collapse:collapse;table-layout:fixed}
+.preview-table th,.preview-table td{border:1px solid #404040;padding:6px 8px;vertical-align:middle;text-align:center;white-space:pre-line}
+.preview-table th{background:#fef7ed;font-weight:400}
+.preview-table .left{text-align:left}
+.preview-table .right{text-align:right}
+.preview-table col.c1{width:16%}
+.preview-table col.c2{width:38%}
+.preview-table col.c3{width:10%}
+.preview-table col.c4{width:16%}
+.preview-table col.c5{width:20%}
+.preview-sum td{border-top:1px solid #404040}
+.preview-sum .label{text-align:center}
+.preview-final td{background:#ffff00;font-weight:700}
+.preview-end{margin:18px 0 0;text-align:center}
+.preview-end p{margin:2px 0}
 .notice{
   position:fixed;left:12px;right:12px;z-index:30;max-width:696px;margin:0 auto;
   background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
   display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(27,36,48,.16);
 }
-.dock-actions{display:grid;grid-template-columns:1.3fr 1fr 0.7fr;gap:8px;margin-top:8px;min-width:0}
+.dock-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;min-width:0}
+@media (min-width:768px){
+  .dock-actions{grid-template-columns:1fr 1.15fr 1fr 0.8fr}
+}
 .dock-actions .btn{min-width:0;white-space:nowrap;height:48px;font-size:15px;padding:0 6px}
 #quoteList{display:flex;flex-direction:column;gap:8px;min-width:0}
 #quoteList .btn{width:100%;height:auto;min-height:48px;white-space:normal;text-align:left;line-height:1.35}
@@ -831,6 +866,37 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (시12 === 0) 시12 = 12;
     return (시 < 12 ? '오전' : '오후') + ' ' + 시12 + ':' + 분;
   }
+  function 행사시간표시(머리) {
+    var 시작 = 시간글(머리 && 머리.행사시간시작 || '');
+    var 끝 = 시간글(머리 && 머리.행사시간끝 || '');
+    if (시작 && 끝) return 시작 + ' ~ ' + 끝;
+    return 시작 || 끝 || '';
+  }
+  function 견적서내용(품목) {
+    if (품목.내용) return 품목.내용;
+    return 품목.부연 ? (품목.종류 || '') + '\n' + 품목.부연 : (품목.종류 || '');
+  }
+  function 견적서꾸미기(내용) {
+    var 돈 = 금액미리보기(내용);
+    var 머리 = 내용.머리 || {};
+    var 줄 = [];
+    (내용.품목 || []).forEach(function (품목, 번호) {
+      var 구성 = [];
+      (품목.제품구성 || []).forEach(function (메뉴) {
+        if (메뉴 && 메뉴.이름) 구성.push(메뉴.이름);
+      });
+      줄.push({ 구분: '견적', 내용: 견적서내용(품목), 구성: 구성, 수량: 품목.수량, 단가: 품목.단가, 금액: 돈.됨 ? 돈.줄[번호] : null });
+    });
+    (내용.자유줄 || []).forEach(function (자유) {
+      if (자유.종류 !== '할인') return;
+      줄.push({ 구분: '할인', 내용: '', 구성: [자유.이름 || '할인'], 수량: '1', 단가: '', 금액: 자유.금액 });
+    });
+    (내용.자유줄 || []).forEach(function (자유) {
+      if (자유.종류 !== '직접') return;
+      줄.push({ 구분: '직접', 내용: '', 구성: [(자유.이름 || '').trim() || '직접 입력'], 수량: 자유.수량, 단가: 자유.단가, 금액: 자유.금액 });
+    });
+    return { 머리: 머리, 행사시간: 행사시간표시(머리), 줄: 줄, 세액: 돈.세액, 공급가액: 돈.공급가액, 최종금액: 돈.최종금액, 됨: 돈.됨 };
+  }
   function 시간값(낮, 시12, 분) {
     var 시 = Number(시12);
     var 시각 = 낮 === '오전' ? (시 === 12 ? 0 : 시) : (시 === 12 ? 12 : 시 + 12);
@@ -1009,6 +1075,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     } else 초안대기 = false;
   }
   function 안내지우기() {
+    견적서창닫기();
     var 알림 = document.querySelectorAll('.notice');
     Array.prototype.forEach.call(알림, function (카드) { 카드.remove(); });
   }
@@ -2184,12 +2251,257 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       동작.appendChild(버튼);
     }
     단추('목록', 'btn sub', 견적목록그리기);
+    단추('견적서 보기', 'btn sub', 견적서창열기);
     if (!견적편집.읽기전용) {
       단추('진행중으로 저장', 'btn sub', function () { 견적저장('진행중'); });
       단추('최종확정', 'btn', 확정묻기);
     }
   }
 
+  var 견적서업체 = {
+    대표자: '윤지민',
+    상호: 'YOSULSON',
+    사업장소재지: '경기도 고양시 덕양구 중앙로 472번길 65\n1층 (행신동)',
+    사업자등록번호: '847-14-02025',
+    연락처: '010 3922 6247',
+    이메일: 'yosulson-food@naver.com'
+  };
+  var 견적서안내 = '상기 주문에 관한 거래내역 아래와 같습니다.';
+  var 견적서맺음 = [
+    '저희 yosulson 에서는 정성을 다해 엄선된 재료와 청결을 가장 1순위로',
+    '창의적이고 신선한 푸드스타일링을 해드립니다.',
+    '항상 저희 yosulson을 믿어주시고 이용해주셔서 감사합니다.'
+  ];
+  function 견적서돈(수) {
+    if (수 == null || 수 === '') return '';
+    var 글 = 돈보이기(수);
+    if (Number(수) < 0) return '- ' + 글.slice(1);
+    return 글;
+  }
+  function 견적서수(값) {
+    if (값 == null || String(값).trim() === '') return '';
+    var 글 = String(값).replace(/,/g, '').trim();
+    var 음 = 글.charAt(0) === '-';
+    if (음) 글 = 글.slice(1);
+    if (!/^\d+(\.\d+)?$/.test(글)) return String(값);
+    var 점 = 글.indexOf('.');
+    var 정수 = 점 < 0 ? 글 : 글.slice(0, 점);
+    var 소수 = 점 < 0 ? '' : 글.slice(점);
+    정수 = 정수.replace(/^0+(?=\d)/, '');
+    if (!정수) 정수 = '0';
+    var 묶음 = '';
+    while (정수.length > 3) {
+      묶음 = ',' + 정수.slice(-3) + 묶음;
+      정수 = 정수.slice(0, -3);
+    }
+    return (음 ? '-' : '') + 정수 + 묶음 + 소수;
+  }
+  function 견적서탭가둠(쉬프트, 현재, 목록) {
+    if (!목록 || !목록.length) return null;
+    var 안 = false;
+    for (var i = 0; i < 목록.length; i++) if (목록[i] === 현재) 안 = true;
+    if (!안) return 쉬프트 ? 목록[목록.length - 1] : 목록[0];
+    if (쉬프트 && 현재 === 목록[0]) return 목록[목록.length - 1];
+    if (!쉬프트 && 현재 === 목록[목록.length - 1]) return 목록[0];
+    return null;
+  }
+  function 견적서칸(부모, 라벨, 값, 클래스) {
+    var 줄 = document.createElement('p');
+    줄.className = 'preview-pair';
+    var 이름 = document.createElement('b');
+    이름.textContent = 라벨;
+    if (클래스) 이름.className = 클래스;
+    var 글 = document.createElement('span');
+    글.textContent = 값 || '';
+    줄.appendChild(이름);
+    줄.appendChild(글);
+    부모.appendChild(줄);
+  }
+  function 견적서맞춤() {
+    var 종이 = document.querySelector('#quotePreview .preview-paper');
+    var 틀 = document.querySelector('#quotePreview .preview-fit');
+    if (!종이 || !틀) return;
+    종이.style.transform = 'none';
+    var 배율 = Math.min(1, 틀.clientWidth / 종이.offsetWidth);
+    종이.style.transform = 'scale(' + 배율 + ')';
+    틀.style.height = Math.ceil(종이.offsetHeight * 배율) + 'px';
+  }
+  function 견적서보기포커스() {
+    var 버튼들 = document.querySelectorAll('#quoteActions button');
+    for (var i = 0; i < 버튼들.length; i++) {
+      if (버튼들[i].textContent === '견적서 보기') {
+        버튼들[i].focus();
+        return;
+      }
+    }
+  }
+  function 견적서뒤풀기() {
+    Array.prototype.forEach.call(document.body.children, function (자식) {
+      자식.removeAttribute('inert');
+    });
+  }
+  function 견적서창닫기() {
+    var 창 = document.getElementById('quotePreview');
+    var 있었음 = !!창;
+    if (창) 창.remove();
+    견적서뒤풀기();
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', 견적서창키);
+    window.removeEventListener('resize', 견적서맞춤);
+    if (있었음) 견적서보기포커스();
+  }
+  function 견적서창키(이벤트) {
+    if (이벤트.key === 'Escape') {
+      이벤트.preventDefault();
+      견적서창닫기();
+      return;
+    }
+    if (이벤트.key !== 'Tab') return;
+    var 창 = document.getElementById('quotePreview');
+    if (!창) return;
+    var 찾은 = 창.querySelectorAll('button, a[href], input, select, textarea');
+    var 목록 = [];
+    for (var i = 0; i < 찾은.length; i++) if (!찾은[i].disabled) 목록.push(찾은[i]);
+    var 다음 = 견적서탭가둠(이벤트.shiftKey, document.activeElement, 목록);
+    if (!다음) return;
+    이벤트.preventDefault();
+    다음.focus();
+  }
+  function 견적서창열기() {
+    if (!견적편집) return;
+    견적서창닫기();
+    var 양식 = 견적서꾸미기(견적편집.내용);
+    var 창 = document.createElement('div');
+    창.id = 'quotePreview';
+    창.className = 'preview';
+    창.setAttribute('role', 'dialog');
+    창.setAttribute('aria-modal', 'true');
+    창.setAttribute('aria-label', '견적서');
+    var 상자 = document.createElement('div');
+    상자.className = 'preview-box';
+    var 막대 = document.createElement('div');
+    막대.className = 'preview-bar';
+    var 닫기 = document.createElement('button');
+    닫기.type = 'button';
+    닫기.className = 'btn sub';
+    닫기.textContent = '닫기';
+    닫기.addEventListener('click', 견적서창닫기);
+    막대.appendChild(닫기);
+    var 스크롤 = document.createElement('div');
+    스크롤.className = 'preview-scroll';
+    var 틀 = document.createElement('div');
+    틀.className = 'preview-fit';
+    var 종이 = document.createElement('div');
+    종이.className = 'preview-paper';
+    var 번호 = document.createElement('p');
+    번호.className = 'preview-no';
+    번호.textContent = 'N0.';
+    var 줄 = document.createElement('div');
+    줄.className = 'preview-noline';
+    var 제목 = document.createElement('h2');
+    제목.className = 'preview-title';
+    제목.textContent = '견 적 서';
+    var 머리 = document.createElement('div');
+    머리.className = 'preview-head';
+    var 왼쪽 = document.createElement('div');
+    var 오른쪽 = document.createElement('div');
+    견적서칸(왼쪽, '고객명', 양식.머리.고객명, 'gray');
+    견적서칸(왼쪽, '행사일자', 양식.머리.행사일자, 'strong');
+    견적서칸(왼쪽, '행사장소', 양식.머리.행사장소, '');
+    견적서칸(왼쪽, '행사시간', 양식.행사시간, '');
+    견적서칸(왼쪽, '연락처', 양식.머리.연락처, '');
+    var 메모 = document.createElement('p');
+    메모.className = 'preview-memo';
+    메모.textContent = 양식.머리.메모 || '';
+    왼쪽.appendChild(메모);
+    견적서칸(오른쪽, '대표자', 견적서업체.대표자, 'gray');
+    견적서칸(오른쪽, '상호', 견적서업체.상호, 'strong');
+    견적서칸(오른쪽, '사업장 소재지', 견적서업체.사업장소재지, 'strong');
+    견적서칸(오른쪽, '사업자등록번호', 견적서업체.사업자등록번호, 'strong');
+    견적서칸(오른쪽, '연락처', 견적서업체.연락처, 'strong');
+    견적서칸(오른쪽, '이메일', 견적서업체.이메일, 'strong');
+    머리.appendChild(왼쪽);
+    머리.appendChild(오른쪽);
+    var 안내 = document.createElement('p');
+    안내.className = 'preview-note';
+    안내.textContent = 견적서안내;
+    var 표 = document.createElement('table');
+    표.className = 'preview-table';
+    ['c1', 'c2', 'c3', 'c4', 'c5'].forEach(function (이름) {
+      var 열 = document.createElement('col');
+      열.className = 이름;
+      표.appendChild(열);
+    });
+    var 머리줄 = document.createElement('tr');
+    ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (글) {
+      var 칸 = document.createElement('th');
+      칸.textContent = 글;
+      머리줄.appendChild(칸);
+    });
+    표.appendChild(머리줄);
+    양식.줄.forEach(function (항목) {
+      var 행 = document.createElement('tr');
+      행.setAttribute('data-kind', 항목.구분);
+      [항목.내용, 항목.구성.join('\n'), 항목.수량 == null || 항목.수량 === '' ? '' : 견적서수(항목.수량), 항목.단가 == null || 항목.단가 === '' ? '' : 견적서수(항목.단가), 견적서돈(항목.금액)].forEach(function (글, 번호) {
+        var 칸 = document.createElement('td');
+        칸.textContent = 글;
+        if (번호 === 1) 칸.className = 'left';
+        if (번호 >= 2) 칸.className = 'right';
+        행.appendChild(칸);
+      });
+      표.appendChild(행);
+    });
+    function 합계행(이름, 값, 클래스) {
+      var 행 = document.createElement('tr');
+      행.className = 'preview-sum' + (클래스 ? ' ' + 클래스 : '');
+      var 빈1 = document.createElement('td');
+      var 빈2 = document.createElement('td');
+      빈1.colSpan = 1;
+      var 라벨 = document.createElement('td');
+      라벨.colSpan = 2;
+      라벨.className = 'label';
+      라벨.textContent = 이름;
+      var 금액 = document.createElement('td');
+      금액.className = 'right';
+      금액.textContent = 견적서돈(값);
+      행.appendChild(빈1);
+      행.appendChild(빈2);
+      행.appendChild(라벨);
+      행.appendChild(금액);
+      표.appendChild(행);
+    }
+    합계행('세액', 양식.세액, '');
+    합계행('공급가액', 양식.공급가액, '');
+    합계행('최종금액', 양식.최종금액, 'preview-final');
+    var 맺음 = document.createElement('div');
+    맺음.className = 'preview-end';
+    견적서맺음.forEach(function (글) {
+      var 문장 = document.createElement('p');
+      문장.textContent = 글;
+      맺음.appendChild(문장);
+    });
+    종이.appendChild(번호);
+    종이.appendChild(줄);
+    종이.appendChild(제목);
+    종이.appendChild(머리);
+    종이.appendChild(안내);
+    종이.appendChild(표);
+    종이.appendChild(맺음);
+    틀.appendChild(종이);
+    스크롤.appendChild(틀);
+    상자.appendChild(막대);
+    상자.appendChild(스크롤);
+    창.appendChild(상자);
+    document.body.appendChild(창);
+    Array.prototype.forEach.call(document.body.children, function (자식) {
+      if (자식 !== 창) 자식.setAttribute('inert', '');
+    });
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', 견적서창키);
+    window.addEventListener('resize', 견적서맞춤);
+    견적서맞춤();
+    닫기.focus();
+  }
   function 확정묻기() {
     if (저장중 || document.getElementById('confirmCard')) return;
     var 카드 = document.createElement('section');
