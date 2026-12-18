@@ -1050,7 +1050,34 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     행사.appendChild(행사이름);
     var 유형줄 = document.createElement('div');
     유형줄.className = 'typepeople';
-    넣기(유형줄, '행사유형', '행사유형', 'text');
+    var 행사종류칸 = document.createElement('label');
+    행사종류칸.className = 'field';
+    var 행사종류글 = document.createElement('span');
+    행사종류글.textContent = '케이터링 종류';
+    행사종류칸.appendChild(행사종류글);
+    유형줄.appendChild(행사종류칸);
+    행사직접 = false;
+    행사종류다시 = function () {
+      while (행사종류칸.children.length > 1) 행사종류칸.removeChild(행사종류칸.lastChild);
+      var 만든 = 종류선택만들기({ 값: 머리값.행사유형 || '', 직접: 행사직접 }, 잠금, function (다음) {
+        행사직접 = 다음.직접;
+        머리값.행사유형 = 다음.값;
+        if (첫줄종류채우기(견적편집.내용.품목, 다음.값, 다음.직접)) 견적품목그리기();
+        초안예약();
+        행사종류다시();
+      });
+      if (만든.모드 === '직접') 행사직접 = true;
+      행사종류칸.appendChild(만든.선택);
+      if (만든.모드 === '직접') {
+        var 종류이름 = 칸('종류 이름', 머리값.행사유형, function (값) {
+          머리값.행사유형 = 값;
+          행사직접 = true;
+        }, 잠금, 'text');
+        종류이름.classList.add('kindname');
+        행사종류칸.appendChild(종류이름);
+      }
+    };
+    행사종류다시();
     넣기(유형줄, '인원', '인원', '인원');
     var 수량합 = document.createElement('p');
     수량합.className = 'qtysum';
@@ -1125,6 +1152,52 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (목록.indexOf(이름) < 0) 목록.push(이름);
     });
     return 목록;
+  }
+  function 첫줄종류채우기(품목들, 값, 직접) {
+    var 첫 = (품목들 || [])[0];
+    if (!첫 || 첫.종류 || !값) return false;
+    첫.종류 = 값;
+    첫.직접 = !!직접;
+    내용맞추기(첫);
+    return true;
+  }
+  function 위줄종류(위줄) {
+    if (!위줄) return { 종류: '', 직접: false };
+    return { 종류: 위줄.종류 || '', 직접: !!위줄.직접 };
+  }
+  function 종류선택만들기(상태, 잠금, 바뀜) {
+    var 종류들 = 종류후보();
+    var 선택 = document.createElement('select');
+    선택.disabled = 잠금;
+    var 빈칸 = document.createElement('option');
+    빈칸.value = '';
+    빈칸.textContent = '선택';
+    선택.appendChild(빈칸);
+    종류들.forEach(function (이름) {
+      var 항 = document.createElement('option');
+      항.value = 이름;
+      항.textContent = 이름;
+      선택.appendChild(항);
+    });
+    var 직접항 = document.createElement('option');
+    직접항.value = 직접값;
+    직접항.textContent = '직접 입력';
+    선택.appendChild(직접항);
+    var 지금 = 상태.값 || '';
+    var 모드 = 상태.직접 ? '직접' : 종류모드({ 종류: 지금, 직접: false }, 종류들, 로우불러옴);
+    if (모드 === '대기') {
+      var 임시 = document.createElement('option');
+      임시.value = 지금;
+      임시.textContent = 지금;
+      선택.appendChild(임시);
+      선택.value = 지금;
+    } else if (모드 === '직접') 선택.value = 직접값;
+    else 선택.value = 지금;
+    선택.addEventListener('change', function () {
+      if (선택.value === 직접값) 바뀜({ 값: 종류들.indexOf(지금) >= 0 ? '' : 지금, 직접: true });
+      else 바뀜({ 값: 선택.value, 직접: false });
+    });
+    return { 선택: 선택, 모드: 모드 };
   }
   function 분류줄목록(품목) {
     var 줄 = (로우캐시.분류줄 && 로우캐시.분류줄.length) ? 로우캐시.분류줄.slice() : 분류순서.slice();
@@ -1238,6 +1311,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     요청('로우 메뉴').then(function (res) {
       로우캐시 = { 종류: res.종류 || [], 메뉴: res.메뉴 || [], 분류줄: res.분류줄 || [] };
       로우불러옴 = true;
+      행사종류다시();
       var 적힌 = [];
       var 포커스 = -1;
       후보기억 = [];
@@ -1265,6 +1339,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
 
+  var 행사직접 = false;
+  var 행사종류다시 = function () {};
   var 줄열림 = new WeakMap();
   var 후보기억 = [];
   function 줄열려(품목) {
@@ -1317,64 +1393,31 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         줄머리.appendChild(줄삭제);
       }
       카드.appendChild(줄머리);
-      var 종류들 = 종류후보();
       var 윗줄 = document.createElement('div');
       윗줄.className = 'line5';
       var 종류묶음 = document.createElement('label');
       종류묶음.className = 'field strong span2';
       var 종류글 = document.createElement('span');
       종류글.textContent = '케이터링 종류';
-      var 종류선택 = document.createElement('select');
-      종류선택.disabled = 잠금;
-      var 종류빈 = document.createElement('option');
-      종류빈.value = '';
-      종류빈.textContent = '선택';
-      종류선택.appendChild(종류빈);
-      종류들.forEach(function (이름) {
-        var 항 = document.createElement('option');
-        항.value = 이름;
-        항.textContent = 이름;
-        종류선택.appendChild(항);
-      });
-      var 직접항 = document.createElement('option');
-      직접항.value = 직접값;
-      직접항.textContent = '직접 입력';
-      종류선택.appendChild(직접항);
-      var 지금종류 = 품목.종류 || '';
-      var 모드 = 종류모드(품목, 종류들, 로우불러옴);
-      if (모드 === '대기') {
-        var 임시 = document.createElement('option');
-        임시.value = 지금종류;
-        임시.textContent = 지금종류;
-        종류선택.appendChild(임시);
-        종류선택.value = 지금종류;
-      } else if (모드 === '직접') {
-        품목.직접 = true;
-        종류선택.value = 직접값;
-      } else 종류선택.value = 지금종류;
-      종류선택.addEventListener('change', function () {
-        if (종류선택.value === 직접값) {
-          품목.직접 = true;
-          if (종류들.indexOf(품목.종류) >= 0) 품목.종류 = '';
-        } else {
-          품목.직접 = false;
-          품목.종류 = 종류선택.value;
-        }
+      var 만든종류 = 종류선택만들기({ 값: 품목.종류 || '', 직접: !!품목.직접 }, 잠금, function (다음) {
+        품목.직접 = 다음.직접;
+        품목.종류 = 다음.값;
         내용맞추기(품목);
         초안예약();
         견적품목그리기();
       });
+      if (만든종류.모드 === '직접') 품목.직접 = true;
       종류묶음.appendChild(종류글);
-      종류묶음.appendChild(종류선택);
+      종류묶음.appendChild(만든종류.선택);
       윗줄.appendChild(종류묶음);
-      if (품목.직접 && !잠금) {
+      if (만든종류.모드 === '직접' && !잠금) {
         var 종류이름 = 칸('종류 이름', 품목.종류, function (값) {
           품목.종류 = 값;
           내용맞추기(품목);
         }, 잠금, 'text');
         종류이름.classList.add('kindname');
         윗줄.appendChild(종류이름);
-      } else if (품목.직접) {
+      } else if (만든종류.모드 === '직접') {
         var 종류잠금 = 칸('종류 이름', 품목.종류, function () {}, true, 'text');
         종류잠금.classList.add('kindname');
         윗줄.appendChild(종류잠금);
@@ -1581,7 +1624,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       더.addEventListener('click', function () {
         var 인원 = 견적편집.내용.머리.인원;
         var 수량 = (인원 === '' || 인원 == null) ? '' : String(인원);
-        견적편집.내용.품목.push({ 내용: '', 종류: '', 부연: '', 직접: false, 펼침: {}, 제품구성: 기본구성(), 수량: 수량, 단가: '' });
+        var 위종류 = 위줄종류(견적편집.내용.품목[견적편집.내용.품목.length - 1]);
+        var 새줄 = { 내용: '', 종류: 위종류.종류, 부연: '', 직접: 위종류.직접, 펼침: {}, 제품구성: 기본구성(), 수량: 수량, 단가: '' };
+        내용맞추기(새줄);
+        견적편집.내용.품목.push(새줄);
         초안예약();
         견적품목그리기();
         견적금액그리기();
