@@ -131,6 +131,41 @@ var 견적시트 = (function () {
     return 곳;
   }
 
+  function 구성서식(원문) {
+    var 글원문 = 원문 == null ? '' : String(원문);
+    var 줄들 = 글원문 ? 글원문.split('\n') : [];
+    var 글 = '';
+    var 구간 = [];
+    줄들.forEach(function (줄, i) {
+      if (i > 0) {
+        글 += '\n';
+        var 시작 = 글.length;
+        글 += '\n';
+        구간.push({ 시작: 시작, 끝: 글.length, 크기: 5 });
+      }
+      글 += 줄;
+    });
+    return { 글: 글, 구간: 구간, 줄수: 줄들.length || 1 };
+  }
+
+  function 구성쓰기(곳, 서식) {
+    if (곳.setNumberFormat) 곳.setNumberFormat('@');
+    if (곳.setRichTextValue) {
+      var 값 = 서식;
+      if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newRichTextValue) {
+        var 만듦 = SpreadsheetApp.newRichTextValue().setText(서식.글);
+        var 스타일 = SpreadsheetApp.newTextStyle().setFontSize(5).build();
+        서식.구간.forEach(function (구간) {
+          만듦.setTextStyle(구간.시작, 구간.끝, 스타일);
+        });
+        값 = 만듦.build();
+      }
+      곳.setRichTextValue(값);
+      return 곳;
+    }
+    return 문자(곳, 서식.글);
+  }
+
   function 글꼴(곳, 크기, 굵게) {
     if (곳.setFontFamily) 곳.setFontFamily('Noto Sans KR');
     if (곳.setFontSize) 곳.setFontSize(크기);
@@ -203,10 +238,11 @@ var 견적시트 = (function () {
         if (!글) return 1;
         return 글.split('\n').length;
       }
-      var 줄 = Math.max(줄수(구성), 줄수(내용글));
-      if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * 24 + 36));
+      var 서식 = 구성서식(구성);
+      var 줄 = Math.max(서식.줄수, 줄수(내용글));
+      if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * (24 + 7) + 36));
       글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10.5, false);
-      글꼴(문자(범위(시트, 'C' + 행), 구성).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10.5, false);
+      구성쓰기(글꼴(범위(시트, 'C' + 행).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10.5, false), 서식);
       var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
       var 단가칸 = 글꼴(범위(시트, 'E' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
       var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
