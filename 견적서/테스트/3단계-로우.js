@@ -99,6 +99,7 @@ var 입력글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'
 var 날짜규칙 = 입력글.slice(입력글.indexOf('input[type=date]'), 입력글.indexOf('input[type=date]') + 280);
 확인(입력글.indexOf('padding-right:32px') >= 0 && 입력글.indexOf("stroke='%236b7280'") >= 0 && 입력글.indexOf('select:disabled{opacity:.55') >= 0 && 날짜규칙.indexOf('background-image') < 0 && 입력글.indexOf('.timerow select{padding:0 28px 0 8px') >= 0, '고르는 칸에만 화살표와 오른쪽 여백이 있다');
 확인(입력글.indexOf("선택.className = 'kindpick'") >= 0 && 입력글.indexOf('select.kindpick{padding-right:16px') >= 0, '종류 칸만 화살표 여백을 줄인다');
+확인(입력글.indexOf('minmax(11rem,1.1fr) minmax(13.5rem,2.4fr)') >= 0 && 입력글.indexOf('.typepeople > .field:first-child{grid-column:1 / -1}') >= 0, '종류 칸은 긴 이름이 들어가게 넓다');
 var 머리시작 = 입력글.indexOf('function 견적머리그리기');
 var 머리끝 = 입력글.indexOf('function 행사요약', 머리시작);
 var 머리글 = 입력글.slice(머리시작, 머리끝);
