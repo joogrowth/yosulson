@@ -65,6 +65,10 @@ input[type=text],input[type=password],input[type=number],input[type=date],input[
 textarea{height:88px;min-height:88px;padding:10px 12px;resize:vertical}
 input[type=date]::-webkit-date-and-time-value,
 input[type=time]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+@supports (-webkit-touch-callout: none) {
+  input[type=date]{display:flex;align-items:center;line-height:48px}
+  input[type=date]::-webkit-date-and-time-value{display:flex;align-items:center;height:48px;min-height:48px;line-height:48px;margin:0;text-align:left}
+}
 input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
 button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .btn{
