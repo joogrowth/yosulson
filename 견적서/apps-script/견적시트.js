@@ -443,7 +443,7 @@ var 견적시트 = (function () {
 
   function 파일처리(요청, 의존) {
     의존 = 실의존(의존);
-    var 확장 = 요청.확장 === 'pdf' ? 'pdf' : (요청.확장 === 'xlsx' ? 'xlsx' : '');
+    var 확장 = 요청.확장 === 'pdf' ? 'pdf' : (요청.확장 === 'xlsx' ? 'xlsx' : (요청.확장 === 'sheet' ? 'sheet' : ''));
     if (!확장) return { 됨: false, 이유: '입력' };
     var 내용 = 요청.내용 || {};
     var 돈 = (의존.계산 || (typeof 계산 !== 'undefined' ? 계산.입구 : function () { return { 됨: false }; }))({
@@ -479,6 +479,11 @@ var 견적시트 = (function () {
       반영(의존);
       if (옛) 옛탭지우기(옛);
       if (옛 && 옛.휴지 && 의존.휴지통) 의존.휴지통(옛.파일.getId());
+      if (확장 === 'sheet') {
+        var 책번호 = 목표.책.getId();
+        var 탭번호 = 시트.getSheetId ? 시트.getSheetId() : 0;
+        return { 됨: true, 주소: 'https://docs.google.com/spreadsheets/d/' + 책번호 + '/edit#gid=' + 탭번호, 월: 월, 탭: 시트.getName() };
+      }
       var 임시 = null;
       try {
         임시 = 의존.임시만들기('견적임시');

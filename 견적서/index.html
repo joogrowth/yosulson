@@ -2605,6 +2605,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (!판단.요청) throw new Error(판단.문구);
       return 요청('견적 파일', { 내부번호: 판단.내부번호, 확장: 확장 });
     }).then(function (res) {
+      if (확장 === 'sheet') {
+        if (!res || !res.주소) throw new Error('시트를 열지 못했습니다.');
+        return res;
+      }
       글내려받기(res.base64, res.mime, 견적서파일이름(견적편집.내용.머리, 확장, 견적편집.내용.문서이름));
     });
   }
@@ -2658,10 +2662,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.textContent = 글;
       버튼.disabled = !!견적편집.읽기전용;
       버튼.addEventListener('click', function () {
+        var 빈창 = 확장 === 'sheet' ? window.open('', '_blank') : null;
         파일들.forEach(function (하나) { 하나.disabled = true; });
-        견적파일받기(확장).then(function () {
+        견적파일받기(확장).then(function (res) {
+          if (빈창 && res && res.주소) 빈창.location.href = res.주소;
           파일들.forEach(function (하나) { 하나.disabled = false; });
         }, function (e) {
+          if (빈창) 빈창.close();
           파일들.forEach(function (하나) { 하나.disabled = false; });
           경고.hidden = false;
           경고.textContent = (e && e.message) || '파일을 만들지 못했습니다.';
@@ -2669,9 +2676,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       });
       return 버튼;
     }
-    var 엑셀 = 파일단추('엑셀 저장', 'xlsx');
+    var 시트열기 = 파일단추('구글시트 열기', 'sheet');
     var pdf = 파일단추('PDF 저장', 'pdf');
-    var 파일들 = [엑셀, pdf];
+    var 파일들 = [시트열기, pdf];
     var 닫기 = document.createElement('button');
     닫기.type = 'button';
     닫기.className = 'btn sub';
