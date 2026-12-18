@@ -208,27 +208,26 @@ var 견적시트 = (function () {
       글꼴(문자(범위(시트, 라벨칸), 라벨).setHorizontalAlignment(라벨정렬).setVerticalAlignment('middle'), 라벨크기, true);
       글꼴(문자(범위(시트, 값칸), 값 || '').setWrap(true).setHorizontalAlignment(값정렬).setVerticalAlignment('middle'), 값크기, false);
     }
-    쌍('B4', '고객명', 'C4', 머리.고객명, 9.5, 9.5, 'center', 'center');
+    쌍('B4', '고객명', 'C4', 머리.고객명, 10, 10, 'center', 'center');
     범위(시트, 'B4').setBackground('#ededed');
-    쌍('B5', '행사일자', 'C5', 머리.행사일자, 11.5, 11, 'center', 'left');
-    쌍('B6', '행사장소', 'C6', 머리.행사장소, 11.5, 11, 'center', 'left');
+    쌍('B5', '행사일자', 'C5', 머리.행사일자, 10, 10, 'center', 'left');
+    쌍('B6', '행사장소', 'C6', 머리.행사장소, 10, 10, 'center', 'left');
     var 시간 = (머리.행사시간시작 || '') + (머리.행사시간끝 ? ' ~ ' + 머리.행사시간끝 : '');
-    쌍('B8', '행사시간', 'C8', 시간, 11.5, 11, 'center', 'left');
-    쌍('B9', '연락처', 'C9', 머리.연락처, 11.5, 11, 'center', 'left');
+    쌍('B8', '행사시간', 'C8', 시간, 10, 10, 'center', 'left');
+    쌍('B9', '연락처', 'C9', 머리.연락처, 10, 10, 'center', 'left');
     합치기(시트, 'B11:C11');
-    글꼴(문자(범위(시트, 'B11'), 머리.메모 || '').setHorizontalAlignment('left').setVerticalAlignment('middle'), 9, false);
-    쌍('E4', '대표자', 'F4', '윤지민', 9.5, 9.5, 'center', 'center');
+    글꼴(문자(범위(시트, 'B11'), 머리.메모 || '').setHorizontalAlignment('left').setVerticalAlignment('middle'), 10, false);
+    쌍('E4', '대표자', 'F4', '윤지민', 10, 10, 'center', 'center');
     범위(시트, 'E4').setBackground('#ededed');
-    쌍('E5', '상호', 'F5', 'YOSULSON', 9.5, 9, 'center', 'center');
-    합치기(시트, 'E7:F7');
-    쌍('D7', '사업장 소재지', 'E7', '경기도 고양시 덕양구 중앙로 472번길 65\n1층 (행신동)', 8, 7.5, 'center', 'center');
-    쌍('E9', '사업자등록번호', 'F9', '847-14-02025', 8, 7.5, 'center', 'center');
-    쌍('E10', '연락처', 'F10', '010 3922 6247', 8, 7.5, 'center', 'center');
-    쌍('E11', '이메일', 'F11', 'yosulson-food@naver.com', 8, 7.5, 'center', 'center');
+    쌍('E5', '상호', 'F5', 'YOSULSON', 10, 10, 'center', 'center');
+    쌍('E7', '사업장 소재지', 'F7', '경기도 고양시 덕양구 중앙로\n472번길 65 1층 (행신동)', 10, 7.5, 'center', 'center');
+    쌍('E9', '사업자등록번호', 'F9', '847-14-02025', 10, 9, 'center', 'center');
+    쌍('E10', '연락처', 'F10', '010 3922 6247', 10, 9, 'center', 'center');
+    쌍('E11', '이메일', 'F11', 'yosulson-food@naver.com', 10, 9, 'center', 'center');
     합치기(시트, 'B12:F12');
-    글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left'), 9.5, true);
+    글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left'), 10, true);
     ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (이름, i) {
-      var 칸 = 글꼴(범위(시트, 'BCDEF'.charAt(i) + '13').setValue(이름).setBackground('#fef7ed').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9, false);
+      var 칸 = 글꼴(범위(시트, 'BCDEF'.charAt(i) + '13').setValue(이름).setBackground('#fef7ed').setHorizontalAlignment('center').setVerticalAlignment('middle'), 10, true);
       테두리(칸, true, true, true, true);
     });
     var 행 = 14;
@@ -242,8 +241,8 @@ var 견적시트 = (function () {
       var 서식 = 구성서식(구성);
       var 줄 = Math.max(서식.줄수, 줄수(내용글));
       if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * (24 + 7) + 36));
-      글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10.5, false);
-      구성쓰기(글꼴(범위(시트, 'C' + 행).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10.5, false), 서식);
+      글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10, false);
+      구성쓰기(글꼴(범위(시트, 'C' + 행).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10, false), 서식);
       var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
       var 단가칸 = 글꼴(범위(시트, 'E' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
       var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
@@ -267,7 +266,8 @@ var 견적시트 = (function () {
     (내용.자유줄 || []).forEach(function (줄) {
       if (!줄 || 줄.종류 !== '할인') return;
       if (시트.setRowHeight) 시트.setRowHeight(행, 픽셀(87));
-      글꼴(문자(범위(시트, 'C' + 행), 줄.이름 || '할인').setHorizontalAlignment('center').setVerticalAlignment('middle'), 10.5, false);
+      글꼴(문자(범위(시트, 'B' + 행), '').setHorizontalAlignment('center').setVerticalAlignment('middle'), 10, false);
+      글꼴(문자(범위(시트, 'C' + 행), 줄.이름 || '할인').setHorizontalAlignment('center').setVerticalAlignment('middle'), 10, false);
       글꼴(범위(시트, 'D' + 행).setVerticalAlignment('middle'), 10, false);
       글꼴(범위(시트, 'E' + 행).setVerticalAlignment('middle'), 10, false);
       var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
@@ -294,14 +294,14 @@ var 견적시트 = (function () {
     합치기(시트, 'D' + 세액행 + ':E' + 세액행);
     합치기(시트, 'D' + 공급행 + ':E' + 공급행);
     합치기(시트, 'D' + 최종행 + ':E' + 최종행);
-    글꼴(범위(시트, 'D' + 세액행).setValue('세액').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9.5, false);
-    글꼴(범위(시트, 'D' + 공급행).setValue('공급가액').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9.5, false);
+    글꼴(범위(시트, 'D' + 세액행).setValue('세액').setHorizontalAlignment('center').setVerticalAlignment('middle'), 10, true);
+    글꼴(범위(시트, 'D' + 공급행).setValue('공급가액').setHorizontalAlignment('center').setVerticalAlignment('middle'), 10, true);
     글꼴(범위(시트, 'D' + 최종행).setValue('최종금액').setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#ffff00'), 15, true);
     범위(시트, 'E' + 최종행).setBackground('#ffff00');
     var 공급식 = '=SUM(F' + 첫 + ':F' + 끝 + ')';
-    var 공급칸 = 글꼴(범위(시트, 'F' + 공급행).setFormula(공급식).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
-    var 세액칸 = 글꼴(범위(시트, 'F' + 세액행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
-    var 최종칸 = 글꼴(범위(시트, 'F' + 최종행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
+    var 공급칸 = 글꼴(범위(시트, 'F' + 공급행).setFormula(공급식).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
+    var 세액칸 = 글꼴(범위(시트, 'F' + 세액행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
+    var 최종칸 = 글꼴(범위(시트, 'F' + 최종행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
     if (방식 === '없음' || 방식 === '현금가') 세액칸.setValue('');
     else if (방식 === '0') 세액칸.setValue(0);
     else 세액칸.setFormula('=ROUND(F' + 공급행 + '*0.1,0)');
@@ -317,22 +317,21 @@ var 견적시트 = (function () {
     테두리(범위(시트, 'D' + 최종행), true, true, true, false);
     테두리(범위(시트, 'E' + 최종행), true, false, true, true);
     [세액행, 공급행, 최종행].forEach(function (번호) { 테두리(범위(시트, 'F' + 번호), true, true, true, true); });
-    테두리(범위(시트, 'B' + 세액행), false, true, false, false);
-    테두리(범위(시트, 'B' + 최종행), false, true, true, false);
-    테두리(범위(시트, 'C' + 최종행), false, false, true, false);
+    'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 끝), true, true, true, true); });
+    테두리(범위(시트, 'B' + 세액행 + ':C' + 최종행), true, true, true, false);
     if (시트.setRowHeight) 시트.setRowHeight(최종행 + 1, 픽셀(48));
     ['저희 yosulson 에서는 정성을 다해 엄선된 재료와 청결을 가장 1순위로', '창의적이고 신선한 푸드스타일링을 해드립니다.', '항상 저희 yosulson을 믿어주시고 이용해주셔서 감사합니다.'].forEach(function (문장, i) {
       var 번호 = 최종행 + 2 + i;
       if (시트.setRowHeight) 시트.setRowHeight(번호, 픽셀(29));
       합치기(시트, 'B' + 번호 + ':F' + 번호);
-      글꼴(범위(시트, 'B' + 번호).setValue(문장).setHorizontalAlignment('center'), 9.5, false);
+      글꼴(범위(시트, 'B' + 번호).setValue(문장).setHorizontalAlignment('center'), 10, false);
     });
     var 끝행 = 최종행 + 5;
     if (시트.setRowHeight) 시트.setRowHeight(끝행, 픽셀(49));
     var 입금 = 내용.입금 || {};
     if (입금.상태 === '입금') {
       끝행 += 1;
-      글꼴(범위(시트, 'B' + 끝행).setValue('입금 ' + 글(입금.금액) + (입금.방법 ? ' ' + 입금.방법 : '')).setHorizontalAlignment('left'), 9.5, false);
+      글꼴(범위(시트, 'B' + 끝행).setValue('입금 ' + 글(입금.금액) + (입금.방법 ? ' ' + 입금.방법 : '')).setHorizontalAlignment('left'), 10, false);
     }
     if (시트.getMaxColumns && 시트.deleteColumns) {
       var 열수 = 시트.getMaxColumns();
@@ -354,9 +353,9 @@ var 견적시트 = (function () {
 
   function 도장붙이기(시트, 블롭) {
     if (!블롭 || !시트.insertImage) return;
-    var 그림 = 시트.insertImage(블롭, 6, 3, 105, 21);
-    if (그림 && 그림.setWidth) 그림.setWidth(77);
-    if (그림 && 그림.setHeight) 그림.setHeight(77);
+    var 그림 = 시트.insertImage(블롭, 6, 3, 109, 15);
+    if (그림 && 그림.setWidth) 그림.setWidth(55);
+    if (그림 && 그림.setHeight) 그림.setHeight(55);
   }
 
   function 빈탭지우기(책) {
