@@ -215,7 +215,7 @@ var 겹침 = 메뉴연결({ 종류: '후보', 글: '시험', 메뉴: 분류메�
 확인(입력글.indexOf("이벤트.key === 'ArrowDown'") >= 0 && 입력글.indexOf('Math.min(고름 + 1') >= 0 && 입력글.indexOf('Math.max(고름 - 1, 0)') >= 0, '화살표는 후보 안에서 위아래로 움직이고 끝에서 멈춘다');
 확인(입력글.indexOf("이벤트.key === 'Enter'") >= 0 && 입력글.indexOf('제안.children[고름].click()') >= 0 && 입력글.indexOf('!제안.children.length) return') >= 0, '엔터는 선택된 후보만 등록하고 후보가 없으면 등록하지 않는다');
 확인(입력글.indexOf("이벤트.key === 'Escape'") >= 0 && 입력글.indexOf('isComposing') >= 0, 'Esc는 후보를 닫고 한글 조합 중 엔터는 등록하지 않는다');
-확인(입력글.indexOf('.catgrid + .dashinput{margin-top:20px}') >= 0 && 입력글.indexOf('.dashinput + .suggest{margin-top:16px}') >= 0, '메뉴 줄과 입력칸, 입력칸과 후보 사이를 띄운다');
+확인(입력글.indexOf('.comphead{display:flex;flex-direction:column;gap:2px') >= 0 && 입력글.indexOf('.catgrid:empty{display:none}') >= 0 && 입력글.indexOf('.item > .suggest:empty{display:none}') >= 0 && 입력글.indexOf('.dashinput + .suggest{margin-top:16px}') >= 0, '제품구성 제목과 안내 글은 붙이고 빈 칸은 높이를 차지하지 않는다');
 확인(입력글.indexOf('제안.getBoundingClientRect()') >= 0 && 입력글.indexOf('칸.top - 목록.top') >= 0, '선택된 후보 위치는 목록 기준으로 계산한다');
 확인(입력글.indexOf('function 목록열기') >= 0 && 입력글.indexOf('if (!유지 || 비었음) 목록열기()') >= 0 && 입력글.indexOf('else 선택보이기()') >= 0, '후보는 처음 열 때 창을 맞추고 화살표는 선택만 옮긴다');
 var 선택함수 = 입력글.slice(입력글.indexOf('function 선택보이기'), 입력글.indexOf('function 목록열기'));

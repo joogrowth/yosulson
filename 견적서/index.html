@@ -183,7 +183,8 @@ body:has(.wrap.quote){background:#f6f2ec}
   .typepeople > .field:first-child{grid-column:1 / -1}
 }
 .qtysum{margin:0 0 14px;color:#d9607c;font-size:13px;font-weight:700;white-space:nowrap}
-.item > .line5 + h3{margin-top:var(--block)}
+.comphead{display:flex;flex-direction:column;gap:2px;min-width:0}
+.comphead > .note{font-size:12px;line-height:1.35}
 .field.strong > span,.quote h3.blocktitle{font-size:13px;font-weight:700;color:var(--fg);line-height:1.2}
 .headname,.pair{row-gap:18px;column-gap:12px}
 .taxrow{display:flex;flex-wrap:wrap;gap:8px}
@@ -203,7 +204,8 @@ body:has(.wrap.quote){background:#f6f2ec}
 .menupiece .count{position:absolute;right:36px;top:8px;width:64px;height:32px;min-height:32px;padding:0 6px;font-size:13px}
 .menupiece .menuname{padding-right:108px;height:48px}
 .menupiece .x{position:absolute;right:6px;top:10px;width:28px;height:28px;min-height:28px;padding:0;line-height:1}
-.item > .catgrid + .dashinput{margin-top:20px}
+.catgrid:empty{display:none}
+.item > .suggest:empty{display:none}
 .item > .dashinput + .suggest{margin-top:16px}
 .suggest{display:flex;flex-direction:column;gap:4px;min-width:0}
 .suggest button{text-align:left;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px}
@@ -1504,14 +1506,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       금액칸.appendChild(금액값);
       윗줄.appendChild(금액칸);
       카드.appendChild(윗줄);
+      var 구성머리 = document.createElement('div');
+      구성머리.className = 'comphead';
       var 구성제목 = document.createElement('h3');
       구성제목.className = 'blocktitle';
       구성제목.textContent = '제품구성';
-      카드.appendChild(구성제목);
       var 안내 = document.createElement('p');
       안내.className = 'note';
       안내.textContent = '메뉴 옆 개수는 적지 않아도 됩니다. 작업지시서에만 들어갑니다.';
-      카드.appendChild(안내);
+      구성머리.appendChild(구성제목);
+      구성머리.appendChild(안내);
+      카드.appendChild(구성머리);
       var 격자 = document.createElement('div');
       격자.className = 'catgrid';
       쓴분류(품목).forEach(function (분류명) {
