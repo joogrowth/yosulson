@@ -195,7 +195,7 @@ var 견적시트 = (function () {
     칸늘리기(시트);
     var 머리 = (내용 && 내용.머리) || {};
     var 문서 = 내용 && (내용.문서이름 === '거래명세서' || 내용.문서이름 === 'INVOICE') ? 내용.문서이름 : '견적서';
-    [75, 256, 626, 235, 207, 416, 12].forEach(function (px, i) {
+    [75, 256, 626, 235, 207, 416, 75].forEach(function (px, i) {
       if (시트.setColumnWidth) 시트.setColumnWidth(i + 1, 픽셀(px));
     });
     if (시트.setHiddenGridlines) 시트.setHiddenGridlines(true);
