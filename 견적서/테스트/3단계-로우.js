@@ -102,6 +102,7 @@ var 머리글 = 입력글.slice(머리시작, 머리끝);
 확인(머리글.indexOf("접힌제목('고객정보'") < 0 && 머리글.indexOf("textContent = '고객정보'") < 0 && 머리글.indexOf("접힌제목('행사정보', 행사요약(머리값))") >= 0 && 머리글.indexOf("행사이름.className = 'desktitle'") >= 0 && 입력글.indexOf('h2.desktitle{display:none}') >= 0, '카드 제목은 행사정보 하나이고 폰에서는 한 번만 보인다');
 확인(머리글.indexOf("넣기(이름줄, '고객명'") < 머리글.indexOf("textContent = '케이터링 종류'") && 머리글.indexOf("textContent = '케이터링 종류'") < 머리글.indexOf("날짜줄.className = 'when4'") && 머리글.indexOf("날짜줄.className = 'when4'") < 머리글.indexOf("넣기(행사, '행사장소'"), '합친 카드는 고객 칸, 종류와 인원, 날짜, 장소 순이다');
 확인(머리글.indexOf('머리값.고객명') < 0, '접힌 줄에는 고객 이름을 넣지 않는다');
+확인(입력글.indexOf('상담 메모') < 0 && 입력글.indexOf("칸('메모', 머리값.메모") >= 0, '상담 메모 카드는 없고 더 보기의 메모 칸이 머리 메모를 쓴다');
 var 요약시작 = 입력글.indexOf('function 행사요약');
 var 요약끝 = 입력글.indexOf('function 접힌제목', 요약시작);
 var 행사요약 = new Function('function 입력값(종류, 값){ return 값 || ""; } function 요일글(){ return "금"; } function 시간글(값){ return 값 || ""; }\n' + 입력글.slice(요약시작, 요약끝) + '\nreturn 행사요약;')();

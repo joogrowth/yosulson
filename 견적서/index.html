@@ -1015,16 +1015,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       부모.appendChild(칸(라벨, 머리값[키], function (값) { 머리값[키] = 값; }, 잠금, 종류));
     }
     var 넓음 = window.matchMedia('(min-width:768px)').matches;
-    var 메모 = document.createElement('details');
-    메모.className = 'fold desk soft';
-    메모.open = 넓음;
-    메모.appendChild(접힌제목('상담 메모', '눌러서 열기 ›'));
-    var 메모안내 = document.createElement('p');
-    메모안내.className = 'note';
-    메모안내.textContent = '상담 메모는 견적서에 찍히지 않습니다.';
-    메모.appendChild(메모안내);
-    메모.appendChild(칸('상담 메모', 머리값.메모, function (값) { 머리값.메모 = 값; }, 잠금, '긴글'));
-    상자.appendChild(메모);
     var 위 = document.createElement('div');
     위.className = 'top2';
     var 행사 = document.createElement('details');
