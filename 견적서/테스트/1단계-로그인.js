@@ -298,6 +298,8 @@ var 화면글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'
   var 글 = fs.readFileSync(path.join(스크립트, 이름), 'utf8');
   확인(글.indexOf(관리비번) < 0 && 글.indexOf(대표비번) < 0, 이름 + '에 시험 비밀번호 값이 없다');
 });
+var 권한목록 = JSON.parse(fs.readFileSync(path.join(스크립트, 'appsscript.json'), 'utf8'));
+확인(권한목록.timeZone === 'Asia/Seoul' && 권한목록.runtimeVersion === 'V8' && 권한목록.oauthScopes.indexOf('https://www.googleapis.com/auth/spreadsheets') >= 0 && 권한목록.oauthScopes.indexOf('https://www.googleapis.com/auth/drive') >= 0 && 권한목록.oauthScopes.indexOf('https://www.googleapis.com/auth/script.external_request') >= 0, '엑셀·PDF 내보내기에 외부 요청 권한이 있다');
 
 if (실패) {
   console.error('실패 ' + 실패);
