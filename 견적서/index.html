@@ -265,10 +265,10 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview-title{margin:0 0 22px;text-align:center;font-size:32px;font-weight:400;text-decoration:underline;text-underline-offset:6px}
 .preview-head{display:grid;grid-template-columns:1fr 286px;gap:8px 16px;margin-bottom:0;align-items:start;font-size:13px;line-height:1.35}
 .preview-biz{width:286px}
-.preview-pair{display:grid;grid-template-columns:108px 1fr;gap:4px 8px;align-items:center;margin:0;min-height:34px;padding:6px 0;box-sizing:border-box}
-.preview-biz .preview-pair{position:relative;grid-template-columns:106px 180px;gap:0;margin:0;min-height:34px;padding:6px 0;box-sizing:border-box;align-items:center;text-align:center}
-.preview-head .preview-pair:has(b.gray){min-height:30px;margin:0 0 6px;padding:0}
-.preview-biz .biz-rep{min-height:30px;margin:0 0 6px}
+.preview-pair{display:grid;grid-template-columns:108px 1fr;gap:4px 8px;align-items:center;margin:0;min-height:44px;padding:6px 0;box-sizing:border-box}
+.preview-biz .preview-pair{position:relative;grid-template-columns:106px 180px;gap:0;margin:0;min-height:40px;padding:6px 0;box-sizing:border-box;align-items:center;text-align:center}
+.preview-head .preview-pair:has(b.gray){min-height:30px;margin:0 0 12px;padding:0}
+.preview-biz .biz-rep{min-height:30px;margin:0 0 12px}
 .preview-biz .biz-rep b.gray{min-height:30px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
 .preview-head .preview-pair b{font-size:13px;font-weight:700;line-height:1.35;text-align:center}
 .preview-head .preview-pair span{font-size:13px;font-weight:400;line-height:1.35;white-space:pre-line}
@@ -2346,6 +2346,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!쉬프트 && 현재 === 목록[목록.length - 1]) return 목록[0];
     return null;
   }
+  function 소재지보이기(값) {
+    var 글 = String(값 || '');
+    var 표식 = '중앙로 ';
+    var 자리 = 글.indexOf(표식);
+    if (자리 < 0) return 글;
+    var 앞 = 글.slice(0, 자리 + '중앙로'.length);
+    var 뒤 = 글.slice(자리 + 표식.length).replace(/\s*\n\s*/g, ' ').trim();
+    return 앞 + '\n' + 뒤;
+  }
   function 견적서칸(부모, 라벨, 값, 클래스) {
     var 줄 = document.createElement('p');
     줄.className = 'preview-pair';
@@ -2672,7 +2681,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 대표자줄 = 견적서칸(오른쪽, '대표자', 견적서업체.대표자, 'gray');
     대표자줄.className += ' stamp-row';
     견적서칸(오른쪽, '상호', 견적서업체.상호, 'strong');
-    견적서칸(오른쪽, '사업장 소재지', 견적서업체.사업장소재지, 'strong');
+    견적서칸(오른쪽, '사업장 소재지', 소재지보이기(견적서업체.사업장소재지), 'strong');
     견적서칸(오른쪽, '사업자등록번호', 견적서업체.사업자등록번호, 'strong');
     견적서칸(오른쪽, '연락처', 견적서업체.연락처, 'strong');
     견적서칸(오른쪽, '이메일', 견적서업체.이메일, 'strong');
