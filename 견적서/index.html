@@ -1194,7 +1194,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       로우불러옴 = true;
       var 칸 = document.activeElement;
       var 영역 = document.getElementById('quoteItems');
-      if (영역 && !(칸 && 영역.contains(칸))) 견적품목그리기();
+      var 치는중 = false;
+      document.querySelectorAll('.dashinput').forEach(function (입력) {
+        if (입력.value) 치는중 = true;
+      });
+      if (영역 && !((칸 && 영역.contains(칸)) || 치는중)) 견적품목그리기();
+      document.querySelectorAll('.dashinput').forEach(function (입력) {
+        입력.dispatchEvent(new Event('input'));
+      });
       견적금액그리기();
     }).catch(function (e2) {
       if (세션풀림(e2)) return;
@@ -1203,6 +1210,18 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
 
+  var 줄열림 = [];
+  function 메뉴뒤유지(index) {
+    줄열림[index] = true;
+    초안예약();
+    견적품목그리기();
+    견적금액그리기();
+    var 입력칸 = document.querySelectorAll('.dashinput')[index];
+    if (입력칸) {
+      입력칸.value = '';
+      입력칸.focus();
+    }
+  }
   function 견적품목그리기() {
     var 상자 = document.getElementById('quoteItems');
     상자.textContent = '';
@@ -1210,7 +1229,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     견적편집.내용.품목.forEach(function (품목, index) {
       var 카드 = document.createElement('details');
       카드.className = 'item';
-      카드.open = !(품목.종류 && 품목.수량 && 품목.단가);
+      if (줄열림[index] === undefined) 줄열림[index] = !(품목.종류 && 품목.수량 && 품목.단가);
+      카드.open = 줄열림[index];
+      카드.addEventListener('toggle', function () { 줄열림[index] = 카드.open; });
       var 줄머리 = document.createElement('summary');
       줄머리.className = 'linehead';
       var 줄이름 = document.createElement('span');
@@ -1367,8 +1388,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             빼기.textContent = '✕';
             빼기.addEventListener('click', function () {
               품목.제품구성.splice(품목.제품구성.indexOf(구성), 1);
-              초안예약();
-              견적품목그리기();
+              메뉴뒤유지(index);
             });
             조각.appendChild(빼기);
           }
@@ -1394,15 +1414,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           제안.textContent = '';
           var 글 = 입력.value.replace(/\s+/g, ' ').trim();
           var 후보 = 글 ? 메뉴찾기(글) : [];
-          없음알림.hidden = !글 || 후보.length > 0;
+          없음알림.hidden = !로우불러옴 || !글 || 후보.length > 0;
           후보.forEach(function (메뉴) {
             var 항 = document.createElement('button');
             항.type = 'button';
             항.textContent = 메뉴.이름 + ' · ' + 메뉴.분류;
             항.addEventListener('click', function () {
               품목.제품구성.push({ 분류: 메뉴.분류, 이름: 메뉴.이름, 개수: '', 로우없음: false });
-              초안예약();
-              견적품목그리기();
+              메뉴뒤유지(index);
             });
             제안.appendChild(항);
           });
