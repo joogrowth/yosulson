@@ -326,6 +326,14 @@ var 탭목록 = 탭노드({ querySelectorAll: function () {
 확인(탭목록.length === 3 && 탭목록[0].textContent === '이미지 저장 (PNG)' && 탭목록[1].textContent === '이미지 저장 (JPG)', '새 버튼이 포커스 가두기 목록에 들어간다');
 var 막음 = 창함수.slice(창함수.indexOf('if (!도장통함.캐시 || !도장통함.캐시.됨)'), 창함수.indexOf('견적서내려받기'));
 확인(막음.indexOf('return') >= 0 && 창함수.indexOf('도장을 불러오지 못했습니다') >= 0 && 창함수.indexOf('버튼.disabled = true') >= 0, '도장 실패 때 저장 막기');
+확인(창함수.indexOf("파일단추('엑셀 저장', 'xlsx')") >= 0 && 창함수.indexOf("파일단추('PDF 저장', 'pdf')") >= 0 && 입력글.indexOf("요청('견적 파일'") >= 0 && 입력글.indexOf('링크.download = 이름') >= 0, '엑셀과 PDF는 이미지와 같은 내려받기로 저장한다');
+확인(창함수.indexOf('버튼.disabled = !!견적편집.읽기전용') >= 0 && 입력글.indexOf('이전 버전에서는 파일을 받을 수 없습니다.') >= 0, '이전 버전을 보는 중에는 엑셀과 PDF 저장을 잠근다');
+var 판단함수 = new Function(입력글.slice(입력글.indexOf('function 파일요청판단'), 입력글.indexOf('function 견적파일받기')) + '\nreturn 파일요청판단;')();
+var 실패응답 = 판단함수({ 실패: true, message: '저장하지 못했습니다.' });
+var 번호없음 = 판단함수({});
+var 정상응답 = 판단함수({ 내부번호: 'A1' });
+var 받기글 = 입력글.slice(입력글.indexOf('function 견적파일받기'), 입력글.indexOf('function 견적서창열기'));
+확인(실패응답.요청 === false && 실패응답.문구 === '저장하지 못했습니다.' && 번호없음.요청 === false && 정상응답.요청 === true && 정상응답.내부번호 === 'A1' && 받기글.indexOf('판단.내부번호') >= 0 && 받기글.indexOf('|| 견적편집.내부번호') < 0, '저장이 실패하거나 내부번호가 없으면 파일 요청을 하지 않는다');
 var 도장글 = 입력글.slice(입력글.indexOf('function 도장통만들기'), 입력글.indexOf('var 도장통함'));
 var 도장도구 = new Function(도장글 + '\nreturn { 도장통만들기: 도장통만들기, 도장비우기: 도장비우기, 도장요청시작: 도장요청시작, 도장응답적용: 도장응답적용 };')();
 var 세션상자 = { 값: 1 };

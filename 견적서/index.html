@@ -2578,6 +2578,35 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }
     });
   }
+  function 글내려받기(글, mime, 이름) {
+    var 이진 = atob(글);
+    var 배열 = new Uint8Array(이진.length);
+    for (var i = 0; i < 이진.length; i++) 배열[i] = 이진.charCodeAt(i);
+    var blob = new Blob([배열], { type: mime || 'application/octet-stream' });
+    var url = URL.createObjectURL(blob);
+    var 링크 = document.createElement('a');
+    링크.href = url;
+    링크.download = 이름;
+    링크.click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+  function 파일요청판단(응답) {
+    if (!응답 || 응답.실패 || !응답.내부번호) return { 요청: false, 문구: (응답 && 응답.message) || '저장하지 못했습니다.' };
+    return { 요청: true, 내부번호: 응답.내부번호 };
+  }
+  function 견적파일받기(확장) {
+    if (견적편집.읽기전용) return Promise.reject(new Error('이전 버전에서는 파일을 받을 수 없습니다.'));
+    var 상태 = 견적편집.상태 === '최종확정' ? '최종확정' : '진행중';
+    var 준비 = 견적저장(상태);
+    if (!준비 || !준비.then) return Promise.reject(new Error('먼저 저장할 내용을 확인해 주세요.'));
+    return 준비.then(function (res) {
+      var 판단 = 파일요청판단(res);
+      if (!판단.요청) throw new Error(판단.문구);
+      return 요청('견적 파일', { 내부번호: 판단.내부번호, 확장: 확장 });
+    }).then(function (res) {
+      글내려받기(res.base64, res.mime, 견적서파일이름(견적편집.내용.머리, 확장, 견적편집.내용.문서이름));
+    });
+  }
   function 견적서창열기() {
     if (!견적편집) return;
     견적서창닫기();
@@ -2621,6 +2650,27 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 피엔지 = 저장단추('이미지 저장 (PNG)', 'png');
     var 제페그 = 저장단추('이미지 저장 (JPG)', 'jpg');
     var 저장들 = [피엔지, 제페그];
+    function 파일단추(글, 확장) {
+      var 버튼 = document.createElement('button');
+      버튼.type = 'button';
+      버튼.className = 'btn sub';
+      버튼.textContent = 글;
+      버튼.disabled = !!견적편집.읽기전용;
+      버튼.addEventListener('click', function () {
+        파일들.forEach(function (하나) { 하나.disabled = true; });
+        견적파일받기(확장).then(function () {
+          파일들.forEach(function (하나) { 하나.disabled = false; });
+        }, function (e) {
+          파일들.forEach(function (하나) { 하나.disabled = false; });
+          경고.hidden = false;
+          경고.textContent = (e && e.message) || '파일을 만들지 못했습니다.';
+        });
+      });
+      return 버튼;
+    }
+    var 엑셀 = 파일단추('엑셀 저장', 'xlsx');
+    var pdf = 파일단추('PDF 저장', 'pdf');
+    var 파일들 = [엑셀, pdf];
     var 닫기 = document.createElement('button');
     닫기.type = 'button';
     닫기.className = 'btn sub';
@@ -2643,6 +2693,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     막대.appendChild(문서라벨);
     막대.appendChild(피엔지);
     막대.appendChild(제페그);
+    막대.appendChild(엑셀);
+    막대.appendChild(pdf);
     막대.appendChild(닫기);
     var 스크롤 = document.createElement('div');
     스크롤.className = 'preview-scroll';
@@ -2826,7 +2878,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 머리값 = 견적편집.내용.머리;
     if (!String(머리값.도착시간 || '').trim() || !String(머리값.행사시간시작 || '').trim()) {
       document.getElementById('quoteErr').textContent = '도착시간과 행사시간 시작을 입력해 주세요.';
-      return;
+      return Promise.resolve({ 실패: true, message: '도착시간과 행사시간 시작을 입력해 주세요.' });
     }
     (견적편집.내용.자유줄 || []).forEach(function (줄) {
       if (줄.종류 !== '할인') return;
@@ -2838,7 +2890,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!막힘 && !미리.됨) 막힘 = '너무 큰 금액입니다';
     if (막힘) {
       document.getElementById('quoteErr').textContent = 막힘;
-      return;
+      return Promise.resolve({ 실패: true, message: 막힘 });
     }
     function 보낼숫자(값) {
       var 판정 = 숫자판정(값, false);
@@ -2864,7 +2916,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 이전번호 = 견적편집.내부번호;
     저장중 = true;
     견적금액그리기();
-    요청('견적 저장', { 내부번호: 견적편집.내부번호, 상태: 상태, 내용: 견적편집.내용, 저장확인표: 견적편집.내용.저장확인표 || '' }).then(function (res) {
+    return 요청('견적 저장', { 내부번호: 견적편집.내부번호, 상태: 상태, 내용: 견적편집.내용, 저장확인표: 견적편집.내용.저장확인표 || '' }).then(function (res) {
       초안하나지우기(이전번호);
       초안하나지우기(res.내부번호);
       저장중 = false;
@@ -2875,12 +2927,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호 || res.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 견적편집.내용 }, true);
         저장알림(res.견적번호 || 연.견적번호);
       });
+      return res;
     }).catch(function (e2) {
       저장중 = false;
       견적금액그리기();
       if (세션풀림(e2)) return;
       var 곳 = document.getElementById('quoteErr');
-      if (곳) 곳.textContent = (e2 && e2.message) || '저장하지 못했습니다.';
+      var 문구 = (e2 && e2.message) || '저장하지 못했습니다.';
+      if (곳) 곳.textContent = 문구;
+      return { 실패: true, message: 문구 };
     });
   }
 
