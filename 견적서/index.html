@@ -424,6 +424,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       실패: !res || res.ok !== true
     };
   }
+  function 재시도판단(보낸세션, 지금세션, 읽기, 이미재시도) {
+    if (보낸세션 !== 지금세션) return { 나감: false, 버림: true };
+    if (!이미재시도 && 읽기) return { 나감: true, 버림: false };
+    return { 나감: false, 버림: false };
+  }
   function 요청(action, data, 재시도함) {
     if (!API_URL) return Promise.reject(오류('setup', '아직 서버가 연결되지 않았습니다. 관리자에게 알려 주세요.'));
     var 비밀번호가능 = action === '로그인' || action === '가입 신청';
@@ -458,12 +463,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }, function (e2) {
       clearTimeout(timer);
       if (e2 && e2.code === 'stale') throw e2;
-      if (보낸세션 !== 세션.값) throw 오류('stale', '');
       if (!재시도함 && 읽기요청[action]) {
         return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () {
+          var 다시 = 재시도판단(보낸세션, 세션.값, true, false);
+          if (!다시.나감) throw 오류('stale', '');
           return 요청(action, data, true);
         });
       }
+      if (보낸세션 !== 세션.값) throw 오류('stale', '');
       throw 오류('network', '서버에 연결하지 못했습니다. 인터넷을 확인한 뒤 다시 눌러 주세요.');
     });
   }
