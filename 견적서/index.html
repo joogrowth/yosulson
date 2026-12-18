@@ -1062,7 +1062,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 만든 = 종류선택만들기({ 값: 머리값.행사유형 || '', 직접: 행사직접 }, 잠금, function (다음) {
         행사직접 = 다음.직접;
         머리값.행사유형 = 다음.값;
-        if (첫줄종류채우기(견적편집.내용.품목, 다음.값, 다음.직접)) 견적품목그리기();
+        if (첫줄종류채우기(견적편집.내용.품목, 다음.값, 다음.직접)) {
+          견적품목그리기();
+          금액상자그리기();
+          견적금액그리기();
+        }
         초안예약();
         행사종류다시();
       });
@@ -1070,8 +1074,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       행사종류칸.appendChild(만든.선택);
       if (만든.모드 === '직접') {
         var 종류이름 = 칸('종류 이름', 머리값.행사유형, function (값) {
+          var 이전 = 머리값.행사유형 || '';
           머리값.행사유형 = 값;
           행사직접 = true;
+          var 첫 = (견적편집.내용.품목 || [])[0];
+          var 따라옴 = 첫 && 첫.직접 && 첫.종류 === 이전;
+          if (따라옴) {
+            첫.종류 = 값;
+            첫.직접 = true;
+            내용맞추기(첫);
+            견적품목그리기();
+            금액상자그리기();
+            견적금액그리기();
+          } else if (첫줄종류채우기(견적편집.내용.품목, 값, true)) {
+            견적품목그리기();
+            금액상자그리기();
+            견적금액그리기();
+          }
         }, 잠금, 'text');
         종류이름.classList.add('kindname');
         행사종류칸.appendChild(종류이름);
@@ -1143,7 +1162,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 이름 = 품목.종류 || '';
     if (품목.직접) return '직접';
     if (!이름 || 목록.indexOf(이름) >= 0) return '목록';
-    if (!불러옴) return '대기';
+    if (!불러옴 && !(typeof 견적편집 !== 'undefined' && 견적편집 && 견적편집.읽기전용)) return '대기';
     return '직접';
   }
   function 종류후보() {
