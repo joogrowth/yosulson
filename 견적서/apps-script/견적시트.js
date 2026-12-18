@@ -193,7 +193,7 @@ var 견적시트 = (function () {
     글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left'), 9.5, true);
     ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (이름, i) {
       var 칸 = 글꼴(범위(시트, 'BCDEF'.charAt(i) + '13').setValue(이름).setBackground('#fef7ed').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9, false);
-      테두리(칸, true, i > 0, true, i < 4);
+      테두리(칸, true, true, true, true);
     });
     var 행 = 14;
     var 첫 = 행;
@@ -204,12 +204,12 @@ var 견적시트 = (function () {
         return 글.split('\n').length;
       }
       var 줄 = Math.max(줄수(구성), 줄수(내용글));
-      if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * 20 + 28));
-      글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 9.5, false);
-      글꼴(문자(범위(시트, 'C' + 행), 구성).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 9.5, false);
-      var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
-      var 단가칸 = 글꼴(범위(시트, 'E' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
-      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
+      if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * 24 + 36));
+      글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10.5, false);
+      글꼴(문자(범위(시트, 'C' + 행), 구성).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 10.5, false);
+      var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
+      var 단가칸 = 글꼴(범위(시트, 'E' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
+      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
       if (수량 === '' || 수량 == null) 수량칸.setValue('');
       else 수량칸.setValue(Number(수량));
       if (단가 === '' || 단가 == null) 단가칸.setValue('');
@@ -218,7 +218,7 @@ var 견적시트 = (function () {
       if (단가칸.setNumberFormat) 단가칸.setNumberFormat('#,##0');
       if (금액칸.setNumberFormat) 금액칸.setNumberFormat('#,##0');
       if (금액식) 금액칸.setFormula(금액식);
-      'BCDEF'.split('').forEach(function (열, i) { 테두리(범위(시트, 열 + 행), true, i > 0, true, i < 4); });
+      'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 행), true, true, true, true); });
       행++;
     }
     (내용.품목 || []).forEach(function (품목) {
@@ -230,14 +230,14 @@ var 견적시트 = (function () {
     (내용.자유줄 || []).forEach(function (줄) {
       if (!줄 || 줄.종류 !== '할인') return;
       if (시트.setRowHeight) 시트.setRowHeight(행, 픽셀(87));
-      글꼴(문자(범위(시트, 'C' + 행), 줄.이름 || '할인').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9.5, false);
-      글꼴(범위(시트, 'D' + 행).setVerticalAlignment('middle'), 9, false);
-      글꼴(범위(시트, 'E' + 행).setVerticalAlignment('middle'), 9, false);
-      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
+      글꼴(문자(범위(시트, 'C' + 행), 줄.이름 || '할인').setHorizontalAlignment('center').setVerticalAlignment('middle'), 10.5, false);
+      글꼴(범위(시트, 'D' + 행).setVerticalAlignment('middle'), 10, false);
+      글꼴(범위(시트, 'E' + 행).setVerticalAlignment('middle'), 10, false);
+      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 10, false);
       if (줄.금액 === '' || 줄.금액 == null) 문자(금액칸, '');
       else 금액칸.setValue(Number(줄.금액));
       if (금액칸.setNumberFormat) 금액칸.setNumberFormat('#,##0');
-      'BCDEF'.split('').forEach(function (열, i) { 테두리(범위(시트, 열 + 행), true, i > 0, true, i < 4); });
+      'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 행), true, true, true, true); });
       행++;
     });
     (내용.자유줄 || []).forEach(function (줄) {
