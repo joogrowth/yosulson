@@ -2401,6 +2401,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 문서이름정리(값) {
     return 값 === '거래명세서' || 값 === 'INVOICE' ? 값 : '견적서';
   }
+  function 문서이름반영(지금, 고름, 예약) {
+    var 정리 = 문서이름정리(고름);
+    var 이전 = 문서이름정리(지금);
+    if (정리 === 이전) return { 이름: 이전, 예약: false };
+    if (예약) 예약();
+    return { 이름: 정리, 예약: true };
+  }
   function 문서제목(값) {
     var 이름 = 문서이름정리(값);
     if (이름 === 'INVOICE') return 'INVOICE';
@@ -2640,10 +2647,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     제목.className = 'preview-title';
     제목.textContent = 문서제목(문서선택.value);
     문서선택.addEventListener('change', function () {
-      var 고름 = 문서이름정리(문서선택.value);
-      견적편집.내용.문서이름 = 고름;
-      문서선택.value = 고름;
-      제목.textContent = 문서제목(고름);
+      var 결과 = 문서이름반영(견적편집.내용.문서이름, 문서선택.value, 초안예약);
+      견적편집.내용.문서이름 = 결과.이름;
+      문서선택.value = 결과.이름;
+      제목.textContent = 문서제목(결과.이름);
     });
     var 머리 = document.createElement('div');
     머리.className = 'preview-head';
