@@ -1356,9 +1356,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       견적품목그리기();
       document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
         if (적힌[번호]) 입력.value = 적힌[번호];
+        if (번호 === 포커스) 입력.focus();
         입력.dispatchEvent(new Event('input'));
         if (번호 === 포커스) {
-          입력.focus();
           var 끝 = 입력.value.length;
           if (입력.setSelectionRange) 입력.setSelectionRange(끝, 끝);
         }
@@ -1428,9 +1428,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     후보닫힘 = [];
     document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
       if (적힌[번호]) 입력.value = 적힌[번호];
+      if (번호 === 포커스) 입력.focus();
       if (!닫힘[번호]) 입력.dispatchEvent(new Event('input'));
       if (번호 === 포커스) {
-        입력.focus();
         var 시작 = 자리[번호] ? 자리[번호][0] : null;
         var 끝 = 자리[번호] ? 자리[번호][1] : null;
         if (입력.setSelectionRange && 시작 != null && 끝 != null) 입력.setSelectionRange(시작, 끝);
@@ -1613,11 +1613,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         function 목록열기() {
           var 막대 = document.querySelector('.dock');
           function 바닥() { return 막대 ? 막대.getBoundingClientRect().top : window.innerHeight; }
-          var 상자 = 입력.getBoundingClientRect();
-          if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
-          상자 = 입력.getBoundingClientRect();
-          var 여유 = Math.floor(상자.top - 8);
-          if (여유 > 0) window.scrollBy(0, 여유);
+          if (document.activeElement === 입력) {
+            var 상자 = 입력.getBoundingClientRect();
+            if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
+            상자 = 입력.getBoundingClientRect();
+            var 여유 = Math.floor(상자.top - 8);
+            if (여유 > 0) window.scrollBy(0, 여유);
+          }
           var 시작 = 입력.getBoundingClientRect().bottom;
           제안.style.maxHeight = Math.max(44, Math.floor(바닥() - 시작 - 28)) + 'px';
           제안.style.overflowY = 'auto';

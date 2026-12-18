@@ -204,6 +204,8 @@ var 겹침 = 메뉴연결({ 종류: '후보', 글: '시험', 메뉴: 분류메�
 확인(입력글.indexOf('function 목록열기') >= 0 && 입력글.indexOf('if (!유지 || 비었음) 목록열기()') >= 0 && 입력글.indexOf('else 선택보이기()') >= 0, '후보는 처음 열 때 창을 맞추고 화살표는 선택만 옮긴다');
 var 선택함수 = 입력글.slice(입력글.indexOf('function 선택보이기'), 입력글.indexOf('function 목록열기'));
 확인(선택함수.indexOf('scrollBy') < 0 && 선택함수.indexOf('maxHeight') < 0, '후보가 처음 나온 직후의 창 높이가 화살표를 누른 뒤와 같다');
+var 열기함수 = 입력글.slice(입력글.indexOf('function 목록열기'), 입력글.indexOf('function 제안그리기'));
+확인(열기함수.indexOf('document.activeElement === 입력') >= 0 && 열기함수.indexOf('scrollBy') > 열기함수.indexOf('document.activeElement === 입력'), '포커스 없는 줄의 후보 복원은 스크롤을 부르지 않는다');
 확인(입력글.indexOf('후보기억[index]') >= 0 && 입력글.indexOf('메뉴.이름 === 기억.이름 && 메뉴.분류 === 기억.분류') >= 0, '로우를 다시 그린 뒤에도 고르던 이름과 분류를 유지한다');
 
 if (실패) {
