@@ -2277,6 +2277,33 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (Number(수) < 0) return '- ' + 글.slice(1);
     return 글;
   }
+  function 견적서수(값) {
+    if (값 == null || String(값).trim() === '') return '';
+    var 글 = String(값).replace(/,/g, '').trim();
+    var 음 = 글.charAt(0) === '-';
+    if (음) 글 = 글.slice(1);
+    if (!/^\d+(\.\d+)?$/.test(글)) return String(값);
+    var 점 = 글.indexOf('.');
+    var 정수 = 점 < 0 ? 글 : 글.slice(0, 점);
+    var 소수 = 점 < 0 ? '' : 글.slice(점);
+    정수 = 정수.replace(/^0+(?=\d)/, '');
+    if (!정수) 정수 = '0';
+    var 묶음 = '';
+    while (정수.length > 3) {
+      묶음 = ',' + 정수.slice(-3) + 묶음;
+      정수 = 정수.slice(0, -3);
+    }
+    return (음 ? '-' : '') + 정수 + 묶음 + 소수;
+  }
+  function 견적서탭가둠(쉬프트, 현재, 목록) {
+    if (!목록 || !목록.length) return null;
+    var 안 = false;
+    for (var i = 0; i < 목록.length; i++) if (목록[i] === 현재) 안 = true;
+    if (!안) return 쉬프트 ? 목록[목록.length - 1] : 목록[0];
+    if (쉬프트 && 현재 === 목록[0]) return 목록[목록.length - 1];
+    if (!쉬프트 && 현재 === 목록[목록.length - 1]) return 목록[0];
+    return null;
+  }
   function 견적서칸(부모, 라벨, 값, 클래스) {
     var 줄 = document.createElement('p');
     줄.className = 'preview-pair';
@@ -2298,17 +2325,46 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     종이.style.transform = 'scale(' + 배율 + ')';
     틀.style.height = Math.ceil(종이.offsetHeight * 배율) + 'px';
   }
+  function 견적서보기포커스() {
+    var 버튼들 = document.querySelectorAll('#quoteActions button');
+    for (var i = 0; i < 버튼들.length; i++) {
+      if (버튼들[i].textContent === '견적서 보기') {
+        버튼들[i].focus();
+        return;
+      }
+    }
+  }
+  function 견적서뒤풀기() {
+    Array.prototype.forEach.call(document.body.children, function (자식) {
+      자식.removeAttribute('inert');
+    });
+  }
   function 견적서창닫기() {
     var 창 = document.getElementById('quotePreview');
+    var 있었음 = !!창;
     if (창) 창.remove();
+    견적서뒤풀기();
     document.body.style.overflow = '';
     document.removeEventListener('keydown', 견적서창키);
     window.removeEventListener('resize', 견적서맞춤);
+    if (있었음) 견적서보기포커스();
   }
   function 견적서창키(이벤트) {
-    if (이벤트.key !== 'Escape') return;
+    if (이벤트.key === 'Escape') {
+      이벤트.preventDefault();
+      견적서창닫기();
+      return;
+    }
+    if (이벤트.key !== 'Tab') return;
+    var 창 = document.getElementById('quotePreview');
+    if (!창) return;
+    var 찾은 = 창.querySelectorAll('button, a[href], input, select, textarea');
+    var 목록 = [];
+    for (var i = 0; i < 찾은.length; i++) if (!찾은[i].disabled) 목록.push(찾은[i]);
+    var 다음 = 견적서탭가둠(이벤트.shiftKey, document.activeElement, 목록);
+    if (!다음) return;
     이벤트.preventDefault();
-    견적서창닫기();
+    다음.focus();
   }
   function 견적서창열기() {
     if (!견적편집) return;
@@ -2317,6 +2373,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 창 = document.createElement('div');
     창.id = 'quotePreview';
     창.className = 'preview';
+    창.setAttribute('role', 'dialog');
+    창.setAttribute('aria-modal', 'true');
+    창.setAttribute('aria-label', '견적서');
     var 상자 = document.createElement('div');
     상자.className = 'preview-box';
     var 막대 = document.createElement('div');
@@ -2382,7 +2441,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     양식.줄.forEach(function (항목) {
       var 행 = document.createElement('tr');
       행.setAttribute('data-kind', 항목.구분);
-      [항목.내용, 항목.구성.join('\n'), 항목.수량 == null ? '' : String(항목.수량), 항목.단가 == null || 항목.단가 === '' ? '' : 견적서돈(항목.단가), 견적서돈(항목.금액)].forEach(function (글, 번호) {
+      [항목.내용, 항목.구성.join('\n'), 항목.수량 == null || 항목.수량 === '' ? '' : 견적서수(항목.수량), 항목.단가 == null || 항목.단가 === '' ? '' : 견적서수(항목.단가), 견적서돈(항목.금액)].forEach(function (글, 번호) {
         var 칸 = document.createElement('td');
         칸.textContent = 글;
         if (번호 === 1) 칸.className = 'left';
@@ -2433,10 +2492,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     상자.appendChild(스크롤);
     창.appendChild(상자);
     document.body.appendChild(창);
+    Array.prototype.forEach.call(document.body.children, function (자식) {
+      if (자식 !== 창) 자식.setAttribute('inert', '');
+    });
     document.body.style.overflow = 'hidden';
     document.addEventListener('keydown', 견적서창키);
     window.addEventListener('resize', 견적서맞춤);
     견적서맞춤();
+    닫기.focus();
   }
   function 확정묻기() {
     if (저장중 || document.getElementById('confirmCard')) return;
