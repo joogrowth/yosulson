@@ -480,7 +480,7 @@ var 도장권한 = 입구.처리({ action: '도장', 토큰: 직원.토큰 }, �
 };
 저장소.도장인코드 = function () { return 'ZmFrZQ'; };
 var 도장받음 = 입구.처리({ action: '도장', 토큰: 관리.토큰 }, 저장소);
-확인(도장받음.ok && 도장받음.base64 === 'ZmFrZQ' && 도장받음.mime === 'image/png', '로그인하면 도장을 base64로 돌려준다');
+확인(도장받음.ok && 도장받음.base64 === 'ZmFrZQ' && 도장받음.mime === 'image/png' && !!도장받음.토큰, '로그인하면 도장을 base64로 돌려주고 토큰을 갱신한다');
 저장소.도장읽기 = function () { throw new Error('fail'); };
 var 도장실패 = 입구.처리({ action: '도장', 토큰: 관리.토큰 }, 저장소);
 확인(!도장실패.ok && 도장실패.error === 'read' && JSON.stringify(도장실패).indexOf('1Zpx') < 0, '도장 파일을 못 읽으면 짧은 실패만 돌려준다');

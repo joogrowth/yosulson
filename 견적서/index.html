@@ -345,6 +345,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       else {
         localStorage.removeItem(토큰열쇠);
         초안모두지우기();
+        도장세션비우기();
       }
     } catch (e) { /* 저장 불가 */ }
   }
@@ -481,6 +482,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
 
   function 로그인그리기(메시지) {
     안내지우기();
+    도장세션비우기();
     자정해제();
     app.innerHTML =
       '<form class="card" id="loginForm">' +
@@ -2410,8 +2412,37 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     이벤트.preventDefault();
     다음.focus();
   }
-  var 도장캐시 = null;
+  function 도장통만들기() {
+    return { 캐시: null, 요청있음: false, 세션: 1 };
+  }
+  function 도장비우기(통) {
+    통.캐시 = null;
+    통.요청있음 = false;
+    통.세션 += 1;
+    return 통;
+  }
+  function 도장요청시작(통) {
+    if (통.캐시 && 통.캐시.됨) return { 다시: false, 세션: 통.세션 };
+    if (통.요청있음) return { 다시: false, 기다림: true, 세션: 통.세션 };
+    통.요청있음 = true;
+    return { 다시: true, 세션: 통.세션 };
+  }
+  function 도장응답적용(통, 보낸세션, 성공, src) {
+    if (보낸세션 !== 통.세션) return { 캐시: false, 버림: true };
+    통.요청있음 = false;
+    if (!성공) {
+      통.캐시 = null;
+      return { 캐시: false, 버림: false };
+    }
+    통.캐시 = { 됨: true, src: src || '' };
+    return { 캐시: true, 버림: false };
+  }
+  var 도장통함 = 도장통만들기();
   var 도장요청 = null;
+  function 도장세션비우기() {
+    도장비우기(도장통함);
+    도장요청 = null;
+  }
   function 도장보관(글, mime) {
     return new Promise(function (resolve, reject) {
       var 그림 = new Image();
@@ -2432,16 +2463,21 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
   function 도장받기() {
-    if (도장캐시 && 도장캐시.됨) return Promise.resolve(도장캐시);
-    if (도장요청) return 도장요청;
+    var 시작 = 도장요청시작(도장통함);
+    if (!시작.다시) {
+      if (도장통함.캐시 && 도장통함.캐시.됨) return Promise.resolve(도장통함.캐시);
+      if (도장요청) return 도장요청;
+    }
+    var 보낸세션 = 시작.세션;
     도장요청 = 요청('도장').then(function (res) {
       return 도장보관(res.base64, res.mime);
     }).then(function (src) {
-      도장캐시 = { 됨: true, src: src };
-      도장요청 = null;
-      return 도장캐시;
+      var 적용 = 도장응답적용(도장통함, 보낸세션, true, src);
+      if (도장요청 && 보낸세션 === 도장통함.세션) 도장요청 = null;
+      return 적용.캐시 ? 도장통함.캐시 : { 됨: false };
     }, function () {
-      도장요청 = null;
+      도장응답적용(도장통함, 보낸세션, false, '');
+      if (보낸세션 === 도장통함.세션) 도장요청 = null;
       return { 됨: false };
     });
     return 도장요청;
@@ -2516,7 +2552,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.textContent = 글;
       버튼.disabled = true;
       버튼.addEventListener('click', function () {
-        if (!도장캐시 || !도장캐시.됨) {
+        if (!도장통함.캐시 || !도장통함.캐시.됨) {
           경고.hidden = false;
           경고.textContent = '도장을 불러오지 못했습니다';
           return;
