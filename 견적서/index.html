@@ -1493,23 +1493,26 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         없음알림.hidden = true;
         var 고름 = 0;
         var 후보닫음 = false;
-        function 목록맞추기() {
-          var 막대 = document.querySelector('.dock');
-          function 바닥() { return 막대 ? 막대.getBoundingClientRect().top : window.innerHeight; }
-          var 상자 = 입력.getBoundingClientRect();
-          if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
-          상자 = 입력.getBoundingClientRect();
-          if (상자.bottom > 바닥() - 72) window.scrollBy(0, 상자.bottom - (바닥() - 72));
-          상자 = 입력.getBoundingClientRect();
-          if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
-          제안.style.maxHeight = Math.max(44, Math.floor(바닥() - 입력.getBoundingClientRect().bottom - 28)) + 'px';
-          제안.style.overflowY = 'auto';
+        function 선택보이기() {
           var 항 = 제안.children[고름];
           if (!항) return;
-          var 위 = 항.offsetTop;
-          var 끝 = 위 + 항.offsetHeight;
-          if (위 < 제안.scrollTop) 제안.scrollTop = 위;
-          else if (끝 > 제안.scrollTop + 제안.clientHeight) 제안.scrollTop = 끝 - 제안.clientHeight;
+          var 목록 = 제안.getBoundingClientRect();
+          var 칸 = 항.getBoundingClientRect();
+          if (칸.top < 목록.top) 제안.scrollTop += 칸.top - 목록.top;
+          else if (칸.bottom > 목록.bottom) 제안.scrollTop += 칸.bottom - 목록.bottom;
+        }
+        function 목록맞추기(페이지) {
+          var 막대 = document.querySelector('.dock');
+          function 바닥() { return 막대 ? 막대.getBoundingClientRect().top : window.innerHeight; }
+          if (페이지) {
+            var 상자 = 입력.getBoundingClientRect();
+            if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
+            else if (상자.bottom > 바닥() - 8) window.scrollBy(0, 상자.bottom - (바닥() - 8));
+          }
+          var 시작 = 입력.getBoundingClientRect().bottom;
+          제안.style.maxHeight = Math.max(44, Math.floor(바닥() - 시작 - 28)) + 'px';
+          제안.style.overflowY = 'auto';
+          선택보이기();
         }
         function 제안그리기(유지) {
           var 기억 = null;
@@ -1542,7 +1545,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             });
             제안.appendChild(항);
           });
-          if (후보.length) 목록맞추기();
+          if (후보.length) 목록맞추기(false);
         }
         입력.addEventListener('input', function () {
           후보닫음 = false;
@@ -1560,6 +1563,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             if (이벤트.key === 'ArrowDown') 고름 = Math.min(고름 + 1, 제안.children.length - 1);
             else 고름 = Math.max(고름 - 1, 0);
             제안그리기(true);
+            목록맞추기(true);
           } else if (이벤트.key === 'Enter') {
             이벤트.preventDefault();
             if (후보닫음 || !제안.children.length) return;
