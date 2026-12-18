@@ -1404,6 +1404,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 중복보임(글, 찾은수, 후보수) {
     return !!글 && 찾은수 > 0 && 후보수 === 0;
   }
+  function 중복알림숨김(닫음, 글, 찾은수, 거른수) {
+    return !!닫음 || !중복보임(글, 찾은수, 거른수);
+  }
   function 분류메뉴(분류) {
     var 목록 = [];
     (로우캐시.메뉴 || []).forEach(function (메뉴) {
@@ -1698,10 +1701,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           }
           제안.textContent = '';
           var 글 = 입력.value.replace(/\s+/g, ' ').trim();
-          var 찾은 = 글 && !후보닫음 ? 메뉴찾기(글) : [];
-          var 후보 = 줄후보(품목.제품구성, 찾은);
-          없음알림.hidden = 없음숨김(로우불러옴, 글, 메뉴찾기(글).length);
-          중복알림.hidden = !중복보임(글, 메뉴찾기(글).length, 후보.length);
+          var 찾은 = 글 ? 메뉴찾기(글) : [];
+          var 거른 = 줄후보(품목.제품구성, 찾은);
+          var 후보 = 후보닫음 ? [] : 거른;
+          없음알림.hidden = 없음숨김(로우불러옴, 글, 찾은.length);
+          중복알림.hidden = 중복알림숨김(후보닫음, 글, 찾은.length, 거른.length);
           if (기억) {
             후보.forEach(function (메뉴, 번호) {
               if (메뉴.이름 === 기억.이름 && 메뉴.분류 === 기억.분류) 고름 = 번호;
