@@ -148,8 +148,8 @@ var 대소 = 가짜메뉴.concat([{ 분류: '빵', 이름: 'Plain Bun' }]);
 확인(입력글.indexOf("이벤트.key === 'Escape'") >= 0 && 입력글.indexOf('isComposing') >= 0, 'Esc는 후보를 닫고 한글 조합 중 엔터는 등록하지 않는다');
 확인(입력글.indexOf('.catgrid + .dashinput{margin-top:20px}') >= 0 && 입력글.indexOf('.dashinput + .suggest{margin-top:16px}') >= 0, '메뉴 줄과 입력칸, 입력칸과 후보 사이를 띄운다');
 확인(입력글.indexOf('제안.getBoundingClientRect()') >= 0 && 입력글.indexOf('칸.top - 목록.top') >= 0, '선택된 후보 위치는 목록 기준으로 계산한다');
-확인(입력글.indexOf('목록맞추기(false)') >= 0 && 입력글.indexOf('목록맞추기(true)') > 입력글.indexOf("이벤트.key === 'ArrowDown'"), '페이지 이동은 화살표로 선택을 옮길 때만 한다');
-확인(입력글.indexOf('16 + 44 * 3') >= 0 && 입력글.indexOf('상자.top - 8') >= 0, '화살표로는 막대 위에 후보가 보이게 올리고 입력칸은 위에 남긴다');
+확인(입력글.indexOf('칸.bottom <= 바닥() + 1) return') >= 0 && 입력글.indexOf('if (후보.length) 목록맞추기()') >= 0, '후보가 막대 위에 보이면 페이지를 움직이지 않는다');
+확인(입력글.indexOf('16 + 44 * 3') >= 0 && 입력글.indexOf('상자.top - 8') >= 0, '가려진 후보는 막대 위로 올리고 입력칸은 위에 남긴다');
 확인(입력글.indexOf('후보기억[index]') >= 0 && 입력글.indexOf('메뉴.이름 === 기억.이름 && 메뉴.분류 === 기억.분류') >= 0, '로우를 다시 그린 뒤에도 고르던 이름과 분류를 유지한다');
 
 if (실패) {
