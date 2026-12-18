@@ -1070,7 +1070,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             금액상자그리기();
             견적금액그리기();
           });
-        }
+        } else if (!다음.직접) 첫줄따라옴 = false;
         초안예약();
         행사종류다시();
       });
@@ -1360,6 +1360,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 행사종류다시 = function () {};
   var 줄열림 = new WeakMap();
   var 후보기억 = [];
+  var 후보닫힘 = [];
   function 줄열려(품목) {
     if (줄열림.has(품목)) return 줄열림.get(품목);
     return !(품목.종류 && 품목.수량 && 품목.단가);
@@ -1392,22 +1393,31 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
   function 검색유지(그리기) {
     var 적힌 = [];
+    var 자리 = [];
     var 포커스 = -1;
+    var 닫힘 = [];
     후보기억 = [];
     document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
       적힌[번호] = 입력.value;
+      자리[번호] = [입력.selectionStart, 입력.selectionEnd];
       if (document.activeElement === 입력) 포커스 = 번호;
-      var 항 = 입력.parentElement && 입력.parentElement.querySelector('.suggest button.on');
+      var 제안 = 입력.parentElement && 입력.parentElement.querySelector('.suggest');
+      var 글 = 입력.value.replace(/\s+/g, ' ').trim();
+      닫힘[번호] = !!(글 && 제안 && !제안.children.length && 메뉴찾기(글).length);
+      var 항 = 제안 && 제안.querySelector('button.on');
       if (항) 후보기억[번호] = { 이름: 항.dataset.이름 || '', 분류: 항.dataset.분류 || '' };
     });
+    후보닫힘 = 닫힘;
     그리기();
+    후보닫힘 = [];
     document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
       if (적힌[번호]) 입력.value = 적힌[번호];
-      입력.dispatchEvent(new Event('input'));
+      if (!닫힘[번호]) 입력.dispatchEvent(new Event('input'));
       if (번호 === 포커스) {
         입력.focus();
-        var 끝 = 입력.value.length;
-        if (입력.setSelectionRange) 입력.setSelectionRange(끝, 끝);
+        var 시작 = 자리[번호] ? 자리[번호][0] : null;
+        var 끝 = 자리[번호] ? 자리[번호][1] : null;
+        if (입력.setSelectionRange && 시작 != null && 끝 != null) 입력.setSelectionRange(시작, 끝);
       }
     });
   }
@@ -1575,7 +1585,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         없음알림.textContent = '로우에 없음';
         없음알림.hidden = true;
         var 고름 = 0;
-        var 후보닫음 = false;
+        var 후보닫음 = !!후보닫힘[index];
         function 선택보이기() {
           var 항 = 제안.children[고름];
           if (!항) return;
