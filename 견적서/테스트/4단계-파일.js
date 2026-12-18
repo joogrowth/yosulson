@@ -17,7 +17,16 @@ function 확인(cond, 메시지) {
 }
 
 function 불러오기(파일) {
-  var context = {};
+  var crypto = require('crypto');
+  var context = {
+    Utilities: {
+      DigestAlgorithm: { MD5: 'MD5' },
+      Charset: { UTF_8: 'UTF_8' },
+      computeDigest: function (알고리즘, 글자) {
+        return Array.prototype.slice.call(crypto.createHash('md5').update(String(글자), 'utf8').digest());
+      }
+    }
+  };
   vm.createContext(context);
   파일.forEach(function (이름) {
     vm.runInContext(fs.readFileSync(path.join(스크립트, 이름), 'utf8'), context, { filename: 이름 });
@@ -354,6 +363,33 @@ try { 도구.견적시트.입구({ 종류: '파일', 내부번호: 'C', 확장: 
 var 입구 = 불러오기(['권한.js', '입구.js']);
 var 거절 = 입구.견적파일처리({ 이름: '직원', 화면: [] }, { 내부번호: 'A', 확장: 'xlsx' }, {}, {});
 확인(거절.ok === false && 거절.error === 'forbidden', '금액 화면 권한이 없으면 거절한다');
+var 해시세상 = 세상();
+도구.견적시트.입구({ 종류: '파일', 내부번호: 'H', 확장: 'sheet', 내용: 내용('2026-03-04') }, 해시세상);
+var 해시탭 = 해시세상.파일들[0].책.getSheets()[0];
+var 지움전 = 해시탭.지운그림;
+var 풀림전 = 해시탭.풀림;
+var 저장해시 = '';
+해시탭.getDeveloperMetadata().forEach(function (항목) { if (항목.getKey() === '견적내용해시') 저장해시 = 항목.getValue(); });
+도구.견적시트.입구({ 종류: '파일', 내부번호: 'H', 확장: 'sheet', 내용: 내용('2026-03-04') }, 해시세상);
+해시탭 = 해시세상.파일들[0].책.getSheets()[0];
+확인(!!저장해시 && 해시탭.지운그림 === 지움전 && 해시탭.풀림 === 풀림전, '내용 해시가 같으면 시트를 다시 쓰지 않는다');
+var 다른내용 = 내용('2026-03-04');
+다른내용.머리.행사장소 = '다른장소';
+도구.견적시트.입구({ 종류: '파일', 내부번호: 'H', 확장: 'sheet', 내용: 다른내용 }, 해시세상);
+해시탭 = 해시세상.파일들[0].책.getSheets()[0];
+var 새해시 = '';
+해시탭.getDeveloperMetadata().forEach(function (항목) { if (항목.getKey() === '견적내용해시') 새해시 = 항목.getValue(); });
+확인(해시탭.지운그림 > 지움전 && 새해시 && 새해시 !== 저장해시, '내용 해시가 다르면 시트를 다시 쓴다');
+var pdf세상 = 세상();
+var pdf호출 = [];
+var 원래내보내기 = pdf세상.내보내기;
+var 원래임시 = pdf세상.임시만들기;
+pdf세상.임시수 = 0;
+pdf세상.내보내기 = function (id, gid, 확장) { pdf호출.push({ id: id, gid: gid, 확장: 확장 }); return 원래내보내기(id, gid, 확장); };
+pdf세상.임시만들기 = function () { pdf세상.임시수 += 1; return 원래임시(); };
+var pdf결과 = 도구.견적시트.입구({ 종류: '파일', 내부번호: 'P', 확장: 'pdf', 내용: 내용('2026-03-04') }, pdf세상);
+var pdf탭 = pdf세상.파일들[0].책.getSheets()[0];
+확인(pdf결과.됨 && pdf결과.mime === 'pdf' && pdf세상.임시수 === 0 && pdf호출.length === 1 && pdf호출[0].확장 === 'pdf' && pdf호출[0].id === pdf세상.파일들[0].getId() && pdf호출[0].gid === pdf탭.getSheetId(), 'PDF는 임시 책 없이 진짜 탭 gid로 내보낸다');
 
 if (실패) {
   console.error('실패 ' + 실패);
