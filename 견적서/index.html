@@ -1745,8 +1745,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 합 = 0;
       (견적편집.내용.품목 || []).forEach(function (품목) {
         var 수 = Number(숫자읽기(품목.수량));
-        if (수) 합 = Math.round((합 + 수) * 100) / 100;
+        if (수) 합 += 수;
       });
+      합 = Math.round(합 * 100) / 100;
       수량합.textContent = '줄 수량 합계 ' + 합;
     }
     var 줄금액 = document.querySelectorAll('[data-line]');
