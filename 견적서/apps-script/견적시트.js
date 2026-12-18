@@ -142,7 +142,19 @@ var 견적시트 = (function () {
     if (곳.setBorder) 곳.setBorder(!!위, !!왼, !!아래, !!오른, false, false, '#404040', null);
   }
 
+  function 칸늘리기(시트) {
+    if (시트.getMaxRows && 시트.insertRowsAfter) {
+      var 행 = 시트.getMaxRows();
+      if (행 < 200) 시트.insertRowsAfter(행, 200 - 행);
+    }
+    if (시트.getMaxColumns && 시트.insertColumnsAfter) {
+      var 열 = 시트.getMaxColumns();
+      if (열 < 7) 시트.insertColumnsAfter(열, 7 - 열);
+    }
+  }
+
   function 양식채우기(시트, 내용, 돈) {
+    칸늘리기(시트);
     var 머리 = (내용 && 내용.머리) || {};
     var 문서 = 내용 && (내용.문서이름 === '거래명세서' || 내용.문서이름 === 'INVOICE') ? 내용.문서이름 : '견적서';
     [75, 174, 708, 235, 207, 354, 74].forEach(function (px, i) {

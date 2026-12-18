@@ -50,20 +50,32 @@ function 세상() {
       테두리: [],
       지운열: null,
       지운행: null,
+      행수: 40,
+      열수: 10,
+      늘린행: null,
+      늘린열: null,
       getName: function () { return 지금; },
       setName: function (값) { 지금 = 값; },
       getSheetId: function () { return 번호; },
       clear: function () {},
       setHiddenGridlines: function () {},
-      setColumnWidth: function (열, 너비) { 만든.열[열] = 너비; },
-      setRowHeight: function (행, 높이) { 만든.줄[행] = 높이; },
-      getDataRange: function () { return 만든.getRange('A1:G80'); },
+      setColumnWidth: function (열, 너비) {
+        if (열 > 만든.열수) throw new Error('범위가 시트 밖');
+        만든.열[열] = 너비;
+      },
+      setRowHeight: function (행, 높이) {
+        if (행 > 만든.행수) throw new Error('범위가 시트 밖');
+        만든.줄[행] = 높이;
+      },
+      getDataRange: function () { return 만든.getRange('A1'); },
       getImages: function () { return 만든.이미지.slice(); },
       getDeveloperMetadata: function () { return 메타들; },
       addDeveloperMetadata: function (키, 값) {
         메타들.push({ getKey: function () { return 키; }, getValue: function () { return 값; } });
       },
       getRange: function (주소) {
+        var 행맞음 = String(주소).match(/(\d+)/);
+        if (행맞음 && Number(행맞음[1]) > 만든.행수) throw new Error('범위가 시트 밖');
         var 곳 = {
           setValue: function (값) { 만든.값[주소] = 값; return 곳; },
           setFormula: function (값) { 만든.식[주소] = 값; return 곳; },
@@ -85,10 +97,13 @@ function 세상() {
         };
         return 곳;
       },
-      getMaxColumns: function () { return 10; },
-      getMaxRows: function () { return 40; },
-      deleteColumns: function (시작, 개수) { 만든.지운열 = { 시작: 시작, 개수: 개수 }; },
-      deleteRows: function (시작, 개수) { 만든.지운행 = { 시작: 시작, 개수: 개수 }; },
+      getMaxColumns: function () { return 만든.열수; },
+      getMaxRows: function () { return 만든.행수; },
+      크기정하기: function (행, 열) { if (행 != null) 만든.행수 = 행; if (열 != null) 만든.열수 = 열; },
+      insertRowsAfter: function (뒤, 개수) { 만든.늘린행 = { 뒤: 뒤, 개수: 개수 }; 만든.행수 = 뒤 + 개수; },
+      insertColumnsAfter: function (뒤, 개수) { 만든.늘린열 = { 뒤: 뒤, 개수: 개수 }; 만든.열수 = 뒤 + 개수; },
+      deleteColumns: function (시작, 개수) { 만든.지운열 = { 시작: 시작, 개수: 개수 }; 만든.열수 = 시작 - 1; },
+      deleteRows: function (시작, 개수) { 만든.지운행 = { 시작: 시작, 개수: 개수 }; 만든.행수 = 시작 - 1; },
       insertImage: function (블롭, 열, 행, x, y) {
         만든.도장 = { 열: 열, 행: 행, x: x, y: y };
         var 그림 = { remove: function () { 만든.지운그림 += 1; var 자리 = 만든.이미지.indexOf(그림); if (자리 >= 0) 만든.이미지.splice(자리, 1); } };
@@ -233,6 +248,21 @@ var 긴세상 = 세상();
 도구.견적시트.입구({ 종류: '파일', 내부번호: '긴', 확장: 'xlsx', 내용: 긴내용 }, 긴세상);
 var 긴줄 = 긴세상.파일들[0].책.getSheets()[0].줄[14];
 확인(긴줄 === Math.max(픽셀(87), 6 * 20 + 28) && 긴줄 > 픽셀(87), '메뉴 줄이 많으면 품목 칸이 잘리지 않게 높인다');
+var 갱신세상 = 세상();
+도구.견적시트.입구({ 종류: '파일', 내부번호: '작', 확장: 'xlsx', 내용: 내용('2026-03-04') }, 갱신세상);
+var 줄인시트 = 갱신세상.파일들[0].책.getSheets()[0];
+var 남은행 = 줄인시트.행수;
+줄인시트.크기정하기(null, 5);
+var 큰내용 = 내용('2026-03-04');
+큰내용.품목 = [];
+for (var 줄번호 = 0; 줄번호 < 30; 줄번호++) 큰내용.품목.push({ 내용: '줄' + 줄번호, 제품구성: [{ 이름: '메뉴' }], 수량: 1, 단가: 1000 });
+var 갱신됨 = false;
+try {
+  도구.견적시트.입구({ 종류: '파일', 내부번호: '작', 확장: 'xlsx', 내용: 큰내용 }, 갱신세상);
+  갱신됨 = true;
+} catch (e) { 갱신됨 = false; }
+var 늘린시트 = 갱신세상.파일들[0].책.getSheets()[0];
+확인(갱신됨 && 늘린시트.늘린행 && 늘린시트.늘린행.뒤 === 남은행 && 늘린시트.늘린행.개수 === 200 - 남은행 && 늘린시트.늘린열 && 늘린시트.늘린열.뒤 === 5 && 늘린시트.늘린열.개수 === 2, '지운 격자보다 긴 견적으로 갱신하면 칸을 먼저 늘린다');
 확인(수식세상.반영횟수 >= 2 && fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8').indexOf('SpreadsheetApp.flush') >= 0, '월 탭과 임시 시트를 쓴 뒤 flush를 부른다');
 도구.견적시트.입구({ 종류: '파일', 내부번호: '식', 확장: 'xlsx', 내용: 수식내용 }, 수식세상);
 수식시트 = 수식세상.파일들[0].책.getSheets()[0];
