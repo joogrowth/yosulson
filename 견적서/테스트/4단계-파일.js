@@ -32,16 +32,24 @@ function 세상() {
   function 시트(이름) {
     var 메타들 = [];
     var 지금 = 이름;
-    return {
+    var 만든 = {
+      열: {},
+      줄: {},
+      병합: [],
+      배경: {},
+      도장: null,
       getName: function () { return 지금; },
       setName: function (값) { 지금 = 값; },
       getSheetId: function () { return 1; },
       clear: function () {},
+      setHiddenGridlines: function () {},
+      setColumnWidth: function (열, 너비) { 만든.열[열] = 너비; },
+      setRowHeight: function (행, 높이) { 만든.줄[행] = 높이; },
       getDeveloperMetadata: function () { return 메타들; },
       addDeveloperMetadata: function (키, 값) {
         메타들.push({ getKey: function () { return 키; }, getValue: function () { return 값; } });
       },
-      getRange: function () {
+      getRange: function (주소) {
         var 곳 = {
           setValue: function () { return 곳; },
           setFormula: function () { return 곳; },
@@ -51,15 +59,23 @@ function 세상() {
           setHorizontalAlignment: function () { return 곳; },
           setVerticalAlignment: function () { return 곳; },
           setWrap: function () { return 곳; },
-          setBackground: function () { return 곳; },
+          setBackground: function (색) { 만든.배경[주소] = 색; return 곳; },
           setNumberFormat: function () { return 곳; },
           setBorder: function () { return 곳; },
-          merge: function () { return 곳; }
+          setFontLine: function () { return 곳; },
+          merge: function () { 만든.병합.push(주소); return 곳; }
         };
         return 곳;
       },
-      insertImage: function () { return { setWidth: function () {}, setHeight: function () {} }; }
+      insertImage: function (블롭, 열, 행, x, y) {
+        만든.도장 = { 열: 열, 행: 행, x: x, y: y };
+        return {
+          setWidth: function (값) { 만든.도장.너비 = 값; },
+          setHeight: function (값) { 만든.도장.높이 = 값; }
+        };
+      }
     };
+    return 만든;
   }
   function 책(id, 이름) {
     var 시트들 = [];
@@ -96,7 +112,7 @@ function 세상() {
       var 찾음 = 파일들.filter(function (파일) { return 파일.getId() === id; })[0];
       return 찾음 && 찾음.책;
     },
-    책만들기: function (이름) { 순번++; return 등록(책('월-' + 순번, 이름)); },
+    책만들기: function (이름) { 순번++; var 만든 = 책('월-' + 순번, 이름); 만든.insertSheet('시트1'); return 등록(만든); },
     임시만들기: function () { 순번++; var 만든 = 책('임시-' + 순번, '임시'); 만든.insertSheet('시트1'); return 만든; },
     휴지통: function (id) {
       휴지.push(id);
@@ -137,6 +153,15 @@ var 도구 = 불러오기(['계산.js', '견적시트.js']);
 var 의존 = 세상();
 var 하나 = 도구.견적시트.입구({ 종류: '파일', 내부번호: 'A', 확장: 'xlsx', 내용: 내용('2026-03-04') }, 의존);
 확인(하나.됨 && 하나.월 === '상담중_2026-03' && 하나.탭 === '시험고객_2026-03-04', '월 파일에 고객명_행사일자 탭을 만든다');
+function 픽셀(px) { return Math.round(px * 0.45); }
+var 모양 = 의존.파일들[0].책.getSheets()[0];
+확인(의존.파일들[0].책.getSheets().every(function (시트) { return 시트.getName() !== '시트1'; }), '새 월 파일의 빈 첫 탭은 지운다');
+확인(모양.열[1] === 픽셀(75) && 모양.열[3] === 픽셀(708) && 모양.열[6] === 픽셀(354) && 모양.열[7] === 픽셀(74), '열 너비는 기준 픽셀에 0.45를 적용한다');
+확인(모양.줄[1] === 픽셀(59) && 모양.줄[2] === 픽셀(189) && 모양.줄[13] === 픽셀(46) && 모양.줄[14] === 픽셀(87) && 모양.줄[15] === 픽셀(75), '줄 높이는 기준 픽셀에 0.45를 적용한다');
+확인(모양.병합.indexOf('D15:E15') >= 0 && 모양.병합.indexOf('D16:E16') >= 0 && 모양.병합.indexOf('D17:E17') >= 0 && 모양.병합.indexOf('B15:C17') >= 0, '합계 라벨과 왼쪽 빈 칸을 병합한다');
+확인(모양.배경.D17 === '#ffff00' && 모양.배경.E17 === '#ffff00' && 모양.배경.F17 !== '#ffff00', '노란색은 최종금액 라벨 칸만이다');
+확인(모양.도장 && 모양.도장.열 === 6 && 모양.도장.행 === 3 && 모양.도장.x === 154 && 모양.도장.y === 21 && 모양.도장.너비 === 77 && 모양.도장.높이 === 77, '도장은 대표자 칸 오른쪽 154, 21 위치에 77px로 둔다');
+확인(fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8').indexOf('top_margin=0&bottom_margin=0&left_margin=0&right_margin=0') >= 0, 'PDF는 A4 세로, 폭 맞춤, 여백 0으로 내보낸다');
 도구.견적시트.입구({ 종류: '파일', 내부번호: 'A', 확장: 'pdf', 내용: 내용('2026-03-04') }, 의존);
 var 다시 = 탭들(도구, 의존);
 확인(다시.length === 1 && 다시[0].번호 === 'A', '같은 내부번호는 새 탭을 만들지 않고 갱신한다');

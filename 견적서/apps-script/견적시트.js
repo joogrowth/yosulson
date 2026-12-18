@@ -110,110 +110,182 @@ var 견적시트 = (function () {
     if (곳.merge) 곳.merge();
   }
 
+  function 픽셀(px) {
+    return Math.round(px * 0.45);
+  }
+
   function 제목글(이름) {
     if (이름 === 'INVOICE') return 'INVOICE';
     if (이름 === '거래명세서') return '거 래 명 세 서';
     return '견 적 서';
   }
 
+  function 글꼴(곳, 크기, 굵게) {
+    if (곳.setFontFamily) 곳.setFontFamily('Noto Sans KR');
+    if (곳.setFontSize) 곳.setFontSize(크기);
+    if (곳.setFontWeight) 곳.setFontWeight(굵게 ? 'bold' : 'normal');
+    return 곳;
+  }
+
+  function 테두리(곳, 위, 왼, 아래, 오른) {
+    if (곳.setBorder) 곳.setBorder(!!위, !!왼, !!아래, !!오른, false, false, '#404040', null);
+  }
+
   function 양식채우기(시트, 내용, 돈) {
     var 머리 = (내용 && 내용.머리) || {};
     var 문서 = 내용 && (내용.문서이름 === '거래명세서' || 내용.문서이름 === 'INVOICE') ? 내용.문서이름 : '견적서';
-    범위(시트, 'B1').setValue('N0.').setFontFamily('Noto Sans KR');
+    [75, 174, 708, 235, 207, 354, 74].forEach(function (px, i) {
+      if (시트.setColumnWidth) 시트.setColumnWidth(i + 1, 픽셀(px));
+    });
+    if (시트.setHiddenGridlines) 시트.setHiddenGridlines(true);
+    var 줄높이 = { 1: 59, 2: 189, 3: 66, 4: 70, 5: 104, 6: 79, 7: 65, 8: 74, 9: 64, 10: 38, 11: 39, 12: 44, 13: 46 };
+    Object.keys(줄높이).forEach(function (행) {
+      if (시트.setRowHeight) 시트.setRowHeight(Number(행), 픽셀(줄높이[행]));
+    });
+    글꼴(범위(시트, 'B1').setValue('N0.').setHorizontalAlignment('center'), 10, false);
     합치기(시트, 'B2:F2');
-    범위(시트, 'B2').setValue(제목글(문서)).setFontSize(24).setHorizontalAlignment('center');
-    var 왼쪽 = [
-      ['B4', '고객명', 'C4', 머리.고객명 || ''],
-      ['B5', '행사일자', 'C5', 머리.행사일자 || ''],
-      ['B6', '행사장소', 'C6', 머리.행사장소 || ''],
-      ['B7', '행사시간', 'C7', (머리.행사시간시작 || '') + (머리.행사시간끝 ? ' ~ ' + 머리.행사시간끝 : '')],
-      ['B8', '연락처', 'C8', 머리.연락처 || '']
-    ];
-    왼쪽.forEach(function (줄) {
-      범위(시트, 줄[0]).setValue(줄[1]).setFontWeight('bold').setFontFamily('Noto Sans KR');
-      범위(시트, 줄[2]).setValue(줄[3]).setFontFamily('Noto Sans KR');
-    });
+    var 제목 = 글꼴(범위(시트, 'B2').setValue(제목글(문서)).setHorizontalAlignment('center'), 31, false);
+    if (제목.setFontLine) 제목.setFontLine('underline');
+    function 쌍(라벨칸, 라벨, 값칸, 값, 라벨크기, 값크기, 라벨정렬, 값정렬) {
+      글꼴(범위(시트, 라벨칸).setValue(라벨).setHorizontalAlignment(라벨정렬).setVerticalAlignment('middle'), 라벨크기, true);
+      글꼴(범위(시트, 값칸).setValue(값 || '').setWrap(true).setHorizontalAlignment(값정렬).setVerticalAlignment('middle'), 값크기, false);
+    }
+    쌍('B4', '고객명', 'C4', 머리.고객명, 9.5, 9.5, 'center', 'center');
     범위(시트, 'B4').setBackground('#ededed');
-    var 업체 = [
-      ['E4', '대표자', 'F4', '윤지민'],
-      ['E5', '상호', 'F5', 'YOSULSON'],
-      ['E6', '사업장 소재지', 'F6', '경기도 고양시 덕양구 중앙로 472번길 65\n1층 (행신동)'],
-      ['E7', '사업자등록번호', 'F7', '847-14-02025'],
-      ['E8', '연락처', 'F8', '010 3922 6247'],
-      ['E9', '이메일', 'F9', 'yosulson-food@naver.com']
-    ];
-    업체.forEach(function (줄) {
-      범위(시트, 줄[0]).setValue(줄[1]).setFontWeight('bold').setFontFamily('Noto Sans KR');
-      범위(시트, 줄[2]).setValue(줄[3]).setWrap(true).setFontFamily('Noto Sans KR');
-    });
+    쌍('B5', '행사일자', 'C5', 머리.행사일자, 11.5, 11, 'center', 'left');
+    쌍('B6', '행사장소', 'C6', 머리.행사장소, 11.5, 11, 'center', 'left');
+    var 시간 = (머리.행사시간시작 || '') + (머리.행사시간끝 ? ' ~ ' + 머리.행사시간끝 : '');
+    쌍('B8', '행사시간', 'C8', 시간, 11.5, 11, 'center', 'left');
+    쌍('B9', '연락처', 'C9', 머리.연락처, 11.5, 11, 'center', 'left');
+    합치기(시트, 'B11:C11');
+    글꼴(범위(시트, 'B11').setValue(머리.메모 || '').setHorizontalAlignment('left'), 9, false);
+    쌍('E4', '대표자', 'F4', '윤지민', 9.5, 9.5, 'center', 'center');
     범위(시트, 'E4').setBackground('#ededed');
-    합치기(시트, 'B11:F11');
-    범위(시트, 'B11').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setFontWeight('bold');
+    쌍('E5', '상호', 'F5', 'YOSULSON', 9.5, 9, 'center', 'center');
+    쌍('E7', '사업장 소재지', 'F7', '경기도 고양시 덕양구 중앙로 472번길 65\n1층 (행신동)', 8, 7.5, 'center', 'center');
+    쌍('E9', '사업자등록번호', 'F9', '847-14-02025', 8, 7.5, 'center', 'center');
+    쌍('E10', '연락처', 'F10', '010 3922 6247', 8, 7.5, 'center', 'center');
+    쌍('E11', '이메일', 'F11', 'yosulson-food@naver.com', 8, 7.5, 'center', 'center');
+    합치기(시트, 'B12:F12');
+    글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left'), 9.5, true);
     ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (이름, i) {
-      범위(시트, 'BCDEF'.charAt(i) + '12').setValue(이름).setBackground('#fef7ed').setFontFamily('Noto Sans KR');
+      var 칸 = 글꼴(범위(시트, 'BCDEF'.charAt(i) + '13').setValue(이름).setBackground('#fef7ed').setHorizontalAlignment('center'), 9, false);
+      테두리(칸, true, true, true, true);
     });
-    var 행 = 13;
+    var 행 = 14;
     var 첫 = 행;
+    function 품목줄(구성, 수량, 단가, 내용글, 금액식) {
+      if (시트.setRowHeight) 시트.setRowHeight(행, 픽셀(87));
+      글꼴(범위(시트, 'B' + 행).setValue(내용글 || '').setHorizontalAlignment('center').setWrap(true), 9.5, false);
+      글꼴(범위(시트, 'C' + 행).setValue(구성).setHorizontalAlignment('center').setWrap(true), 9.5, false);
+      var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right'), 9, false);
+      var 단가칸 = 글꼴(범위(시트, 'E' + 행).setHorizontalAlignment('right'), 9, false);
+      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right'), 9, false);
+      if (수량 === '' || 수량 == null) 수량칸.setValue('');
+      else 수량칸.setValue(Number(수량));
+      if (단가 === '' || 단가 == null) 단가칸.setValue('');
+      else 단가칸.setValue(Number(단가));
+      if (수량칸.setNumberFormat) 수량칸.setNumberFormat('#,##0');
+      if (단가칸.setNumberFormat) 단가칸.setNumberFormat('#,##0');
+      if (금액칸.setNumberFormat) 금액칸.setNumberFormat('#,##0');
+      if (금액식) 금액칸.setFormula(금액식);
+      'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 행), true, true, true, true); });
+      행++;
+    }
     (내용.품목 || []).forEach(function (품목) {
       var 구성 = (품목.제품구성 || []).map(function (메뉴) {
         return 메뉴 && 메뉴.이름 ? 메뉴.이름 : '';
       }).filter(Boolean).join('\n');
-      범위(시트, 'B' + 행).setValue(품목.내용 || '');
-      범위(시트, 'C' + 행).setValue(구성).setWrap(true);
-      범위(시트, 'D' + 행).setValue(품목.수량 === '' || 품목.수량 == null ? '' : Number(품목.수량));
-      범위(시트, 'E' + 행).setValue(품목.단가 === '' || 품목.단가 == null ? '' : Number(품목.단가));
-      범위(시트, 'F' + 행).setFormula('=IF(OR(D' + 행 + '="",E' + 행 + '=""),"",ROUND(D' + 행 + '*E' + 행 + ',0))');
+      품목줄(구성, 품목.수량, 품목.단가, 품목.내용, '=IF(OR(D' + 행 + '="",E' + 행 + '=""),"",ROUND(D' + 행 + '*E' + 행 + ',0))');
+    });
+    (내용.자유줄 || []).forEach(function (줄) {
+      if (!줄 || 줄.종류 !== '할인') return;
+      if (시트.setRowHeight) 시트.setRowHeight(행, 픽셀(87));
+      글꼴(범위(시트, 'C' + 행).setValue(줄.이름 || '할인').setHorizontalAlignment('center'), 9.5, false);
+      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setValue(줄.금액 === '' || 줄.금액 == null ? '' : Number(줄.금액)).setHorizontalAlignment('right'), 9, false);
+      if (금액칸.setNumberFormat) 금액칸.setNumberFormat('#,##0');
+      'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 행), true, true, true, true); });
       행++;
     });
     (내용.자유줄 || []).forEach(function (줄) {
-      if (!줄 || (줄.종류 !== '할인' && 줄.종류 !== '직접')) return;
-      범위(시트, 'C' + 행).setValue(줄.이름 || (줄.종류 === '할인' ? '할인' : '직접 입력'));
-      if (줄.종류 === '직접') {
-        범위(시트, 'D' + 행).setValue(줄.수량 === '' || 줄.수량 == null ? '' : Number(줄.수량));
-        범위(시트, 'E' + 행).setValue(줄.단가 === '' || 줄.단가 == null ? '' : Number(줄.단가));
-        범위(시트, 'F' + 행).setFormula('=IF(OR(D' + 행 + '="",E' + 행 + '=""),"",ROUND(D' + 행 + '*E' + 행 + ',0))');
-      } else {
-        범위(시트, 'F' + 행).setValue(줄.금액 === '' || 줄.금액 == null ? 0 : Number(줄.금액));
-      }
-      행++;
+      if (!줄 || 줄.종류 !== '직접') return;
+      품목줄(줄.이름 || '직접 입력', 줄.수량, 줄.단가, '', '=IF(OR(D' + 행 + '="",E' + 행 + '=""),"",ROUND(D' + 행 + '*E' + 행 + ',0))');
     });
-    var 끝 = Math.max(첫, 행 - 1);
-    var 공급행 = 행;
-    var 세액행 = 행 + 1;
+    if (행 === 첫) 품목줄('', '', '', '', '=IF(OR(D' + 행 + '="",E' + 행 + '=""),"",ROUND(D' + 행 + '*E' + 행 + ',0))');
+    var 끝 = 행 - 1;
+    var 세액행 = 행;
+    var 공급행 = 행 + 1;
     var 최종행 = 행 + 2;
     var 방식 = 글(내용.부가세 || '10');
-    합치기(시트, 'B' + 공급행 + ':C' + 최종행);
-    합치기(시트, 'D' + 공급행 + ':E' + 공급행);
-    합치기(시트, 'D' + 세액행 + ':E' + 세액행);
-    합치기(시트, 'D' + 최종행 + ':E' + 최종행);
-    범위(시트, 'D' + 공급행).setValue('공급가액');
-    범위(시트, 'F' + 공급행).setFormula('=SUM(F' + 첫 + ':F' + 끝 + ')');
-    범위(시트, 'D' + 세액행).setValue('세액');
-    if (방식 === '없음' || 방식 === '현금가') 범위(시트, 'F' + 세액행).setValue('');
-    else if (방식 === '0') 범위(시트, 'F' + 세액행).setValue(0);
-    else 범위(시트, 'F' + 세액행).setFormula('=ROUND(F' + 공급행 + '*0.1,0)');
-    범위(시트, 'D' + 최종행).setValue('최종금액').setFontWeight('bold').setBackground('#ffff00');
-    범위(시트, 'E' + 최종행).setBackground('#ffff00');
-    if (방식 === '현금가' || 방식 === '없음') 범위(시트, 'F' + 최종행).setFormula('=F' + 공급행);
-    else 범위(시트, 'F' + 최종행).setFormula('=F' + 공급행 + '+N(F' + 세액행 + ')');
-    var 맺음 = 최종행 + 2;
-    ['저희 yosulson 에서는 정성을 다해 엄선된 재료와 청결을 가장 1순위로', '창의적이고 신선한 푸드스타일링을 해드립니다.', '항상 저희 yosulson을 믿어주시고 이용해주셔서 감사합니다.'].forEach(function (문장, i) {
-      합치기(시트, 'B' + (맺음 + i) + ':F' + (맺음 + i));
-      범위(시트, 'B' + (맺음 + i)).setValue(문장).setHorizontalAlignment('center');
+    [75, 74, 75].forEach(function (px, i) {
+      if (시트.setRowHeight) 시트.setRowHeight(세액행 + i, 픽셀(px));
     });
+    합치기(시트, 'B' + 세액행 + ':C' + 최종행);
+    합치기(시트, 'D' + 세액행 + ':E' + 세액행);
+    합치기(시트, 'D' + 공급행 + ':E' + 공급행);
+    합치기(시트, 'D' + 최종행 + ':E' + 최종행);
+    글꼴(범위(시트, 'D' + 세액행).setValue('세액').setHorizontalAlignment('center'), 9.5, false);
+    글꼴(범위(시트, 'D' + 공급행).setValue('공급가액').setHorizontalAlignment('center'), 9.5, false);
+    글꼴(범위(시트, 'D' + 최종행).setValue('최종금액').setHorizontalAlignment('center').setBackground('#ffff00'), 15, true);
+    범위(시트, 'E' + 최종행).setBackground('#ffff00');
+    var 공급식 = '=SUM(F' + 첫 + ':F' + 끝 + ')';
+    var 공급칸 = 글꼴(범위(시트, 'F' + 공급행).setFormula(공급식).setHorizontalAlignment('right'), 9, false);
+    var 세액칸 = 글꼴(범위(시트, 'F' + 세액행).setHorizontalAlignment('right'), 9, false);
+    var 최종칸 = 글꼴(범위(시트, 'F' + 최종행).setHorizontalAlignment('right'), 9, false);
+    if (방식 === '없음' || 방식 === '현금가') 세액칸.setValue('');
+    else if (방식 === '0') 세액칸.setValue(0);
+    else 세액칸.setFormula('=ROUND(F' + 공급행 + '*0.1,0)');
+    if (방식 === '현금가' || 방식 === '없음') 최종칸.setFormula('=F' + 공급행);
+    else 최종칸.setFormula('=F' + 공급행 + '+N(F' + 세액행 + ')');
+    [공급칸, 세액칸, 최종칸].forEach(function (칸) {
+      if (칸.setNumberFormat) 칸.setNumberFormat('#,##0');
+    });
+    테두리(범위(시트, 'D' + 세액행), true, true, true, false);
+    테두리(범위(시트, 'E' + 세액행), true, false, true, true);
+    테두리(범위(시트, 'D' + 공급행), true, true, true, false);
+    테두리(범위(시트, 'E' + 공급행), true, false, true, true);
+    테두리(범위(시트, 'D' + 최종행), true, true, true, false);
+    테두리(범위(시트, 'E' + 최종행), true, false, true, true);
+    [세액행, 공급행, 최종행].forEach(function (번호) { 테두리(범위(시트, 'F' + 번호), true, true, true, true); });
+    테두리(범위(시트, 'B' + 세액행), false, true, false, false);
+    테두리(범위(시트, 'B' + 최종행), false, true, true, false);
+    테두리(범위(시트, 'C' + 최종행), false, false, true, false);
+    if (시트.setRowHeight) 시트.setRowHeight(최종행 + 1, 픽셀(48));
+    ['저희 yosulson 에서는 정성을 다해 엄선된 재료와 청결을 가장 1순위로', '창의적이고 신선한 푸드스타일링을 해드립니다.', '항상 저희 yosulson을 믿어주시고 이용해주셔서 감사합니다.'].forEach(function (문장, i) {
+      var 번호 = 최종행 + 2 + i;
+      if (시트.setRowHeight) 시트.setRowHeight(번호, 픽셀(29));
+      합치기(시트, 'B' + 번호 + ':F' + 번호);
+      글꼴(범위(시트, 'B' + 번호).setValue(문장).setHorizontalAlignment('center'), 9.5, false);
+    });
+    var 끝행 = 최종행 + 5;
+    if (시트.setRowHeight) 시트.setRowHeight(끝행, 픽셀(49));
     var 입금 = 내용.입금 || {};
     if (입금.상태 === '입금') {
-      범위(시트, 'B' + (맺음 + 3)).setValue('입금 ' + 글(입금.금액) + (입금.방법 ? ' ' + 입금.방법 : ''));
+      끝행 += 1;
+      글꼴(범위(시트, 'B' + 끝행).setValue('입금 ' + 글(입금.금액) + (입금.방법 ? ' ' + 입금.방법 : '')).setHorizontalAlignment('left'), 9.5, false);
     }
-    시트.합계 = { 공급행: 공급행, 세액행: 세액행, 최종행: 최종행, 방식: 방식, 계산: 돈 };
+    for (var r = 1; r <= 끝행; r++) {
+      테두리(범위(시트, 'A' + r), r === 1, true, r === 끝행, false);
+      테두리(범위(시트, 'G' + r), r === 1, false, r === 끝행, true);
+    }
+    시트.합계 = { 세액행: 세액행, 공급행: 공급행, 최종행: 최종행, 방식: 방식, 계산: 돈 };
     return 시트;
   }
 
   function 도장붙이기(시트, 블롭) {
     if (!블롭 || !시트.insertImage) return;
-    var 그림 = 시트.insertImage(블롭, 6, 4);
-    if (그림 && 그림.setWidth) 그림.setWidth(62);
-    if (그림 && 그림.setHeight) 그림.setHeight(62);
+    var 그림 = 시트.insertImage(블롭, 6, 3, 154, 21);
+    if (그림 && 그림.setWidth) 그림.setWidth(77);
+    if (그림 && 그림.setHeight) 그림.setHeight(77);
+  }
+
+  function 빈탭지우기(책) {
+    var 시트들 = 책.getSheets();
+    if (시트들.length < 2) return;
+    시트들.forEach(function (시트) {
+      var 이름 = 시트.getName();
+      if ((이름 === '시트1' || 이름 === 'Sheet1') && !메타값(시트) && 책.getSheets().length > 1) 책.deleteSheet(시트);
+    });
   }
 
   function 시트비우기(시트) {
@@ -281,7 +353,7 @@ var 견적시트 = (function () {
     if (!의존.내보내기 && typeof UrlFetchApp !== 'undefined') {
       의존.내보내기 = function (id, gid, 확장) {
         var 주소 = 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=' + 확장;
-        if (확장 === 'pdf') 주소 += '&size=A4&portrait=true&fitw=true&fith=true&gridlines=false&gid=' + gid;
+        if (확장 === 'pdf') 주소 += '&size=A4&portrait=true&fitw=true&fith=true&gridlines=false&top_margin=0&bottom_margin=0&left_margin=0&right_margin=0&gid=' + gid;
         var 응답 = UrlFetchApp.fetch(주소, {
           headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
           muteHttpExceptions: true
@@ -334,6 +406,7 @@ var 견적시트 = (function () {
         목표 = { 파일: 찾은 || { getId: function () { return 책.getId(); }, getName: function () { return 월; } }, 책: 책 };
       }
       var 시트 = 시트확보(목표.책, 내용, 요청.내부번호);
+      빈탭지우기(목표.책);
       양식채우기(시트, 내용, 돈);
       var 도장파일 = 투명도장아이디 || 도장아이디;
       if (의존.도장블롭) 도장붙이기(시트, 의존.도장블롭(도장파일));
