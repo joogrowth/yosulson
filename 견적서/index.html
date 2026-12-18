@@ -30,7 +30,9 @@ h2{font-size:16px;margin:8px 0 0}
 .who{margin:0;font-size:18px;font-weight:700}
 .note{margin:0;color:var(--muted);font-size:14px}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.quote .field{gap:0}
 .field > span{font-size:13px;color:var(--muted);line-height:1.2}
+.quote .field > span{margin:0 0 var(--label)}
 label{font-size:13px;color:var(--muted)}
 input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],textarea,select{
   display:block;width:100%;max-width:100%;min-width:0;font:inherit;font-size:16px;color:var(--fg);background:var(--box);
@@ -136,7 +138,7 @@ textarea.grow{height:48px;min-height:48px;padding:12px 12px;overflow:hidden;resi
 .quote input,.quote textarea,.quote select{background:var(--box)}
 .quote .topbar{height:auto;min-height:0}
 body:has(.wrap.quote){background:#f6f2ec}
-.quote{--bg:#f6f2ec;--card:#fffdf9;--accent:#d9607c;--accent-fg:#ffffff;--box:#fffdf9;--line:#eadfd4}
+.quote{--bg:#f6f2ec;--card:#fffdf9;--accent:#d9607c;--accent-fg:#ffffff;--box:#fffdf9;--line:#eadfd4;--block:18px;--after-title:12px;--label:6px}
 .qtitle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .qtitle h1{font-size:22px;color:#d9607c}
 .pill{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;background:#d9607c;color:#fff;font-size:13px;font-weight:700;white-space:nowrap}
@@ -156,7 +158,14 @@ body:has(.wrap.quote){background:#f6f2ec}
 .foldsum{color:var(--muted);font-weight:400;font-size:13px;min-width:0;text-align:right}
 .soft h2{margin:0}
 .fold > summary::-webkit-details-marker{display:none}
-.soft{background:#fffdf9;border:1px solid #eadfd4;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:18px;min-width:0}
+.soft{background:#fffdf9;border:1px solid #eadfd4;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:0;min-width:0}
+.soft > summary + h2{margin-top:0}
+.soft > * + *{margin-top:var(--block)}
+.soft > h2 + *{margin-top:var(--after-title)}
+.typepeople{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,0.8fr) auto;column-gap:12px;align-items:end;min-width:0}
+.qtysum{margin:0 0 14px;color:#d9607c;font-size:13px;font-weight:700;white-space:nowrap}
+.item > .line5 + h3{margin-top:var(--block)}
+.field.strong > span,.quote h3.blocktitle{font-size:13px;font-weight:700;color:var(--fg);line-height:1.2}
 .headname,.pair{row-gap:18px;column-gap:12px}
 .taxrow{display:flex;flex-wrap:wrap;gap:8px}
 .taxrow .chip{flex:1;min-width:0}
@@ -181,7 +190,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .suggest button{text-align:left;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px}
 .suggest button.on{background:#fde8ee;border-color:#d9607c}
 .dashinput{border-style:dashed;border-color:#d9607c;color:#d9607c}
-.quote h3{margin:0;font-size:15px;color:#d9607c}
+.quote h3{margin:0;font-size:13px;font-weight:700;color:var(--fg)}
 .catadd{min-height:36px;height:36px;padding:0 10px;font-size:14px}
 .menuname{min-width:0;overflow-wrap:anywhere}
 .miss{margin:0;color:#d9607c;font-size:12px;font-weight:700}
@@ -1039,6 +1048,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 행사이름 = document.createElement('h2');
     행사이름.textContent = '행사정보';
     행사.appendChild(행사이름);
+    var 유형줄 = document.createElement('div');
+    유형줄.className = 'typepeople';
+    넣기(유형줄, '행사유형', '행사유형', 'text');
+    넣기(유형줄, '인원', '인원', '인원');
+    var 수량합 = document.createElement('p');
+    수량합.className = 'qtysum';
+    수량합.id = 'qtySum';
+    수량합.textContent = '줄 수량 합계 0';
+    유형줄.appendChild(수량합);
+    행사.appendChild(유형줄);
     var 날짜줄 = document.createElement('div');
     날짜줄.className = 'when4';
     var 날짜칸 = 칸('행사일자', 머리값.행사일자, function (값) {
@@ -1057,40 +1076,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     넣기(행사, '행사장소', '행사장소', 'text');
     위.appendChild(행사);
     상자.appendChild(위);
-    var 유형카드 = document.createElement('details');
-    유형카드.className = 'fold soft';
-    유형카드.open = 넓음;
-    var 유형요약 = document.createElement('summary');
-    var 유형글 = document.createElement('span');
-    유형글.className = 'foldsum';
-    유형글.textContent = 예산요약(머리값);
-    유형요약.appendChild(유형글);
-    유형카드.appendChild(유형요약);
-    var 예산줄 = document.createElement('div');
-    예산줄.className = 'trio';
-    var 총칸 = document.createElement('label');
-    총칸.className = 'field';
-    var 총이름 = document.createElement('span');
-    총이름.textContent = '총예산';
-    var 총값 = document.createElement('p');
-    총값.className = 'money';
-    총값.id = 'budgetShow';
-    총칸.appendChild(총이름);
-    총칸.appendChild(총값);
-    var 일인칸 = document.createElement('label');
-    일인칸.className = 'field';
-    var 일인이름 = document.createElement('span');
-    일인이름.textContent = '1인당 예산';
-    var 일인값 = document.createElement('p');
-    일인값.className = 'money';
-    일인값.id = 'personMoney';
-    일인칸.appendChild(일인이름);
-    일인칸.appendChild(일인값);
-    예산줄.appendChild(총칸);
-    예산줄.appendChild(일인칸);
-    넣기(예산줄, '인원', '인원', '인원');
-    유형카드.appendChild(예산줄);
-    상자.appendChild(유형카드);
   }
   function 행사요약(머리값) {
     var 날짜 = 입력값('date', 머리값.행사일자);
@@ -1114,9 +1099,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     줄.appendChild(왼쪽);
     줄.appendChild(오른쪽);
     return 줄;
-  }
-  function 예산요약(머리값) {
-    return (머리값.인원 ? 머리값.인원 + '명' : '인원') + ' ›';
   }
   function 줄요약(품목) {
     var 이름 = (품목.종류 || '줄') + (품목.부연 ? ' ' + 품목.부연 : '');
@@ -1417,6 +1399,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       윗줄.appendChild(금액칸);
       카드.appendChild(윗줄);
       var 구성제목 = document.createElement('h3');
+      구성제목.className = 'blocktitle';
       구성제목.textContent = '제품구성';
       카드.appendChild(구성제목);
       var 안내 = document.createElement('p');
@@ -1601,6 +1584,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         견적편집.내용.품목.push({ 내용: '', 종류: '', 부연: '', 직접: false, 펼침: {}, 제품구성: 기본구성(), 수량: 수량, 단가: '' });
         초안예약();
         견적품목그리기();
+        견적금액그리기();
       });
       상자.appendChild(더);
     }
@@ -1755,11 +1739,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         줄추가(합계, '최종금액 ' + 돈보이기(돈.최종금액), 'paytotal');
       }
       if (곳) 곳.textContent = '합계 ' + 돈보이기(돈.최종금액);
-      var 총표시 = document.getElementById('budgetShow');
-      var 일인표시 = document.getElementById('personMoney');
-      var 인원수 = Number(숫자읽기(견적편집.내용.머리.인원));
-      if (총표시) 총표시.textContent = 돈보이기(돈.최종금액);
-      if (일인표시) 일인표시.textContent = 인원수 ? 돈보이기(돈.최종금액 / 인원수) : '';
+    }
+    var 수량합 = document.getElementById('qtySum');
+    if (수량합) {
+      var 합 = 0;
+      (견적편집.내용.품목 || []).forEach(function (품목) {
+        var 수 = Number(숫자읽기(품목.수량));
+        if (수) 합 += 수;
+      });
+      합 = Math.round(합 * 100) / 100;
+      수량합.textContent = '줄 수량 합계 ' + 합;
     }
     var 줄금액 = document.querySelectorAll('[data-line]');
     (견적편집.내용.품목 || []).forEach(function (품목, index) {
