@@ -252,19 +252,33 @@ body:has(.wrap.quote){background:#f6f2ec}
 .dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .preview{position:fixed;inset:0;z-index:40;background:rgba(20,24,28,.55);display:flex;align-items:flex-start;justify-content:center;padding:12px}
 .preview-box{background:#fff;color:#111;color-scheme:light;width:min(980px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;border-radius:8px;overflow:hidden}
-.preview-bar{display:flex;justify-content:flex-end;padding:8px 8px 0;background:#fff}
+.preview-bar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px 8px 0;background:#fff}
+.preview-warn{flex:1 0 100%;margin:0;color:#b42318;font-size:13px}
+.preview-stamp{position:absolute;z-index:2;pointer-events:none}
 .preview-scroll{overflow:auto;flex:1;background:#fff}
 .preview-fit{width:100%}
-.preview-paper{width:920px;box-sizing:border-box;transform-origin:top left;background:#fff;color:#111;padding:28px 32px 40px;font-size:13px;line-height:1.35}
+.preview-paper{position:relative;width:920px;box-sizing:border-box;transform-origin:top left;background:#fff;color:#111;padding:28px 32px 40px;font-size:13px;line-height:1.35}
 .preview-no{margin:0;font-size:12px;letter-spacing:.04em}
 .preview-noline{width:150px;height:1px;background:#404040;margin:6px 0 18px}
 .preview-title{margin:0 0 22px;text-align:center;font-size:32px;font-weight:400;text-decoration:underline;text-underline-offset:6px}
-.preview-head{display:grid;grid-template-columns:1.15fr .95fr;gap:8px 28px;margin-bottom:14px}
+.preview-head{display:grid;grid-template-columns:1fr 286px;gap:8px 16px;margin-bottom:14px;align-items:start}
+.preview-biz{width:286px}
 .preview-pair{display:grid;grid-template-columns:108px 1fr;gap:4px 8px;align-items:center;margin:0 0 6px}
+.preview-biz .preview-pair{position:relative;grid-template-columns:106px 180px;gap:0;margin:0;min-height:calc(1em + 12px);align-items:center;text-align:center}
+.preview-biz .biz-rep{min-height:30px}
+.preview-biz .biz-rep b.gray{min-height:30px;box-sizing:border-box;display:flex;align-items:center;justify-content:center}
+.preview-biz .biz-rep b{font-size:11px;font-weight:400}
+.preview-biz .biz-rep span{font-size:11px}
+.preview-biz .biz-co b{font-size:10.5px;font-weight:700}
+.preview-biz .biz-co span{font-size:10.5px;font-weight:700}
+.preview-biz .biz-sm b{font-size:9.5px;font-weight:700}
+.preview-biz .biz-sm span{font-size:9px;font-weight:400}
 .preview-pair b{font-weight:400;text-align:center}
 .preview-pair b.gray{background:#ededed;padding:6px 4px;font-weight:400}
 .preview-pair b.strong{font-weight:700}
 .preview-pair span{white-space:pre-line}
+.preview-biz .preview-pair b,.preview-biz .preview-pair span{text-align:center;min-width:0;overflow-wrap:break-word}
+.preview-pair span.center{text-align:center}
 .preview-memo{margin:8px 0 0;min-height:1.2em}
 .preview-note{margin:8px 0 10px;font-weight:700}
 .preview-table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -279,7 +293,10 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview-table col.c5{width:20%}
 .preview-sum td{border-top:1px solid #404040}
 .preview-sum .label{text-align:center}
-.preview-final td{background:#ffff00;font-weight:700}
+.preview-sum td.blank{border-top:none;border-right:none;border-bottom:none;border-left:1px solid #404040;background:#fff}
+.preview-sum td.blank.last{border-bottom:1px solid #404040}
+.preview-final td{background:#fff;font-weight:700}
+.preview-final .label{background:#ffff00}
 .preview-end{margin:18px 0 0;text-align:center}
 .preview-end p{margin:2px 0}
 .notice{
@@ -331,6 +348,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       else {
         localStorage.removeItem(토큰열쇠);
         초안모두지우기();
+        도장세션비우기();
       }
     } catch (e) { /* 저장 불가 */ }
   }
@@ -393,8 +411,24 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
-  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true };
+  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true, '도장': true };
   /* 서버로 나가는 입구는 이 함수 하나다. */
+  var 세션 = { 값: 1 };
+  function 응답판단(보낸세션, 지금세션, res) {
+    if (보낸세션 !== 지금세션) return { 버림: true, 토큰저장: false, 토큰삭제: false };
+    var 인증실패 = !!(res && (res.error === 'auth' || res.error === 'expired'));
+    return {
+      버림: false,
+      토큰저장: !!(res && res.토큰) && !인증실패,
+      토큰삭제: 인증실패,
+      실패: !res || res.ok !== true
+    };
+  }
+  function 재시도판단(보낸세션, 지금세션, 읽기, 이미재시도) {
+    if (보낸세션 !== 지금세션) return { 나감: false, 버림: true };
+    if (!이미재시도 && 읽기) return { 나감: true, 버림: false };
+    return { 나감: false, 버림: false };
+  }
   function 요청(action, data, 재시도함) {
     if (!API_URL) return Promise.reject(오류('setup', '아직 서버가 연결되지 않았습니다. 관리자에게 알려 주세요.'));
     var 비밀번호가능 = action === '로그인' || action === '가입 신청';
@@ -409,6 +443,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, 30000) : 0;
+    var 보낸세션 = 세션.값;
     return fetch(API_URL, {
       method: 'POST',
       redirect: 'follow',
@@ -419,19 +454,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       return r.json();
     }).then(function (res) {
       clearTimeout(timer);
-      if (res && res.토큰) 토큰저장(res.토큰);
-      if (!res || !res.ok) {
-        if (res && (res.error === 'auth' || res.error === 'expired')) 토큰저장('');
-        throw 오류((res && res.error) || 'error', (res && res.message) || '처리하지 못했습니다. 다시 눌러 주세요.');
-      }
+      var 판단 = 응답판단(보낸세션, 세션.값, res);
+      if (판단.버림) throw 오류('stale', '');
+      if (판단.토큰저장) 토큰저장(res.토큰);
+      if (판단.토큰삭제) 토큰저장('');
+      if (판단.실패) throw 오류((res && res.error) || 'error', (res && res.message) || '처리하지 못했습니다. 다시 눌러 주세요.');
       return res;
-    }, function () {
+    }, function (e2) {
       clearTimeout(timer);
+      if (e2 && e2.code === 'stale') throw e2;
       if (!재시도함 && 읽기요청[action]) {
         return new Promise(function (resolve) { setTimeout(resolve, 1500); }).then(function () {
+          var 다시 = 재시도판단(보낸세션, 세션.값, true, false);
+          if (!다시.나감) throw 오류('stale', '');
           return 요청(action, data, true);
         });
       }
+      if (보낸세션 !== 세션.값) throw 오류('stale', '');
       throw 오류('network', '서버에 연결하지 못했습니다. 인터넷을 확인한 뒤 다시 눌러 주세요.');
     });
   }
@@ -467,6 +506,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
 
   function 로그인그리기(메시지) {
     안내지우기();
+    도장세션비우기();
     자정해제();
     app.innerHTML =
       '<form class="card" id="loginForm">' +
@@ -501,6 +541,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       요청('로그인', { 이름: 이름, 비밀번호: 비밀번호 }).then(function (res) {
         메인그리기(res);
       }).catch(function (e2) {
+        if (e2 && e2.code === 'stale') return;
         err.textContent = e2.message || '이름 또는 비밀번호가 맞지 않습니다. 다시 입력해 주세요.';
         var pw = document.getElementById('pw');
         if (pw) pw.value = '';
@@ -560,6 +601,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       요청('가입 신청', { 이름: 이름, 비밀번호: 비밀번호 }).then(function () {
         로그인그리기('신청했습니다. 관리자가 승인하면 로그인할 수 있습니다.');
       }).catch(function (e2) {
+        if (e2 && e2.code === 'stale') return;
         err.textContent = e2.message || '가입 신청을 처리하지 못했습니다. 다시 눌러 주세요.';
         var pw = document.getElementById('pw');
         var pw2 = document.getElementById('pw2');
@@ -2313,9 +2355,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (클래스) 이름.className = 클래스;
     var 글 = document.createElement('span');
     글.textContent = 값 || '';
+    if (라벨 === '고객명') 글.className = 'center';
+    if (부모.className.indexOf('preview-biz') >= 0) 줄.className += 라벨 === '대표자' ? ' biz-rep' : (라벨 === '상호' ? ' biz-co' : ' biz-sm');
     줄.appendChild(이름);
     줄.appendChild(글);
     부모.appendChild(줄);
+    return 줄;
   }
   function 견적서맞춤() {
     var 종이 = document.querySelector('#quotePreview .preview-paper');
@@ -2350,6 +2395,35 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     window.removeEventListener('resize', 견적서맞춤);
     if (있었음) 견적서보기포커스();
   }
+  function 견적서탭노드(창) {
+    if (!창 || !창.querySelectorAll) return [];
+    var 찾은 = 창.querySelectorAll('button, a[href], input, select, textarea');
+    var 목록 = [];
+    for (var i = 0; i < 찾은.length; i++) if (!찾은[i].disabled) 목록.push(찾은[i]);
+    return 목록;
+  }
+  function 견적서파일이름(머리, 확장) {
+    function 정리(글) {
+      return String(글 || '').replace(/[\\/:*?"<>|\r\n]/g, '').trim();
+    }
+    var 부분 = ['견적서'];
+    var 이름 = 정리(머리 && 머리.고객명);
+    var 날짜 = 정리(머리 && 머리.행사일자);
+    if (이름) 부분.push(이름);
+    if (날짜) 부분.push(날짜);
+    return 부분.join('_') + '.' + 확장;
+  }
+  function 도장위치(표너비) {
+    var 지름 = 0.0722 * 표너비;
+    var 가로중심 = 0.031 * 표너비;
+    var 세로올림 = 0.0087 * 표너비;
+    return { 지름: 지름, 가로중심: 가로중심, 세로올림: 세로올림, 오른쪽: 가로중심 - 지름 / 2, 위보정: 세로올림 + 지름 / 2 };
+  }
+  function 도장알파(r, g, b, a) {
+    var 최소 = Math.min(r, g, b);
+    if (a === 0 || 최소 >= 235) return 0;
+    return Math.min(255, Math.round((235 - 최소) / 60 * 255));
+  }
   function 견적서창키(이벤트) {
     if (이벤트.key === 'Escape') {
       이벤트.preventDefault();
@@ -2359,13 +2433,127 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (이벤트.key !== 'Tab') return;
     var 창 = document.getElementById('quotePreview');
     if (!창) return;
-    var 찾은 = 창.querySelectorAll('button, a[href], input, select, textarea');
-    var 목록 = [];
-    for (var i = 0; i < 찾은.length; i++) if (!찾은[i].disabled) 목록.push(찾은[i]);
-    var 다음 = 견적서탭가둠(이벤트.shiftKey, document.activeElement, 목록);
+    var 다음 = 견적서탭가둠(이벤트.shiftKey, document.activeElement, 견적서탭노드(창));
     if (!다음) return;
     이벤트.preventDefault();
     다음.focus();
+  }
+  function 도장통만들기() {
+    return { 캐시: null, 요청있음: false };
+  }
+  function 도장비우기(통, 세션통) {
+    통.캐시 = null;
+    통.요청있음 = false;
+    세션통.값 += 1;
+    return 통;
+  }
+  function 도장요청시작(통, 세션통) {
+    var 번호 = 세션통.값;
+    if (통.캐시 && 통.캐시.됨) return { 다시: false, 세션: 번호 };
+    if (통.요청있음) return { 다시: false, 기다림: true, 세션: 번호 };
+    통.요청있음 = true;
+    return { 다시: true, 세션: 번호 };
+  }
+  function 도장응답적용(통, 보낸세션, 성공, src, 지금세션) {
+    if (보낸세션 !== 지금세션) return { 캐시: false, 버림: true };
+    통.요청있음 = false;
+    if (!성공) {
+      통.캐시 = null;
+      return { 캐시: false, 버림: false };
+    }
+    통.캐시 = { 됨: true, src: src || '' };
+    return { 캐시: true, 버림: false };
+  }
+  var 도장통함 = 도장통만들기();
+  var 도장요청 = null;
+  function 도장세션비우기() {
+    도장비우기(도장통함, 세션);
+    도장요청 = null;
+  }
+  function 도장보관(글, mime) {
+    return new Promise(function (resolve, reject) {
+      var 그림 = new Image();
+      그림.onload = function () {
+        var 캔버스 = document.createElement('canvas');
+        캔버스.width = 그림.naturalWidth || 그림.width;
+        캔버스.height = 그림.naturalHeight || 그림.height;
+        var 붓 = 캔버스.getContext('2d');
+        붓.drawImage(그림, 0, 0);
+        var 점 = 붓.getImageData(0, 0, 캔버스.width, 캔버스.height);
+        var 색 = 점.data;
+        for (var i = 0; i < 색.length; i += 4) 색[i + 3] = 도장알파(색[i], 색[i + 1], 색[i + 2], 색[i + 3]);
+        붓.putImageData(점, 0, 0);
+        resolve(캔버스.toDataURL('image/png'));
+      };
+      그림.onerror = function () { reject(new Error('도장을 불러오지 못했습니다')); };
+      그림.src = 'data:' + (mime || 'image/png') + ';base64,' + 글;
+    });
+  }
+  function 도장받기() {
+    var 시작 = 도장요청시작(도장통함, 세션);
+    if (!시작.다시) {
+      if (도장통함.캐시 && 도장통함.캐시.됨) return Promise.resolve(도장통함.캐시);
+      if (도장요청) return 도장요청;
+    }
+    var 보낸세션 = 시작.세션;
+    도장요청 = 요청('도장').then(function (res) {
+      return 도장보관(res.base64, res.mime);
+    }).then(function (src) {
+      var 적용 = 도장응답적용(도장통함, 보낸세션, true, src, 세션.값);
+      if (도장요청 && 보낸세션 === 도장통함.세션) 도장요청 = null;
+      return 적용.캐시 ? 도장통함.캐시 : { 됨: false };
+    }, function () {
+      도장응답적용(도장통함, 보낸세션, false, '', 세션.값);
+      if (보낸세션 === 도장통함.세션) 도장요청 = null;
+      return { 됨: false };
+    });
+    return 도장요청;
+  }
+  function 견적서내려받기(종이, 확장, 이름) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var 너비 = 920;
+        var 높이 = Math.max(1, 종이.offsetHeight);
+        var 스타일 = '';
+        for (var i = 0; i < document.styleSheets.length; i++) {
+          var 규칙들 = document.styleSheets[i].cssRules;
+          for (var j = 0; j < 규칙들.length; j++) 스타일 += 규칙들[j].cssText;
+        }
+        var 복제 = 종이.cloneNode(true);
+        복제.style.transform = 'none';
+        var html = new XMLSerializer().serializeToString(복제);
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (너비 * 2) + '" height="' + (높이 * 2) + '">'
+          + '<foreignObject x="0" y="0" width="' + (너비 * 2) + '" height="' + (높이 * 2) + '">'
+          + '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + 너비 + 'px;height:' + 높이 + 'px;transform:scale(2);transform-origin:0 0;background:#fff">'
+          + '<style>' + 스타일.replace(/</g, '\\3C ') + '</style>' + html + '</div></foreignObject></svg>';
+        var 그림 = new Image();
+        그림.onload = function () {
+          var 캔버스 = document.createElement('canvas');
+          캔버스.width = 너비 * 2;
+          캔버스.height = 높이 * 2;
+          var 붓 = 캔버스.getContext('2d');
+          if (확장 === 'jpg') {
+            붓.fillStyle = '#ffffff';
+            붓.fillRect(0, 0, 캔버스.width, 캔버스.height);
+          }
+          붓.drawImage(그림, 0, 0);
+          캔버스.toBlob(function (blob) {
+            if (!blob) { reject(new Error('이미지를 만들지 못했습니다.')); return; }
+            var url = URL.createObjectURL(blob);
+            var 링크 = document.createElement('a');
+            링크.href = url;
+            링크.download = 이름;
+            링크.click();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            resolve();
+          }, 확장 === 'jpg' ? 'image/jpeg' : 'image/png', 0.92);
+        };
+        그림.onerror = function () { reject(new Error('이미지를 만들지 못했습니다.')); };
+        그림.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      } catch (e) {
+        reject(new Error('이미지를 만들지 못했습니다.'));
+      }
+    });
   }
   function 견적서창열기() {
     if (!견적편집) return;
@@ -2381,11 +2569,43 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     상자.className = 'preview-box';
     var 막대 = document.createElement('div');
     막대.className = 'preview-bar';
+    var 경고 = document.createElement('p');
+    경고.className = 'preview-warn';
+    경고.hidden = true;
+    function 저장단추(글, 확장) {
+      var 버튼 = document.createElement('button');
+      버튼.type = 'button';
+      버튼.className = 'btn sub';
+      버튼.textContent = 글;
+      버튼.disabled = true;
+      버튼.addEventListener('click', function () {
+        if (!도장통함.캐시 || !도장통함.캐시.됨) {
+          경고.hidden = false;
+          경고.textContent = '도장을 불러오지 못했습니다';
+          return;
+        }
+        저장들.forEach(function (하나) { 하나.disabled = true; });
+        견적서내려받기(종이, 확장, 견적서파일이름(양식.머리, 확장)).then(function () {
+          저장들.forEach(function (하나) { 하나.disabled = false; });
+        }, function (e) {
+          저장들.forEach(function (하나) { 하나.disabled = false; });
+          경고.hidden = false;
+          경고.textContent = (e && e.message) || '이미지를 만들지 못했습니다.';
+        });
+      });
+      return 버튼;
+    }
+    var 피엔지 = 저장단추('이미지 저장 (PNG)', 'png');
+    var 제페그 = 저장단추('이미지 저장 (JPG)', 'jpg');
+    var 저장들 = [피엔지, 제페그];
     var 닫기 = document.createElement('button');
     닫기.type = 'button';
     닫기.className = 'btn sub';
     닫기.textContent = '닫기';
     닫기.addEventListener('click', 견적서창닫기);
+    막대.appendChild(경고);
+    막대.appendChild(피엔지);
+    막대.appendChild(제페그);
     막대.appendChild(닫기);
     var 스크롤 = document.createElement('div');
     스크롤.className = 'preview-scroll';
@@ -2405,6 +2625,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     머리.className = 'preview-head';
     var 왼쪽 = document.createElement('div');
     var 오른쪽 = document.createElement('div');
+    오른쪽.className = 'preview-biz';
     견적서칸(왼쪽, '고객명', 양식.머리.고객명, 'gray');
     견적서칸(왼쪽, '행사일자', 양식.머리.행사일자, 'strong');
     견적서칸(왼쪽, '행사장소', 양식.머리.행사장소, '');
@@ -2414,7 +2635,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     메모.className = 'preview-memo';
     메모.textContent = 양식.머리.메모 || '';
     왼쪽.appendChild(메모);
-    견적서칸(오른쪽, '대표자', 견적서업체.대표자, 'gray');
+    var 대표자줄 = 견적서칸(오른쪽, '대표자', 견적서업체.대표자, 'gray');
+    대표자줄.className += ' stamp-row';
     견적서칸(오른쪽, '상호', 견적서업체.상호, 'strong');
     견적서칸(오른쪽, '사업장 소재지', 견적서업체.사업장소재지, 'strong');
     견적서칸(오른쪽, '사업자등록번호', 견적서업체.사업자등록번호, 'strong');
@@ -2451,12 +2673,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       });
       표.appendChild(행);
     });
-    function 합계행(이름, 값, 클래스) {
+    function 합계행(이름, 값, 클래스, 끝) {
       var 행 = document.createElement('tr');
       행.className = 'preview-sum' + (클래스 ? ' ' + 클래스 : '');
-      var 빈1 = document.createElement('td');
-      var 빈2 = document.createElement('td');
-      빈1.colSpan = 1;
+      var 빈 = document.createElement('td');
+      빈.colSpan = 2;
+      빈.className = 'blank' + (끝 ? ' last' : '');
       var 라벨 = document.createElement('td');
       라벨.colSpan = 2;
       라벨.className = 'label';
@@ -2464,15 +2686,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 금액 = document.createElement('td');
       금액.className = 'right';
       금액.textContent = 견적서돈(값);
-      행.appendChild(빈1);
-      행.appendChild(빈2);
+      행.appendChild(빈);
       행.appendChild(라벨);
       행.appendChild(금액);
       표.appendChild(행);
     }
-    합계행('세액', 양식.세액, '');
-    합계행('공급가액', 양식.공급가액, '');
-    합계행('최종금액', 양식.최종금액, 'preview-final');
+    합계행('세액', 양식.세액, '', false);
+    합계행('공급가액', 양식.공급가액, '', false);
+    합계행('최종금액', 양식.최종금액, 'preview-final', true);
     var 맺음 = document.createElement('div');
     맺음.className = 'preview-end';
     견적서맺음.forEach(function (글) {
@@ -2501,6 +2722,25 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     window.addEventListener('resize', 견적서맞춤);
     견적서맞춤();
     닫기.focus();
+    도장받기().then(function (캐시) {
+      if (!document.getElementById('quotePreview')) return;
+      if (!캐시.됨) {
+        경고.hidden = false;
+        경고.textContent = '도장을 불러오지 못했습니다';
+        return;
+      }
+      var 도장그림 = document.createElement('img');
+      도장그림.className = 'preview-stamp';
+      도장그림.alt = '';
+      var 자리 = 도장위치(920 - 64);
+      도장그림.style.right = 자리.오른쪽 + 'px';
+      도장그림.style.top = 'calc(50% - ' + 자리.위보정 + 'px)';
+      도장그림.style.width = 자리.지름 + 'px';
+      도장그림.style.height = 자리.지름 + 'px';
+      도장그림.src = 캐시.src;
+      대표자줄.appendChild(도장그림);
+      저장들.forEach(function (하나) { 하나.disabled = false; });
+    });
   }
   function 확정묻기() {
     if (저장중 || document.getElementById('confirmCard')) return;
@@ -2857,6 +3097,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   function 세션풀림(e) {
+    if (e && e.code === 'stale') return true;
     if (!e || (e.code !== 'expired' && e.code !== 'auth')) return false;
     토큰저장('');
     로그인그리기(e.code === 'expired' ? (e.message || 만료문구) : (e.message || '다시 로그인해 주세요.'));

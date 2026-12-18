@@ -293,6 +293,61 @@ var 전환됨 = ['로그인그리기', '견적목록그리기', '견적화면', 
   return 입력글.slice(시작, 시작 + 180).indexOf('안내지우기()') >= 0;
 });
 확인(안내함수.indexOf('견적서창닫기()') >= 0 && 전환됨 && 닫기함수.indexOf("textContent === '견적서 보기'") >= 0, '화면 전환 함수가 견적서창닫기를 부른다');
+var 이름함수 = new Function(입력글.slice(입력글.indexOf('function 견적서파일이름'), 입력글.indexOf('function 도장위치')) + '\nreturn 견적서파일이름;')();
+확인(이름함수({ 고객명: '시험고객', 행사일자: '2026-12-21' }, 'png') === '견적서_시험고객_2026-12-21.png', '파일 이름은 견적서_고객명_행사일자다');
+확인(이름함수({ 고객명: '', 행사일자: '' }, 'jpg') === '견적서.jpg' && 이름함수({ 고객명: '시험/고객', 행사일자: '2026:12\n01' }, 'png') === '견적서_시험고객_20261201.png', '빈 칸은 빼고 파일 이름에 못 쓰는 글자는 지운다');
+var 도장자리 = new Function(입력글.slice(입력글.indexOf('function 도장위치'), 입력글.indexOf('function 도장알파')) + '\nreturn 도장위치;')();
+var 표너비 = 856;
+var 자리 = 도장자리(표너비);
+확인(Math.abs(자리.지름 / 표너비 - 0.0722) < 1e-9 && Math.abs(자리.가로중심 / 표너비 - 0.031) < 1e-9 && Math.abs(자리.세로올림 / 표너비 - 0.0087) < 1e-9, '도장 지름과 가로·세로 중심이 표 너비 비율을 지킨다');
+확인(입력글.indexOf('대표자줄.appendChild(도장그림)') >= 0 && 입력글.indexOf('grid-template-columns:1fr 286px') >= 0 && 입력글.indexOf('grid-template-columns:106px 180px') >= 0 && 입력글.indexOf("라벨 === '고객명'") >= 0, '오른쪽 머리 칸은 106px와 180px이고 도장은 대표자 줄에 있다');
+var 탭노드 = new Function(입력글.slice(입력글.indexOf('function 견적서탭노드'), 입력글.indexOf('function 견적서파일이름')) + '\nreturn 견적서탭노드;')();
+var 탭목록 = 탭노드({ querySelectorAll: function () {
+  return [
+    { disabled: false, textContent: '이미지 저장 (PNG)' },
+    { disabled: false, textContent: '이미지 저장 (JPG)' },
+    { disabled: false, textContent: '닫기' }
+  ];
+} });
+확인(탭목록.length === 3 && 탭목록[0].textContent === '이미지 저장 (PNG)' && 탭목록[1].textContent === '이미지 저장 (JPG)', '새 버튼이 포커스 가두기 목록에 들어간다');
+var 막음 = 창함수.slice(창함수.indexOf('if (!도장통함.캐시 || !도장통함.캐시.됨)'), 창함수.indexOf('견적서내려받기'));
+확인(막음.indexOf('return') >= 0 && 창함수.indexOf('도장을 불러오지 못했습니다') >= 0 && 창함수.indexOf('버튼.disabled = true') >= 0, '도장 실패 때 저장 막기');
+var 도장글 = 입력글.slice(입력글.indexOf('function 도장통만들기'), 입력글.indexOf('var 도장통함'));
+var 도장도구 = new Function(도장글 + '\nreturn { 도장통만들기: 도장통만들기, 도장비우기: 도장비우기, 도장요청시작: 도장요청시작, 도장응답적용: 도장응답적용 };')();
+var 세션상자 = { 값: 1 };
+var 통 = 도장도구.도장통만들기();
+var 첫요청 = 도장도구.도장요청시작(통, 세션상자);
+도장도구.도장응답적용(통, 첫요청.세션, true, 'fake', 세션상자.값);
+도장도구.도장비우기(통, 세션상자);
+var 다시 = 도장도구.도장요청시작(통, 세션상자);
+확인(다시.다시 === true && 다시.세션 !== 첫요청.세션 && !(통.캐시 && 통.캐시.됨), '도장을 받은 뒤 로그아웃하면 다시 열 때 서버에 새로 요청한다');
+var 늦은 = 도장도구.도장응답적용(통, 첫요청.세션, true, 'late', 세션상자.값);
+확인(늦은.버림 === true && !(통.캐시 && 통.캐시.됨), '로그아웃 전에 보낸 늦은 응답은 새 세션 캐시에 들어가지 않는다');
+var 실패응답 = 도장도구.도장응답적용(통, 다시.세션, false, '', 세션상자.값);
+확인(실패응답.캐시 === false && !(통.캐시 && 통.캐시.됨), '새 요청이 실패하면 이미지 저장이 막히고 경고가 뜬다');
+var 판단함수 = new Function(입력글.slice(입력글.indexOf('function 응답판단'), 입력글.indexOf('function 요청')) + '\nreturn 응답판단;')();
+var 가진토큰 = '새토큰';
+var 화면바뀜 = false;
+function 토큰반영(판단) {
+  if (판단.버림) return;
+  if (판단.토큰저장) 가진토큰 = '이전토큰';
+  if (판단.토큰삭제) { 가진토큰 = ''; 화면바뀜 = true; }
+}
+var 늦은성공 = 판단함수(1, 2, { ok: true, 토큰: '이전토큰' });
+토큰반영(늦은성공);
+확인(늦은성공.버림 === true && 가진토큰 === '새토큰' && 화면바뀜 === false, '이전 세션의 늦은 성공 응답은 새 토큰을 바꾸지 않는다');
+var 늦은만료 = 판단함수(1, 2, { ok: false, error: 'expired' });
+토큰반영(늦은만료);
+확인(늦은만료.버림 === true && 늦은만료.토큰삭제 === false && 가진토큰 === '새토큰' && 화면바뀜 === false, '이전 세션의 늦은 만료 응답은 새 토큰을 지우지 않는다');
+var 정상 = 판단함수(2, 2, { ok: true, 토큰: '갱신토큰' });
+확인(정상.버림 === false && 정상.토큰저장 === true && 정상.토큰삭제 === false, '같은 세션의 정상 응답은 토큰을 갱신한다');
+var 재시도함수 = new Function(입력글.slice(입력글.indexOf('function 재시도판단'), 입력글.indexOf('function 요청')) + '\nreturn 재시도판단;')();
+var 계정바꿈 = 재시도함수(1, 2, true, false);
+확인(계정바꿈.나감 === false && 계정바꿈.버림 === true, '재시도 대기 중 계정이 바뀌면 예약된 재시도는 나가지 않는다');
+var 같은세션 = 재시도함수(2, 2, true, false);
+확인(같은세션.나감 === true && 같은세션.버림 === false, '같은 세션에서는 읽기 요청을 한 번 다시 보낸다');
+확인(창함수.indexOf("빈.colSpan = 2") >= 0 && 창함수.indexOf("className = 'blank'") >= 0 && 입력글.indexOf('.preview-final .label{background:#ffff00}') >= 0 && 입력글.indexOf('.preview-sum td.blank{border-top:none;border-right:none;border-bottom:none') >= 0, '합계 왼쪽은 안쪽 선이 없고 노란색은 최종금액 라벨만이다');
+확인(입력글.indexOf('function 로그인그리기') >= 0 && 입력글.slice(입력글.indexOf('function 로그인그리기'), 입력글.indexOf('function 로그인그리기') + 220).indexOf('도장세션비우기()') >= 0, '로그인 화면으로 돌아가면 도장 세션을 비운다');
 확인(창함수.indexOf('도착시간') < 0 && 창함수.indexOf('행사유형') < 0 && 창함수.indexOf('예약금') < 0 && 창함수.indexOf('입금') < 0, '도착시간·행사유형·예약금은 견적서에 없다');
 var 동작 = 입력글.slice(입력글.indexOf("단추('목록'"), 입력글.indexOf('function 견적서돈'));
 확인(동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") >= 0 && 동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
