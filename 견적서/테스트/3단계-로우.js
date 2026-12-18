@@ -327,6 +327,16 @@ var 탭목록 = 탭노드({ querySelectorAll: function () {
 var 막음 = 창함수.slice(창함수.indexOf('if (!도장통함.캐시 || !도장통함.캐시.됨)'), 창함수.indexOf('견적서내려받기'));
 확인(막음.indexOf('return') >= 0 && 창함수.indexOf('도장을 불러오지 못했습니다') >= 0 && 창함수.indexOf('버튼.disabled = true') >= 0, '도장 실패 때 저장 막기');
 확인(창함수.indexOf("파일단추('구글시트 열기', 'sheet')") >= 0 && 창함수.indexOf("파일단추('엑셀 저장'") < 0 && 창함수.indexOf("파일단추('PDF 저장', 'pdf')") >= 0 && 창함수.indexOf("window.open('', '_blank')") >= 0 && 입력글.indexOf("요청('견적 파일'") >= 0 && 입력글.indexOf('링크.download = 이름') >= 0, '구글시트 열기와 PDF 저장이 있고 엑셀 저장 문구는 없다');
+var 창선언 = {};
+var 선언식 = /(?:var|let|const)\s+([A-Za-z0-9_\u3131-\uD7A3]+)/g;
+var 선언맞음;
+while ((선언맞음 = 선언식.exec(창함수))) 창선언[선언맞음[1]] = true;
+var 인자식 = /function\s*(?:[A-Za-z0-9_\u3131-\uD7A3]+)?\s*\(([^)]*)\)/g;
+while ((선언맞음 = 인자식.exec(창함수))) 선언맞음[1].split(',').forEach(function (이름) { 이름 = 이름.trim(); if (이름) 창선언[이름] = true; });
+var 붙임없는 = [];
+var 붙임식 = /\.appendChild\(\s*([A-Za-z_\u3131-\uD7A3][A-Za-z0-9_\u3131-\uD7A3]*)\s*\)/g;
+while ((선언맞음 = 붙임식.exec(창함수))) if (!창선언[선언맞음[1]]) 붙임없는.push(선언맞음[1]);
+확인(붙임없는.length === 0 && 창함수.indexOf('막대.appendChild(시트열기)') >= 0, '견적서 보기 창에서 붙이는 변수는 모두 그 함수 안에서 선언된다');
 확인(창함수.indexOf('버튼.disabled = !!견적편집.읽기전용') >= 0 && 입력글.indexOf('이전 버전에서는 파일을 받을 수 없습니다.') >= 0, '이전 버전을 보는 중에는 엑셀과 PDF 저장을 잠근다');
 var 판단함수 = new Function(입력글.slice(입력글.indexOf('function 파일요청판단'), 입력글.indexOf('function 견적파일받기')) + '\nreturn 파일요청판단;')();
 var 실패응답 = 판단함수({ 실패: true, message: '저장하지 못했습니다.' });
