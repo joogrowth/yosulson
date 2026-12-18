@@ -7,6 +7,7 @@ var 견적시트 = (function () {
   var 투명도장아이디 = '1-aeeawQFvVpPEWDT5zXXuRVWExfpupJe';
   var 도장아이디 = '1ZpxdFVrissqB1dpxpo0g6guddjrVtELW';
   var 메타키 = '견적내부번호';
+  var 해시키 = '견적내용해시';
 
   function 글(값) {
     return 값 == null ? '' : String(값);
@@ -46,13 +47,44 @@ var 견적시트 = (function () {
     return 기본 + '_' + 번호;
   }
 
-  function 메타값(시트) {
+  function 메타하나(시트, 키) {
     if (!시트 || !시트.getDeveloperMetadata) return '';
     var 목록 = 시트.getDeveloperMetadata() || [];
+    var 값 = '';
     for (var i = 0; i < 목록.length; i++) {
-      if (목록[i].getKey() === 메타키) return 글(목록[i].getValue());
+      if (목록[i].getKey() === 키) 값 = 글(목록[i].getValue());
     }
-    return '';
+    return 값;
+  }
+
+  function 메타넣기(시트, 키, 값) {
+    var 문자값 = 글(값);
+    if (시트.createDeveloperMetadataFinder) {
+      var 찾은 = 시트.createDeveloperMetadataFinder().withKey(키).find() || [];
+      if (찾은.length) {
+        if (글(찾은[0].getValue()) !== 문자값 && 찾은[0].setValue) 찾은[0].setValue(문자값);
+        return;
+      }
+    }
+    if (메타하나(시트, 키) === 문자값) return;
+    if (시트.addDeveloperMetadata) 시트.addDeveloperMetadata(키, 문자값);
+  }
+
+  function 내용해시(내용) {
+    var 글자 = JSON.stringify(내용 == null ? {} : 내용);
+    if (typeof Utilities === 'undefined' || !Utilities.computeDigest || !Utilities.DigestAlgorithm) return '';
+    var 바이트 = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, 글자, Utilities.Charset && Utilities.Charset.UTF_8);
+    var 결과 = '';
+    for (var i = 0; i < 바이트.length; i++) {
+      var n = 바이트[i];
+      if (n < 0) n += 256;
+      결과 += ('0' + n.toString(16)).slice(-2);
+    }
+    return 결과;
+  }
+
+  function 메타값(시트) {
+    return 메타하나(시트, 메타키);
   }
 
   function 메타쓰기(시트, 내부번호) {
@@ -503,20 +535,42 @@ var 견적시트 = (function () {
         var 책 = 찾은 ? 의존.책열기(찾은.getId()) : 의존.책만들기(월);
         목표 = { 파일: 찾은 || { getId: function () { return 책.getId(); }, getName: function () { return 월; } }, 책: 책 };
       }
-      var 시트 = 시트확보(목표.책, 내용, 요청.내부번호);
-      빈탭지우기(목표.책);
-      양식채우기(시트, 내용, 돈);
-      var 도장파일 = 도장고르기(의존);
-      if (의존.도장블롭) 도장붙이기(시트, 의존.도장블롭(도장파일));
-      반영(의존);
-      if (옛) 옛탭지우기(옛);
-      if (옛 && 옛.휴지 && 의존.휴지통) 의존.휴지통(옛.파일.getId());
+      var 시트 = null;
+      var 해시 = 내용해시(내용);
+      var 그대로 = false;
+      if (확장 === 'sheet' && 목표.시트 && !옛) {
+        var 그대로이름 = 탭이름고르기(기본탭이름(내용), 목표.책.getSheets(), 목표.시트);
+        var 그림수 = 목표.시트.getImages ? (목표.시트.getImages() || []).length : 0;
+        if (목표.시트.getName() === 그대로이름 && 메타하나(목표.시트, 해시키) === 해시 && 해시 && 그림수 >= 1) {
+          시트 = 목표.시트;
+          그대로 = true;
+        }
+      }
+      if (!그대로) {
+        시트 = 시트확보(목표.책, 내용, 요청.내부번호);
+        빈탭지우기(목표.책);
+        양식채우기(시트, 내용, 돈);
+        var 도장파일 = 도장고르기(의존);
+        if (의존.도장블롭) 도장붙이기(시트, 의존.도장블롭(도장파일));
+        반영(의존);
+        메타넣기(시트, 해시키, 해시);
+        if (옛) 옛탭지우기(옛);
+        if (옛 && 옛.휴지 && 의존.휴지통) 의존.휴지통(옛.파일.getId());
+      }
       if (확장 === 'sheet') {
         var 책번호 = 목표.책.getId();
         var 탭번호 = 시트.getSheetId ? 시트.getSheetId() : 0;
         return { 됨: true, 주소: 'https://docs.google.com/spreadsheets/d/' + 책번호 + '/edit#gid=' + 탭번호, 월: 월, 탭: 시트.getName() };
       }
+      if (확장 === 'pdf') {
+        var 책번호 = 목표.책.getId();
+        var 탭번호 = 시트.getSheetId ? 시트.getSheetId() : 0;
+        var pdf내보냄 = 의존.내보내기(책번호, 탭번호, 'pdf');
+        if (!pdf내보냄 || !pdf내보냄.base64) return { 됨: false, 이유: '내보내기' };
+        return { 됨: true, base64: pdf내보냄.base64, mime: pdf내보냄.mime, 월: 월, 탭: 시트.getName() };
+      }
       var 임시 = null;
+      var 도장파일 = 도장고르기(의존);
       try {
         임시 = 의존.임시만들기('견적임시');
         var 임시시트 = 임시.getSheets()[0];
