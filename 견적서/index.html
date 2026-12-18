@@ -153,6 +153,9 @@ body:has(.wrap.quote){background:#f6f2ec}
   .dash[data-wide]{font-size:0}
   .dash[data-wide]::after{content:attr(data-wide);font-size:14px}
 }
+@media (max-width:767px){
+  .fold.desk > h2.desktitle{display:none}
+}
 .fold{min-width:0}
 .fold > summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;cursor:pointer;font-weight:700;min-width:0}
 .foldsum{color:var(--muted);font-weight:400;font-size:13px;min-width:0;text-align:right}
@@ -1027,9 +1030,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 고객 = document.createElement('details');
     고객.className = 'fold desk soft';
     고객.open = 넓음;
-    고객.appendChild(접힌제목('고객', 머리값.고객명 || ''));
+    고객.appendChild(접힌제목('고객정보', 머리값.고객명 || ''));
     var 고객제목 = document.createElement('h2');
-    고객제목.textContent = '고객';
+    고객제목.className = 'desktitle';
+    고객제목.textContent = '고객정보';
     고객.appendChild(고객제목);
     var 이름줄 = document.createElement('div');
     이름줄.className = 'headname';
@@ -1130,8 +1134,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (요일) 짧게 += '(' + 요일 + ')';
     }
     var 시간 = 시간글(머리값.도착시간 || '');
-    var 장소 = 머리값.행사장소 || '장소';
-    return [짧게, 시간, 장소].filter(Boolean).join(' · ') + ' ›';
+    var 장소 = 머리값.행사장소 || '';
+    if (!짧게 && !시간 && !장소) return '눌러서 열기 ›';
+    return [짧게, 시간, 장소 || '장소'].filter(Boolean).join(' · ') + ' ›';
   }
   function 접힌제목(제목, 요약) {
     var 줄 = document.createElement('summary');
