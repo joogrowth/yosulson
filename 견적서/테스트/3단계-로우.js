@@ -111,7 +111,7 @@ var 종류모드 = new Function(입력글.slice(모드시작, 모드끝) + '\nre
 확인(종류모드({ 종류: '없는이름', 직접: false }, ['시험종류'], true) === '직접', '응답 뒤 목록에 없는 종류만 직접 입력이다');
 var 응답구간 = 입력글.slice(입력글.indexOf("요청('로우 메뉴')"), 입력글.indexOf('function 견적품목그리기'));
 확인(응답구간.indexOf('견적품목그리기()') >= 0 && 응답구간.indexOf('setSelectionRange') >= 0 && 응답구간.indexOf("dispatchEvent(new Event('input'))") >= 0 && 응답구간.indexOf('견적금액그리기()') > 응답구간.indexOf('로우불러옴 = true'), '읽기가 끝나면 종류와 경고를 다시 그리고 치던 글과 커서를 되돌린다');
-확인(입력글.indexOf('없음알림.hidden = !로우불러옴 || !글 || 후보.length > 0') >= 0, '로우 읽기 전에는 로우에 없음을 보이지 않는다');
+확인(입력글.indexOf('없음알림.hidden = !로우불러옴 || !글 || 메뉴찾기(글).length > 0') >= 0, '로우 읽기 전에는 로우에 없음을 보이지 않는다');
 확인(입력글.indexOf('new WeakMap()') >= 0 && 입력글.indexOf('줄열림.set(품목, 카드.open)') >= 0, '줄 열림은 줄 번호가 아니라 그 줄에만 붙는다');
 var 유지 = 입력글.slice(입력글.indexOf('function 메뉴뒤유지'), 입력글.indexOf('function 견적품목그리기'));
 확인(유지.indexOf('줄열림.set(견적편집.내용.품목[index], true)') >= 0 && 유지.indexOf('견적금액그리기()') > 유지.indexOf('견적품목그리기()') && 유지.indexOf('입력칸.focus()') > 유지.indexOf("입력칸.value = ''"), '메뉴를 넣은 뒤에도 줄은 열려 있고 금액 표시와 커서가 남는다');
@@ -143,6 +143,10 @@ var 씨더블유 = 메뉴연결({ 종류: '후보', 글: 'cw', 메뉴: 가짜메
 var 대소 = 가짜메뉴.concat([{ 분류: '빵', 이름: 'Plain Bun' }]);
 확인(메뉴연결({ 종류: '후보', 글: 'plain', 메뉴: 대소 }).length === 0, '연결표 밖 메뉴는 소문자로 찾지 않는다');
 확인(메뉴연결({ 종류: '후보', 글: 'Plain', 메뉴: 대소 }).some(function (항) { return 항.이름 === 'Plain Bun'; }), '연결표 밖 메뉴는 적힌 글 그대로 찾는다');
+확인(입력글.indexOf("이벤트.key === 'ArrowDown'") >= 0 && 입력글.indexOf('Math.min(고름 + 1') >= 0 && 입력글.indexOf('Math.max(고름 - 1, 0)') >= 0, '화살표는 후보 안에서 위아래로 움직이고 끝에서 멈춘다');
+확인(입력글.indexOf("이벤트.key === 'Enter'") >= 0 && 입력글.indexOf('제안.children[고름].click()') >= 0 && 입력글.indexOf('!제안.children.length) return') >= 0, '엔터는 선택된 후보만 등록하고 후보가 없으면 등록하지 않는다');
+확인(입력글.indexOf("이벤트.key === 'Escape'") >= 0 && 입력글.indexOf('isComposing') >= 0, 'Esc는 후보를 닫고 한글 조합 중 엔터는 등록하지 않는다');
+확인(입력글.indexOf('.catgrid + .dashinput{margin-top:20px}') >= 0 && 입력글.indexOf('.dashinput + .suggest{margin-top:16px}') >= 0, '메뉴 줄과 입력칸, 입력칸과 후보 사이를 띄운다');
 
 if (실패) {
   console.error('실패 ' + 실패);
