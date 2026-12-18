@@ -253,6 +253,8 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview{position:fixed;inset:0;z-index:40;background:rgba(20,24,28,.55);display:flex;align-items:flex-start;justify-content:center;padding:12px}
 .preview-box{background:#fff;color:#111;color-scheme:light;width:min(980px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;border-radius:8px;overflow:hidden}
 .preview-bar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px 8px 0;background:#fff}
+.preview-doc{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:13px;color:#111}
+.preview-doc select{width:auto;height:36px;min-height:36px;font-size:14px;padding:0 8px}
 .preview-warn{flex:1 0 100%;margin:0;color:#b42318;font-size:13px}
 .preview-stamp{position:absolute;z-index:2;pointer-events:none}
 .preview-scroll{overflow:auto;flex:1;background:#fff}
@@ -628,7 +630,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 담당자연락처: '', 메모: '', 행사유형: '' },
         추가유형: [],
         품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
-        자유줄: [], 아래글: '', 부가세: '10', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 저장확인표: 저장표만들기()
+        자유줄: [], 아래글: '', 부가세: '10', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 문서이름: '견적서', 저장확인표: 저장표만들기()
       }
     };
   }
@@ -650,6 +652,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 내용손질(내용) {
     내용.자유줄 = (내용.자유줄 || []).map(자유줄열기);
     내용.입금 = 입금정리(내용.입금);
+    내용.문서이름 = 문서이름정리(내용.문서이름);
     return 내용;
   }
   function 구성정리(목록) {
@@ -2395,11 +2398,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     for (var i = 0; i < 찾은.length; i++) if (!찾은[i].disabled) 목록.push(찾은[i]);
     return 목록;
   }
-  function 견적서파일이름(머리, 확장) {
+  function 문서이름정리(값) {
+    return 값 === '거래명세서' || 값 === 'INVOICE' ? 값 : '견적서';
+  }
+  function 문서제목(값) {
+    var 이름 = 문서이름정리(값);
+    if (이름 === 'INVOICE') return 'INVOICE';
+    return 이름.split('').join(' ');
+  }
+  function 견적서파일이름(머리, 확장, 문서) {
     function 정리(글) {
       return String(글 || '').replace(/[\\/:*?"<>|\r\n]/g, '').trim();
     }
-    var 부분 = ['견적서'];
+    var 부분 = [문서이름정리(문서)];
     var 이름 = 정리(머리 && 머리.고객명);
     var 날짜 = 정리(머리 && 머리.행사일자);
     if (이름) 부분.push(이름);
@@ -2578,7 +2589,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           return;
         }
         저장들.forEach(function (하나) { 하나.disabled = true; });
-        견적서내려받기(종이, 확장, 견적서파일이름(양식.머리, 확장)).then(function () {
+        견적서내려받기(종이, 확장, 견적서파일이름(양식.머리, 확장, 견적편집.내용.문서이름)).then(function () {
           저장들.forEach(function (하나) { 하나.disabled = false; });
         }, function (e) {
           저장들.forEach(function (하나) { 하나.disabled = false; });
@@ -2596,7 +2607,21 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     닫기.className = 'btn sub';
     닫기.textContent = '닫기';
     닫기.addEventListener('click', 견적서창닫기);
+    var 문서라벨 = document.createElement('label');
+    문서라벨.className = 'preview-doc';
+    문서라벨.appendChild(document.createTextNode('문서 이름'));
+    var 문서선택 = document.createElement('select');
+    문서선택.setAttribute('aria-label', '문서 이름');
+    ['견적서', '거래명세서', 'INVOICE'].forEach(function (이름) {
+      var 옵션 = document.createElement('option');
+      옵션.value = 이름;
+      옵션.textContent = 이름;
+      문서선택.appendChild(옵션);
+    });
+    문서선택.value = 문서이름정리(견적편집.내용.문서이름);
+    문서라벨.appendChild(문서선택);
     막대.appendChild(경고);
+    막대.appendChild(문서라벨);
     막대.appendChild(피엔지);
     막대.appendChild(제페그);
     막대.appendChild(닫기);
@@ -2613,7 +2638,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     줄.className = 'preview-noline';
     var 제목 = document.createElement('h2');
     제목.className = 'preview-title';
-    제목.textContent = '견 적 서';
+    제목.textContent = 문서제목(문서선택.value);
+    문서선택.addEventListener('change', function () {
+      var 고름 = 문서이름정리(문서선택.value);
+      견적편집.내용.문서이름 = 고름;
+      문서선택.value = 고름;
+      제목.textContent = 문서제목(고름);
+    });
     var 머리 = document.createElement('div');
     머리.className = 'preview-head';
     var 왼쪽 = document.createElement('div');

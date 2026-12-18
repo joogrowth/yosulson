@@ -12,6 +12,10 @@ var 보관 = (function () {
     return 값 == null ? '' : String(값);
   }
 
+  function 문서이름(값) {
+    return 값 === '거래명세서' || 값 === 'INVOICE' ? 값 : '견적서';
+  }
+
   function 행찾기(행들, 키) {
     for (var i = 0; i < 행들.length; i++) if (행들[i][0] === 키) return i;
     return -1;
@@ -111,6 +115,7 @@ var 보관 = (function () {
 
   function 저장하기(요청, 견적, 이력, 의존) {
     var 내용 = 요청.내용 || {};
+    내용.문서이름 = 문서이름(내용.문서이름);
     if (!필수(내용)) return { 됨: false, 이유: '입력' };
     var 머리 = 내용.머리 || {};
     var 돈 = 계산.입구({ 품목: 내용.품목 || [], 자유줄: 내용.자유줄 || [], 부가세: 내용.부가세 });
