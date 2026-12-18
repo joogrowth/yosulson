@@ -326,7 +326,7 @@ var 탭목록 = 탭노드({ querySelectorAll: function () {
 확인(탭목록.length === 3 && 탭목록[0].textContent === '이미지 저장 (PNG)' && 탭목록[1].textContent === '이미지 저장 (JPG)', '새 버튼이 포커스 가두기 목록에 들어간다');
 var 막음 = 창함수.slice(창함수.indexOf('if (!도장통함.캐시 || !도장통함.캐시.됨)'), 창함수.indexOf('견적서내려받기'));
 확인(막음.indexOf('return') >= 0 && 창함수.indexOf('도장을 불러오지 못했습니다') >= 0 && 창함수.indexOf('버튼.disabled = true') >= 0, '도장 실패 때 저장 막기');
-확인(창함수.indexOf("파일단추('엑셀 저장', 'xlsx')") >= 0 && 창함수.indexOf("파일단추('PDF 저장', 'pdf')") >= 0 && 입력글.indexOf("요청('견적 파일'") >= 0 && 입력글.indexOf('링크.download = 이름') >= 0, '엑셀과 PDF는 이미지와 같은 내려받기로 저장한다');
+확인(창함수.indexOf("파일단추('구글시트 열기', 'sheet')") >= 0 && 창함수.indexOf("파일단추('엑셀 저장'") < 0 && 창함수.indexOf("파일단추('PDF 저장', 'pdf')") >= 0 && 창함수.indexOf("window.open('', '_blank')") >= 0 && 입력글.indexOf("요청('견적 파일'") >= 0 && 입력글.indexOf('링크.download = 이름') >= 0, '구글시트 열기와 PDF 저장이 있고 엑셀 저장 문구는 없다');
 확인(창함수.indexOf('버튼.disabled = !!견적편집.읽기전용') >= 0 && 입력글.indexOf('이전 버전에서는 파일을 받을 수 없습니다.') >= 0, '이전 버전을 보는 중에는 엑셀과 PDF 저장을 잠근다');
 var 판단함수 = new Function(입력글.slice(입력글.indexOf('function 파일요청판단'), 입력글.indexOf('function 견적파일받기')) + '\nreturn 파일요청판단;')();
 var 실패응답 = 판단함수({ 실패: true, message: '저장하지 못했습니다.' });
