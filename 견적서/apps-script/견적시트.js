@@ -207,9 +207,9 @@ var 견적시트 = (function () {
       if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * 20 + 28));
       글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 9.5, false);
       글꼴(문자(범위(시트, 'C' + 행), 구성).setHorizontalAlignment('center').setVerticalAlignment('middle').setWrap(true), 9.5, false);
-      var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right'), 9, false);
-      var 단가칸 = 글꼴(범위(시트, 'E' + 행).setHorizontalAlignment('right'), 9, false);
-      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right'), 9, false);
+      var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
+      var 단가칸 = 글꼴(범위(시트, 'E' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
+      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
       if (수량 === '' || 수량 == null) 수량칸.setValue('');
       else 수량칸.setValue(Number(수량));
       if (단가 === '' || 단가 == null) 단가칸.setValue('');
@@ -231,7 +231,9 @@ var 견적시트 = (function () {
       if (!줄 || 줄.종류 !== '할인') return;
       if (시트.setRowHeight) 시트.setRowHeight(행, 픽셀(87));
       글꼴(문자(범위(시트, 'C' + 행), 줄.이름 || '할인').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9.5, false);
-      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right'), 9, false);
+      글꼴(범위(시트, 'D' + 행).setVerticalAlignment('middle'), 9, false);
+      글꼴(범위(시트, 'E' + 행).setVerticalAlignment('middle'), 9, false);
+      var 금액칸 = 글꼴(범위(시트, 'F' + 행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
       if (줄.금액 === '' || 줄.금액 == null) 문자(금액칸, '');
       else 금액칸.setValue(Number(줄.금액));
       if (금액칸.setNumberFormat) 금액칸.setNumberFormat('#,##0');
@@ -255,14 +257,14 @@ var 견적시트 = (function () {
     합치기(시트, 'D' + 세액행 + ':E' + 세액행);
     합치기(시트, 'D' + 공급행 + ':E' + 공급행);
     합치기(시트, 'D' + 최종행 + ':E' + 최종행);
-    글꼴(범위(시트, 'D' + 세액행).setValue('세액').setHorizontalAlignment('center'), 9.5, false);
-    글꼴(범위(시트, 'D' + 공급행).setValue('공급가액').setHorizontalAlignment('center'), 9.5, false);
-    글꼴(범위(시트, 'D' + 최종행).setValue('최종금액').setHorizontalAlignment('center').setBackground('#ffff00'), 15, true);
+    글꼴(범위(시트, 'D' + 세액행).setValue('세액').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9.5, false);
+    글꼴(범위(시트, 'D' + 공급행).setValue('공급가액').setHorizontalAlignment('center').setVerticalAlignment('middle'), 9.5, false);
+    글꼴(범위(시트, 'D' + 최종행).setValue('최종금액').setHorizontalAlignment('center').setVerticalAlignment('middle').setBackground('#ffff00'), 15, true);
     범위(시트, 'E' + 최종행).setBackground('#ffff00');
     var 공급식 = '=SUM(F' + 첫 + ':F' + 끝 + ')';
-    var 공급칸 = 글꼴(범위(시트, 'F' + 공급행).setFormula(공급식).setHorizontalAlignment('right'), 9, false);
-    var 세액칸 = 글꼴(범위(시트, 'F' + 세액행).setHorizontalAlignment('right'), 9, false);
-    var 최종칸 = 글꼴(범위(시트, 'F' + 최종행).setHorizontalAlignment('right'), 9, false);
+    var 공급칸 = 글꼴(범위(시트, 'F' + 공급행).setFormula(공급식).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
+    var 세액칸 = 글꼴(범위(시트, 'F' + 세액행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
+    var 최종칸 = 글꼴(범위(시트, 'F' + 최종행).setHorizontalAlignment('right').setVerticalAlignment('middle'), 9, false);
     if (방식 === '없음' || 방식 === '현금가') 세액칸.setValue('');
     else if (방식 === '0') 세액칸.setValue(0);
     else 세액칸.setFormula('=ROUND(F' + 공급행 + '*0.1,0)');
@@ -313,22 +315,9 @@ var 견적시트 = (function () {
     return 글(투명) || 기본;
   }
 
-  function 도장자리() {
-    var 열너비 = [75, 174, 708, 235, 207, 354].map(픽셀);
-    var 표너비 = 열너비[1] + 열너비[2] + 열너비[3] + 열너비[4] + 열너비[5];
-    var 크기 = 77;
-    var x = Math.round(열너비[5] - 0.031 * 표너비 - 크기 / 2);
-    var 한계 = 열너비[5] - 크기;
-    if (x > 한계) x = 한계;
-    if (x < 0) x = 0;
-    var y = Math.round(픽셀(70) / 2 - 0.0087 * 표너비 - 크기 / 2);
-    return { 열: 6, 행: 4, x: x, y: y };
-  }
-
   function 도장붙이기(시트, 블롭) {
     if (!블롭 || !시트.insertImage) return;
-    var 자리 = 도장자리();
-    var 그림 = 시트.insertImage(블롭, 자리.열, 자리.행, 자리.x, 자리.y);
+    var 그림 = 시트.insertImage(블롭, 6, 3, 105, 21);
     if (그림 && 그림.setWidth) 그림.setWidth(77);
     if (그림 && 그림.setHeight) 그림.setHeight(77);
   }
