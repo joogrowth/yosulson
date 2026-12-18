@@ -175,8 +175,11 @@ body:has(.wrap.quote){background:#f6f2ec}
 .menupiece .count{position:absolute;right:36px;top:8px;width:64px;height:32px;min-height:32px;padding:0 6px;font-size:13px}
 .menupiece .menuname{padding-right:108px;height:48px}
 .menupiece .x{position:absolute;right:6px;top:10px;width:28px;height:28px;min-height:28px;padding:0;line-height:1}
+.item > .catgrid + .dashinput{margin-top:20px}
+.item > .dashinput + .suggest{margin-top:16px}
 .suggest{display:flex;flex-direction:column;gap:4px;min-width:0}
 .suggest button{text-align:left;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px}
+.suggest button.on{background:#fde8ee;border-color:#d9607c}
 .dashinput{border-style:dashed;border-color:#d9607c;color:#d9607c}
 .quote h3{margin:0;font-size:15px;color:#d9607c}
 .catadd{min-height:36px;height:36px;padding:0 10px;font-size:14px}
@@ -1254,9 +1257,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       로우불러옴 = true;
       var 적힌 = [];
       var 포커스 = -1;
+      후보기억 = [];
       document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
         적힌[번호] = 입력.value;
         if (document.activeElement === 입력) 포커스 = 번호;
+        var 항 = 입력.parentElement && 입력.parentElement.querySelector('.suggest button.on');
+        if (항) 후보기억[번호] = { 이름: 항.dataset.이름 || '', 분류: 항.dataset.분류 || '' };
       });
       견적품목그리기();
       document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
@@ -1277,6 +1283,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   var 줄열림 = new WeakMap();
+  var 후보기억 = [];
   function 줄열려(품목) {
     if (줄열림.has(품목)) return 줄열림.get(품목);
     return !(품목.종류 && 품목.수량 && 품목.단가);
@@ -1484,14 +1491,63 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         없음알림.className = 'miss';
         없음알림.textContent = '로우에 없음';
         없음알림.hidden = true;
-        function 제안그리기() {
+        var 고름 = 0;
+        var 후보닫음 = false;
+        function 선택보이기() {
+          var 항 = 제안.children[고름];
+          if (!항) return;
+          var 목록 = 제안.getBoundingClientRect();
+          var 칸 = 항.getBoundingClientRect();
+          if (칸.top < 목록.top) 제안.scrollTop += 칸.top - 목록.top;
+          else if (칸.bottom > 목록.bottom) 제안.scrollTop += 칸.bottom - 목록.bottom;
+        }
+        function 목록맞추기() {
+          var 막대 = document.querySelector('.dock');
+          function 바닥() { return 막대 ? 막대.getBoundingClientRect().top : window.innerHeight; }
+          function 높이() {
+            var 시작 = 입력.getBoundingClientRect().bottom;
+            제안.style.maxHeight = Math.max(44, Math.floor(바닥() - 시작 - 28)) + 'px';
+            제안.style.overflowY = 'auto';
+            선택보이기();
+          }
+          높이();
+          var 항 = 제안.children[고름];
+          if (!항) return;
+          var 칸 = 항.getBoundingClientRect();
+          if (칸.top >= 0 && 칸.bottom <= 바닥() + 1) return;
+          var 상자 = 입력.getBoundingClientRect();
+          if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
+          상자 = 입력.getBoundingClientRect();
+          var 세줄 = 16 + 44 * 3;
+          var 필요 = 상자.bottom - (바닥() - 세줄);
+          var 가능 = 상자.top - 8;
+          if (필요 > 0 && 가능 > 0) window.scrollBy(0, Math.min(필요, 가능));
+          높이();
+        }
+        function 제안그리기(유지) {
+          var 기억 = null;
+          if (!유지) {
+            기억 = 후보기억[index] || null;
+            후보기억[index] = null;
+            고름 = 0;
+          }
           제안.textContent = '';
           var 글 = 입력.value.replace(/\s+/g, ' ').trim();
-          var 후보 = 글 ? 메뉴찾기(글) : [];
-          없음알림.hidden = !로우불러옴 || !글 || 후보.length > 0;
-          후보.forEach(function (메뉴) {
+          var 후보 = 글 && !후보닫음 ? 메뉴찾기(글) : [];
+          없음알림.hidden = !로우불러옴 || !글 || 메뉴찾기(글).length > 0;
+          if (기억) {
+            후보.forEach(function (메뉴, 번호) {
+              if (메뉴.이름 === 기억.이름 && 메뉴.분류 === 기억.분류) 고름 = 번호;
+            });
+          }
+          if (!후보.length) 고름 = 0;
+          else if (고름 >= 후보.length) 고름 = 후보.length - 1;
+          후보.forEach(function (메뉴, 번호) {
             var 항 = document.createElement('button');
             항.type = 'button';
+            if (번호 === 고름) 항.className = 'on';
+            항.dataset.이름 = 메뉴.이름;
+            항.dataset.분류 = 메뉴.분류;
             항.textContent = 메뉴.이름 + ' · ' + 메뉴.분류;
             항.addEventListener('click', function () {
               품목.제품구성.push({ 분류: 메뉴.분류, 이름: 메뉴.이름, 개수: '', 로우없음: false });
@@ -1499,8 +1555,34 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             });
             제안.appendChild(항);
           });
+          if (후보.length) 목록맞추기();
         }
-        입력.addEventListener('input', 제안그리기);
+        입력.addEventListener('input', function () {
+          후보닫음 = false;
+          제안그리기(false);
+        });
+        입력.addEventListener('keydown', function (이벤트) {
+          if (이벤트.isComposing || 이벤트.keyCode === 229) return;
+          if (이벤트.key === 'ArrowDown' || 이벤트.key === 'ArrowUp') {
+            if (!제안.children.length && 후보닫음) {
+              후보닫음 = false;
+              제안그리기(true);
+            }
+            if (!제안.children.length) return;
+            이벤트.preventDefault();
+            if (이벤트.key === 'ArrowDown') 고름 = Math.min(고름 + 1, 제안.children.length - 1);
+            else 고름 = Math.max(고름 - 1, 0);
+            제안그리기(true);
+          } else if (이벤트.key === 'Enter') {
+            이벤트.preventDefault();
+            if (후보닫음 || !제안.children.length) return;
+            제안.children[고름].click();
+          } else if (이벤트.key === 'Escape') {
+            이벤트.preventDefault();
+            후보닫음 = true;
+            제안.textContent = '';
+          }
+        });
         카드.appendChild(입력);
         카드.appendChild(제안);
         카드.appendChild(없음알림);
