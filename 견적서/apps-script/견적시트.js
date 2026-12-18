@@ -28,10 +28,15 @@ var 견적시트 = (function () {
     return (고객 + '_' + 날짜).replace(/[\\/?*[\]:]/g, '').slice(0, 90);
   }
 
+  function 같은시트(가, 나) {
+    if (가 && 나 && 가.getSheetId && 나.getSheetId) return 가.getSheetId() === 나.getSheetId();
+    return 가 === 나;
+  }
+
   function 탭이름고르기(기본, 시트들, 자기) {
     function 씀(이름) {
       for (var i = 0; i < 시트들.length; i++) {
-        if (시트들[i] !== 자기 && 시트들[i].getName() === 이름) return true;
+        if (!같은시트(시트들[i], 자기) && 시트들[i].getName() === 이름) return true;
       }
       return false;
     }
@@ -333,7 +338,7 @@ var 견적시트 = (function () {
 
   function 옛탭지우기(책) {
     var 시트 = 책.시트;
-    var 남음 = 책.책.getSheets().filter(function (값) { return 값 !== 시트; });
+    var 남음 = 책.책.getSheets().filter(function (값) { return !같은시트(값, 시트); });
     if (!남음.length) {
       책.휴지 = true;
       return;

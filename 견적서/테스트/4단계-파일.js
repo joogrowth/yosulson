@@ -29,7 +29,10 @@ function 세상() {
   var 파일들 = [];
   var 휴지 = [];
   var 순번 = 0;
+  var 시트번호 = 0;
   function 시트(이름) {
+    시트번호 += 1;
+    var 번호 = 시트번호;
     var 메타들 = [];
     var 지금 = 이름;
     var 만든 = {
@@ -46,7 +49,7 @@ function 세상() {
       풀림: 0,
       getName: function () { return 지금; },
       setName: function (값) { 지금 = 값; },
-      getSheetId: function () { return 1; },
+      getSheetId: function () { return 번호; },
       clear: function () {},
       setHiddenGridlines: function () {},
       setColumnWidth: function (열, 너비) { 만든.열[열] = 너비; },
@@ -91,14 +94,31 @@ function 세상() {
     };
     return 만든;
   }
+  function 껍질(원본) {
+    var 밖 = {};
+    Object.keys(원본).forEach(function (키) {
+      if (typeof 원본[키] === 'function') 밖[키] = function () { return 원본[키].apply(원본, arguments); };
+      else 밖[키] = 원본[키];
+    });
+    return 밖;
+  }
   function 책(id, 이름) {
     var 시트들 = [];
+    var 지운호출 = [];
     return {
+      지운호출: 지운호출,
       getId: function () { return id; },
       getName: function () { return 이름; },
-      getSheets: function () { return 시트들.slice(); },
+      getSheets: function () { return 시트들.map(껍질); },
       insertSheet: function (값) { var 만든 = 시트(값); 시트들.push(만든); return 만든; },
-      deleteSheet: function (대상) { 시트들 = 시트들.filter(function (값) { return 값 !== 대상; }); }
+      deleteSheet: function (대상) {
+        지운호출.push(대상.getName());
+        var 번호 = 대상.getSheetId ? 대상.getSheetId() : null;
+        시트들 = 시트들.filter(function (값) {
+          if (번호 != null && 값.getSheetId) return 값.getSheetId() !== 번호;
+          return 값 !== 대상;
+        });
+      }
     };
   }
   function 등록(만든) {
@@ -194,7 +214,11 @@ var 수식시트 = 수식세상.파일들[0].책.getSheets()[0];
 확인(수식시트.서식.C4 === '@' && 수식시트.값.C4 === '=시험' && !수식시트.식.C4 && 수식시트.서식.B14 === '@' && 수식시트.값.B14 === '+내용' && 수식시트.서식.C14 === '@' && 수식시트.값.C14 === '@메뉴' && !!수식시트.식.F14, '등호로 시작하는 입력은 일반 텍스트로 쓰고 금액만 수식이다');
 확인(수식세상.반영횟수 >= 2 && fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8').indexOf('SpreadsheetApp.flush') >= 0, '월 탭과 임시 시트를 쓴 뒤 flush를 부른다');
 도구.견적시트.입구({ 종류: '파일', 내부번호: '식', 확장: 'xlsx', 내용: 수식내용 }, 수식세상);
+수식시트 = 수식세상.파일들[0].책.getSheets()[0];
 확인(수식시트.지운그림 >= 1 && 수식시트.풀림 >= 1, '같은 탭을 갱신하면 도장과 병합을 먼저 지운다');
+var 첫장 = 수식세상.파일들[0].책.getSheets()[0];
+var 두번째장 = 수식세상.파일들[0].책.getSheets()[0];
+확인(첫장 !== 두번째장 && 첫장.getSheetId() === 두번째장.getSheetId(), '시트 목록은 부를 때마다 새 객체를 준다');
 var 확인세상 = 세상();
 var 확인결과 = 도구.견적시트.입구({ 종류: '확인' }, 확인세상);
 확인(확인결과.됨 && 확인결과.글그대로 && 확인결과.도장수 === 1 && 확인결과.지움 >= 1 && 확인세상.파일들.length === 0 && 확인세상.휴지.some(function (아이디) { return String(아이디).indexOf('임시-') === 0; }), '확인은 등호 글을 그대로 두고 도장은 한 장이며 끝나면 지운다');
@@ -208,6 +232,15 @@ var 겹침 = 탭들(도구, 의존).map(function (행) { return 행.탭; }).sort
 var 이동 = 탭들(도구, 의존).filter(function (행) { return 행.번호 === 'A'; });
 var 삼월 = 탭들(도구, 의존).filter(function (행) { return 행.파일 === '상담중_2026-03'; });
 확인(이동.length === 1 && 이동[0].파일 === '상담중_2026-04' && 삼월.length === 1 && 삼월[0].번호 === 'B', '월이 바뀌면 옛 탭을 지우고 새 월 파일에 만든다');
+var 삼월책 = 의존.파일들.filter(function (파일) { return 파일.getName() === '상담중_2026-03'; })[0].책;
+확인(삼월책.지운호출.indexOf('시험고객_2026-03-04') >= 0 && 삼월책.getSheets().length === 1 && 삼월책.getSheets()[0].getName() !== '시험고객_2026-03-04', '탭이 둘 이상이면 옮기는 탭만 지운다');
+var 혼자 = 세상();
+var 혼자책 = [];
+var 원래만들기 = 혼자.책만들기;
+혼자.책만들기 = function (이름) { var 만든 = 원래만들기(이름); 혼자책.push(만든); return 만든; };
+도구.견적시트.입구({ 종류: '확인' }, 혼자);
+var 혼자월 = 혼자책.filter(function (만든) { return 만든.getName().indexOf('상담중_') === 0; })[0];
+확인(!!혼자월 && 혼자월.getSheets().length === 1 && 혼자월.지운호출.indexOf(혼자월.getSheets()[0].getName()) < 0 && 혼자.휴지.indexOf(혼자월.getId()) >= 0, '탭이 하나뿐이면 지우지 않고 휴지만 표시한다');
 var 던지기 = 세상();
 던지기.내보내기 = function () { throw new Error('fail'); };
 var 던짐 = false;
