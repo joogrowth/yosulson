@@ -1770,6 +1770,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           견적편집.내용.자유줄.push({ 이름: 항[0], 수량: '', 금액: '' });
           초안예약();
           금액상자그리기();
+          견적금액그리기();
         });
         자유단추.appendChild(추가);
       });
@@ -1785,9 +1786,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       항.disabled = 잠금;
       항.addEventListener('click', function () {
         견적편집.내용.부가세 = 옵션[0];
-        견적금액그리기();
         초안예약();
         금액상자그리기();
+        견적금액그리기();
       });
       세금.appendChild(항);
     });

@@ -120,6 +120,8 @@ var 검색함수 = 입력글.slice(입력글.indexOf('function 검색유지'), �
 var 행사콜백 = 행사구간.slice(행사구간.indexOf('종류선택만들기({ 값: 머리값.행사유형'), 행사구간.indexOf('if (만든.모드'));
 확인(행사콜백.indexOf('견적품목그리기()') >= 0 && 행사콜백.indexOf('금액상자그리기()') > 행사콜백.indexOf('견적품목그리기()') && 행사콜백.indexOf('견적금액그리기()') > 행사콜백.indexOf('금액상자그리기()'), '첫 줄을 채운 뒤 금액 표시를 다시 그린다');
 확인(행사콜백.indexOf('else if (!다음.직접) 첫줄따라옴 = false') >= 0, '목록으로 바꾸면 첫 줄 따라오기를 끈다');
+var 세금 = 입력글.slice(입력글.indexOf("['10', '세액 10%']"), 입력글.indexOf("합계글.className"));
+확인(세금.indexOf('금액상자그리기()') >= 0 && 세금.indexOf('금액상자그리기()') < 세금.indexOf('견적금액그리기()'), '세액 버튼은 금액 상자를 먼저 그리고 금액을 나중에 채운다');
 확인(입력글.indexOf('총예산') < 0 && 입력글.indexOf('1인당 예산') < 0 && 입력글.indexOf('budgetShow') < 0, '인원 카드와 예산 칸은 없다');
 var 줄추가 = 입력글.slice(입력글.indexOf("더.textContent = '+ 줄 추가'"), 입력글.indexOf('requestAnimationFrame'));
 확인(줄추가.indexOf('견적품목그리기()') >= 0 && 줄추가.indexOf('견적금액그리기()') > 줄추가.indexOf('견적품목그리기()'), '줄을 추가하면 수량 합계를 바로 다시 계산한다');
