@@ -1057,15 +1057,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     행사종류칸.appendChild(행사종류글);
     유형줄.appendChild(행사종류칸);
     행사직접 = false;
+    첫줄따라옴 = false;
     행사종류다시 = function () {
       while (행사종류칸.children.length > 1) 행사종류칸.removeChild(행사종류칸.lastChild);
       var 만든 = 종류선택만들기({ 값: 머리값.행사유형 || '', 직접: 행사직접 }, 잠금, function (다음) {
         행사직접 = 다음.직접;
         머리값.행사유형 = 다음.값;
         if (첫줄종류채우기(견적편집.내용.품목, 다음.값, 다음.직접)) {
-          견적품목그리기();
-          금액상자그리기();
-          견적금액그리기();
+          첫줄따라옴 = true;
+          검색유지(function () {
+            견적품목그리기();
+            금액상자그리기();
+            견적금액그리기();
+          });
         }
         초안예약();
         행사종류다시();
@@ -1074,23 +1078,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       행사종류칸.appendChild(만든.선택);
       if (만든.모드 === '직접') {
         var 종류이름 = 칸('종류 이름', 머리값.행사유형, function (값) {
-          var 이전 = 머리값.행사유형 || '';
           머리값.행사유형 = 값;
           행사직접 = true;
-          var 첫 = (견적편집.내용.품목 || [])[0];
-          var 따라옴 = 첫 && 첫.직접 && 첫.종류 === 이전;
-          if (따라옴) {
-            첫.종류 = 값;
-            첫.직접 = true;
-            내용맞추기(첫);
+          if (첫줄따라옴 && 첫줄종류글맞추기(값)) return;
+          if (첫줄종류채우기(견적편집.내용.품목, 값, true)) 첫줄따라옴 = true;
+          else if (!첫줄따라옴) return;
+          검색유지(function () {
             견적품목그리기();
             금액상자그리기();
             견적금액그리기();
-          } else if (첫줄종류채우기(견적편집.내용.품목, 값, true)) {
-            견적품목그리기();
-            금액상자그리기();
-            견적금액그리기();
-          }
+          });
         }, 잠금, 'text');
         종류이름.classList.add('kindname');
         행사종류칸.appendChild(종류이름);
@@ -1359,6 +1356,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   var 행사직접 = false;
+  var 첫줄따라옴 = false;
   var 행사종류다시 = function () {};
   var 줄열림 = new WeakMap();
   var 후보기억 = [];
@@ -1376,6 +1374,42 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       입력칸.value = '';
       입력칸.focus();
     }
+  }
+  function 첫줄종류글맞추기(값) {
+    var 첫 = (견적편집.내용.품목 || [])[0];
+    if (!첫) return false;
+    첫.종류 = 값;
+    첫.직접 = true;
+    내용맞추기(첫);
+    var 줄 = document.querySelector('#quoteItems .item');
+    var 선택 = 줄 && 줄.querySelector('.line5 select');
+    var 이름칸 = 줄 && 줄.querySelector('.kindname input');
+    if (!선택 || 선택.value !== 직접값 || !이름칸) return false;
+    이름칸.value = 값 || '';
+    var 요약 = 줄.querySelector('.linehead span');
+    if (요약) 요약.textContent = 줄요약(첫);
+    return true;
+  }
+  function 검색유지(그리기) {
+    var 적힌 = [];
+    var 포커스 = -1;
+    후보기억 = [];
+    document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
+      적힌[번호] = 입력.value;
+      if (document.activeElement === 입력) 포커스 = 번호;
+      var 항 = 입력.parentElement && 입력.parentElement.querySelector('.suggest button.on');
+      if (항) 후보기억[번호] = { 이름: 항.dataset.이름 || '', 분류: 항.dataset.분류 || '' };
+    });
+    그리기();
+    document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
+      if (적힌[번호]) 입력.value = 적힌[번호];
+      입력.dispatchEvent(new Event('input'));
+      if (번호 === 포커스) {
+        입력.focus();
+        var 끝 = 입력.value.length;
+        if (입력.setSelectionRange) 입력.setSelectionRange(끝, 끝);
+      }
+    });
   }
   var 토글받음 = false;
   function 견적품목그리기() {
@@ -1404,6 +1438,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         줄삭제.addEventListener('click', function (이벤트) {
           이벤트.preventDefault();
           이벤트.stopPropagation();
+          if (index === 0) 첫줄따라옴 = false;
           견적편집.내용.품목.splice(index, 1);
           초안예약();
           견적품목그리기();
@@ -1419,6 +1454,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 종류글 = document.createElement('span');
       종류글.textContent = '케이터링 종류';
       var 만든종류 = 종류선택만들기({ 값: 품목.종류 || '', 직접: !!품목.직접 }, 잠금, function (다음) {
+        if (index === 0) 첫줄따라옴 = false;
         품목.직접 = 다음.직접;
         품목.종류 = 다음.값;
         내용맞추기(품목);
@@ -1431,6 +1467,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       윗줄.appendChild(종류묶음);
       if (만든종류.모드 === '직접' && !잠금) {
         var 종류이름 = 칸('종류 이름', 품목.종류, function (값) {
+          if (index === 0) 첫줄따라옴 = false;
           품목.종류 = 값;
           내용맞추기(품목);
         }, 잠금, 'text');
