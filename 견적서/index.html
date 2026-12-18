@@ -145,6 +145,7 @@ select{
 }
 select:disabled{opacity:.55;cursor:default}
 .timerow select{padding:0 28px 0 8px;background-position:right 8px center}
+select.kindpick{padding-right:16px;background-position:right 4px center;background-size:8px 6px}
 .quote .topbar{height:auto;min-height:0}
 body:has(.wrap.quote){background:#f6f2ec}
 .quote{--bg:#f6f2ec;--card:#fffdf9;--accent:#d9607c;--accent-fg:#ffffff;--box:#fffdf9;--line:#eadfd4;--block:18px;--after-title:12px;--label:6px}
@@ -1181,6 +1182,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 종류선택만들기(상태, 잠금, 바뀜) {
     var 종류들 = 종류후보();
     var 선택 = document.createElement('select');
+    선택.className = 'kindpick';
     선택.disabled = 잠금;
     var 빈칸 = document.createElement('option');
     빈칸.value = '';
