@@ -301,6 +301,7 @@ var 표너비 = 856;
 var 자리 = 도장자리(표너비);
 확인(Math.abs(자리.지름 / 표너비 - 0.0722) < 1e-9 && Math.abs(자리.가로중심 / 표너비 - 0.031) < 1e-9 && Math.abs(자리.세로올림 / 표너비 - 0.0087) < 1e-9, '도장 지름과 가로·세로 중심이 표 너비 비율을 지킨다');
 확인(입력글.indexOf('대표자줄.appendChild(도장그림)') >= 0 && 입력글.indexOf('grid-template-columns:1fr 286px') >= 0 && 입력글.indexOf('grid-template-columns:106px 180px') >= 0 && 입력글.indexOf("라벨 === '고객명'") >= 0, '오른쪽 머리 칸은 106px와 180px이고 도장은 대표자 줄에 있다');
+확인(입력글.indexOf('.preview-head{display:grid;grid-template-columns:1fr 286px;gap:8px 16px;margin-bottom:14px;align-items:start;font-size:13px;line-height:1.35}') >= 0 && 입력글.indexOf('.preview-head .preview-pair b{font-size:13px;font-weight:700;line-height:1.35;text-align:center}') >= 0 && 입력글.indexOf('.preview-head .preview-pair span{font-size:13px;font-weight:400;line-height:1.35;white-space:pre-line}') >= 0 && 입력글.indexOf('.biz-rep{min-height:30px}') >= 0 && 입력글.indexOf('font-size:10.5px') < 0 && 입력글.indexOf('font-size:9.5px') < 0, '머리 라벨은 모두 굵게, 값은 모두 보통이고 글자 크기가 같다');
 var 탭노드 = new Function(입력글.slice(입력글.indexOf('function 견적서탭노드'), 입력글.indexOf('function 견적서파일이름')) + '\nreturn 견적서탭노드;')();
 var 탭목록 = 탭노드({ querySelectorAll: function () {
   return [
