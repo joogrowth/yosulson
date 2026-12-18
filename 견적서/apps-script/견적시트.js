@@ -149,7 +149,7 @@ var 견적시트 = (function () {
       if (시트.setColumnWidth) 시트.setColumnWidth(i + 1, 픽셀(px));
     });
     if (시트.setHiddenGridlines) 시트.setHiddenGridlines(true);
-    var 줄높이 = { 1: 59, 2: 189, 3: 66, 4: 70, 5: 104, 6: 79, 7: 65, 8: 74, 9: 64, 10: 38, 11: 39, 12: 44, 13: 46 };
+    var 줄높이 = { 1: 59, 2: 189, 3: 66, 4: 70, 5: 104, 6: 79, 7: 100, 8: 74, 9: 64, 10: 38, 11: 39, 12: 44, 13: 46 };
     Object.keys(줄높이).forEach(function (행) {
       if (시트.setRowHeight) 시트.setRowHeight(Number(행), 픽셀(줄높이[행]));
     });
@@ -186,7 +186,13 @@ var 견적시트 = (function () {
     var 행 = 14;
     var 첫 = 행;
     function 품목줄(구성, 수량, 단가, 내용글, 금액식) {
-      if (시트.setRowHeight) 시트.setRowHeight(행, 픽셀(87));
+      function 줄수(값) {
+        var 글 = 값 == null ? '' : String(값);
+        if (!글) return 1;
+        return 글.split('\n').length;
+      }
+      var 줄 = Math.max(줄수(구성), 줄수(내용글));
+      if (시트.setRowHeight) 시트.setRowHeight(행, Math.max(픽셀(87), 줄 * 17 + 14));
       글꼴(문자(범위(시트, 'B' + 행), 내용글 || '').setHorizontalAlignment('center').setWrap(true), 9.5, false);
       글꼴(문자(범위(시트, 'C' + 행), 구성).setHorizontalAlignment('center').setWrap(true), 9.5, false);
       var 수량칸 = 글꼴(범위(시트, 'D' + 행).setHorizontalAlignment('right'), 9, false);
@@ -384,7 +390,7 @@ var 견적시트 = (function () {
     if (!의존.내보내기 && typeof UrlFetchApp !== 'undefined') {
       의존.내보내기 = function (id, gid, 확장) {
         var 주소 = 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=' + 확장;
-        if (확장 === 'pdf') 주소 += '&size=A4&portrait=true&fitw=true&fith=true&gridlines=false&top_margin=0&bottom_margin=0&left_margin=0&right_margin=0&gid=' + gid;
+        if (확장 === 'pdf') 주소 += '&size=A4&portrait=true&fitw=true&fith=true&gridlines=false&top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4&horizontal_alignment=CENTER&gid=' + gid;
         var 응답 = UrlFetchApp.fetch(주소, {
           headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
           muteHttpExceptions: true
