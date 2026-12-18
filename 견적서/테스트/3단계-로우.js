@@ -95,7 +95,7 @@ var 메뉴정리 = 화면.로우읽기.입구({
 var 입구글 = fs.readFileSync(path.join(스크립트, '입구.js'), 'utf8');
 확인(입구글.indexOf("action === '로우 메뉴'") >= 0 && 입구글.indexOf("화면: '금액이 있는 견적서 화면'") >= 0, '메뉴 읽기는 금액 화면 권한이 있어야 한다');
 var 입력글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('+ 유형 추가') >= 0, '종류, 없는 메뉴 표시, 행사유형 추가가 화면에 있다');
+확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('케이터링 종류') >= 0 && 입력글.indexOf('+ 유형 추가') < 0, '종류와 없는 메뉴 표시가 있고 행사유형 추가 단추는 없다');
 var 머리시작 = 입력글.indexOf('function 머리열기');
 var 머리끝 = 입력글.indexOf('function 견적표기', 머리시작);
 var 머리열기 = new Function(입력글.slice(머리시작, 머리끝) + '\nreturn 머리열기;')();
@@ -110,8 +110,12 @@ var 종류모드 = new Function(입력글.slice(모드시작, 모드끝) + '\nre
 확인(종류모드({ 종류: '시험종류', 직접: false }, ['시험종류'], true) === '목록', '목록에 있는 종류는 선택 상태다');
 확인(종류모드({ 종류: '없는이름', 직접: false }, ['시험종류'], true) === '직접', '응답 뒤 목록에 없는 종류만 직접 입력이다');
 var 응답구간 = 입력글.slice(입력글.indexOf("요청('로우 메뉴')"), 입력글.indexOf('function 견적품목그리기'));
-확인(응답구간.indexOf('영역.contains(칸)') >= 0 && 응답구간.indexOf('견적금액그리기()') > 응답구간.indexOf('로우불러옴 = true'), '입력 중이면 다시 그리지 않고 금액 표시는 채운다');
-확인(입력글.indexOf('없음.hidden = !구성.이름 || !구성.로우없음') >= 0, '메뉴 이름을 고치면 로우에 없음 표시가 바뀐다');
+확인(응답구간.indexOf('견적품목그리기()') >= 0 && 응답구간.indexOf('setSelectionRange') >= 0 && 응답구간.indexOf("dispatchEvent(new Event('input'))") >= 0 && 응답구간.indexOf('견적금액그리기()') > 응답구간.indexOf('로우불러옴 = true'), '읽기가 끝나면 종류와 경고를 다시 그리고 치던 글과 커서를 되돌린다');
+확인(입력글.indexOf('없음알림.hidden = !로우불러옴 || !글 || 후보.length > 0') >= 0, '로우 읽기 전에는 로우에 없음을 보이지 않는다');
+확인(입력글.indexOf('new WeakMap()') >= 0 && 입력글.indexOf('줄열림.set(품목, 카드.open)') >= 0, '줄 열림은 줄 번호가 아니라 그 줄에만 붙는다');
+var 유지 = 입력글.slice(입력글.indexOf('function 메뉴뒤유지'), 입력글.indexOf('function 견적품목그리기'));
+확인(유지.indexOf('줄열림.set(견적편집.내용.품목[index], true)') >= 0 && 유지.indexOf('견적금액그리기()') > 유지.indexOf('견적품목그리기()') && 유지.indexOf('입력칸.focus()') > 유지.indexOf("입력칸.value = ''"), '메뉴를 넣은 뒤에도 줄은 열려 있고 금액 표시와 커서가 남는다');
+확인(입력글.indexOf('없음.hidden = !로우불러옴 || !구성.이름 || !구성.로우없음') >= 0, '메뉴 이름을 고치면 로우에 없음 표시가 바뀐다');
 var 속성 = 화면.로우읽기.입구({ 종류: '정리', 종류행: ['직접'], 분류행: [['constructor', '시험메뉴']] });
 확인(속성.종류.indexOf('직접') >= 0, '시트 종류 이름이 직접이어도 목록에 남는다');
 확인(속성.분류줄.indexOf('constructor') >= 0, 'constructor 분류는 분류 줄에서 빠지지 않는다');
