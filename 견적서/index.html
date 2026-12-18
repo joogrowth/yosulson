@@ -1392,6 +1392,18 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 메뉴찾기(글) {
     return 메뉴연결({ 종류: '후보', 글: 글, 메뉴: 로우캐시.메뉴 || [] });
   }
+  function 메뉴이미있음(구성, 메뉴) {
+    return (구성 || []).some(function (줄) { return 줄.분류 === 메뉴.분류 && 줄.이름 === 메뉴.이름; });
+  }
+  function 줄후보(구성, 찾은) {
+    return (찾은 || []).filter(function (메뉴) { return !메뉴이미있음(구성, 메뉴); });
+  }
+  function 없음숨김(불러옴, 글, 찾은수) {
+    return !불러옴 || !글 || 찾은수 > 0;
+  }
+  function 중복보임(글, 찾은수, 후보수) {
+    return !!글 && 찾은수 > 0 && 후보수 === 0;
+  }
   function 분류메뉴(분류) {
     var 목록 = [];
     (로우캐시.메뉴 || []).forEach(function (메뉴) {
@@ -1647,6 +1659,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         없음알림.className = 'miss';
         없음알림.textContent = '로우에 없음';
         없음알림.hidden = true;
+        var 중복알림 = document.createElement('p');
+        중복알림.className = 'miss';
+        중복알림.textContent = '이미 넣은 메뉴입니다';
+        중복알림.hidden = true;
         var 고름 = 0;
         var 후보닫음 = !!후보닫힘[index];
         function 선택보이기() {
@@ -1682,8 +1698,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           }
           제안.textContent = '';
           var 글 = 입력.value.replace(/\s+/g, ' ').trim();
-          var 후보 = 글 && !후보닫음 ? 메뉴찾기(글) : [];
-          없음알림.hidden = !로우불러옴 || !글 || 메뉴찾기(글).length > 0;
+          var 찾은 = 글 && !후보닫음 ? 메뉴찾기(글) : [];
+          var 후보 = 줄후보(품목.제품구성, 찾은);
+          없음알림.hidden = 없음숨김(로우불러옴, 글, 메뉴찾기(글).length);
+          중복알림.hidden = !중복보임(글, 메뉴찾기(글).length, 후보.length);
           if (기억) {
             후보.forEach(function (메뉴, 번호) {
               if (메뉴.이름 === 기억.이름 && 메뉴.분류 === 기억.분류) 고름 = 번호;
@@ -1699,7 +1717,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             항.dataset.분류 = 메뉴.분류;
             항.textContent = 메뉴.이름 + ' · ' + 메뉴.분류;
             항.addEventListener('click', function () {
-              품목.제품구성.push({ 분류: 메뉴.분류, 이름: 메뉴.이름, 개수: '', 로우없음: false });
+              if (!메뉴이미있음(품목.제품구성, 메뉴)) 품목.제품구성.push({ 분류: 메뉴.분류, 이름: 메뉴.이름, 개수: '', 로우없음: false });
               메뉴뒤유지(index);
             });
             제안.appendChild(항);
@@ -1741,6 +1759,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         카드.appendChild(입력);
         카드.appendChild(제안);
         카드.appendChild(없음알림);
+        카드.appendChild(중복알림);
       }
       상자.appendChild(카드);
     });
