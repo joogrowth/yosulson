@@ -37,7 +37,13 @@ function 세상() {
       줄: {},
       병합: [],
       배경: {},
+      서식: {},
+      값: {},
+      식: {},
       도장: null,
+      이미지: [],
+      지운그림: 0,
+      풀림: 0,
       getName: function () { return 지금; },
       setName: function (값) { 지금 = 값; },
       getSheetId: function () { return 1; },
@@ -45,14 +51,16 @@ function 세상() {
       setHiddenGridlines: function () {},
       setColumnWidth: function (열, 너비) { 만든.열[열] = 너비; },
       setRowHeight: function (행, 높이) { 만든.줄[행] = 높이; },
+      getDataRange: function () { return 만든.getRange('A1:G80'); },
+      getImages: function () { return 만든.이미지.slice(); },
       getDeveloperMetadata: function () { return 메타들; },
       addDeveloperMetadata: function (키, 값) {
         메타들.push({ getKey: function () { return 키; }, getValue: function () { return 값; } });
       },
       getRange: function (주소) {
         var 곳 = {
-          setValue: function () { return 곳; },
-          setFormula: function () { return 곳; },
+          setValue: function (값) { 만든.값[주소] = 값; return 곳; },
+          setFormula: function (값) { 만든.식[주소] = 값; return 곳; },
           setFontFamily: function () { return 곳; },
           setFontSize: function () { return 곳; },
           setFontWeight: function () { return 곳; },
@@ -60,8 +68,10 @@ function 세상() {
           setVerticalAlignment: function () { return 곳; },
           setWrap: function () { return 곳; },
           setBackground: function (색) { 만든.배경[주소] = 색; return 곳; },
-          setNumberFormat: function () { return 곳; },
+          setNumberFormat: function (형식) { 만든.서식[주소] = 형식; return 곳; },
           setBorder: function () { return 곳; },
+          breakApart: function () { 만든.풀림 += 1; return 곳; },
+          clearFormat: function () { return 곳; },
           setFontLine: function () { return 곳; },
           merge: function () { 만든.병합.push(주소); return 곳; }
         };
@@ -69,6 +79,7 @@ function 세상() {
       },
       insertImage: function (블롭, 열, 행, x, y) {
         만든.도장 = { 열: 열, 행: 행, x: x, y: y };
+        만든.이미지.push({ remove: function () { 만든.지운그림 += 1; } });
         return {
           setWidth: function (값) { 만든.도장.너비 = 값; },
           setHeight: function (값) { 만든.도장.높이 = 값; }
@@ -121,6 +132,8 @@ function 세상() {
     내보내기: function (id, gid, 확장) { return { base64: 'QQ==', mime: 확장 }; },
     도장블롭: function () { return {}; },
     잠그기: function (일) { return 일(); },
+    반영횟수: 0,
+    반영: function () { this.반영횟수 += 1; },
     계산: function () { return { 됨: true, 공급가액: 1000, 세액: 100, 최종금액: 1100 }; }
   };
 }
@@ -162,6 +175,17 @@ var 모양 = 의존.파일들[0].책.getSheets()[0];
 확인(모양.배경.D17 === '#ffff00' && 모양.배경.E17 === '#ffff00' && 모양.배경.F17 !== '#ffff00', '노란색은 최종금액 라벨 칸만이다');
 확인(모양.도장 && 모양.도장.열 === 6 && 모양.도장.행 === 3 && 모양.도장.x === 154 && 모양.도장.y === 21 && 모양.도장.너비 === 77 && 모양.도장.높이 === 77, '도장은 대표자 칸 오른쪽 154, 21 위치에 77px로 둔다');
 확인(fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8').indexOf('top_margin=0&bottom_margin=0&left_margin=0&right_margin=0') >= 0, 'PDF는 A4 세로, 폭 맞춤, 여백 0으로 내보낸다');
+var 수식내용 = 내용('2026-03-04');
+수식내용.머리.고객명 = '=시험';
+수식내용.품목[0].내용 = '+내용';
+수식내용.품목[0].제품구성 = [{ 이름: '@메뉴' }];
+var 수식세상 = 세상();
+도구.견적시트.입구({ 종류: '파일', 내부번호: '식', 확장: 'xlsx', 내용: 수식내용 }, 수식세상);
+var 수식시트 = 수식세상.파일들[0].책.getSheets()[0];
+확인(수식시트.서식.C4 === '@' && 수식시트.값.C4 === '=시험' && !수식시트.식.C4 && 수식시트.서식.B14 === '@' && 수식시트.값.B14 === '+내용' && 수식시트.서식.C14 === '@' && 수식시트.값.C14 === '@메뉴' && !!수식시트.식.F14, '등호로 시작하는 입력은 일반 텍스트로 쓰고 금액만 수식이다');
+확인(수식세상.반영횟수 >= 2 && fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8').indexOf('SpreadsheetApp.flush') >= 0, '월 탭과 임시 시트를 쓴 뒤 flush를 부른다');
+도구.견적시트.입구({ 종류: '파일', 내부번호: '식', 확장: 'xlsx', 내용: 수식내용 }, 수식세상);
+확인(수식시트.지운그림 >= 1 && 수식시트.풀림 >= 1, '같은 탭을 갱신하면 도장과 병합을 먼저 지운다');
 도구.견적시트.입구({ 종류: '파일', 내부번호: 'A', 확장: 'pdf', 내용: 내용('2026-03-04') }, 의존);
 var 다시 = 탭들(도구, 의존);
 확인(다시.length === 1 && 다시[0].번호 === 'A', '같은 내부번호는 새 탭을 만들지 않고 갱신한다');

@@ -2590,14 +2590,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     링크.click();
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
+  function 파일요청판단(응답) {
+    if (!응답 || 응답.실패 || !응답.내부번호) return { 요청: false, 문구: (응답 && 응답.message) || '저장하지 못했습니다.' };
+    return { 요청: true, 내부번호: 응답.내부번호 };
+  }
   function 견적파일받기(확장) {
+    if (견적편집.읽기전용) return Promise.reject(new Error('이전 버전에서는 파일을 받을 수 없습니다.'));
     var 상태 = 견적편집.상태 === '최종확정' ? '최종확정' : '진행중';
-    var 준비 = 견적편집.읽기전용 ? Promise.resolve({ 내부번호: 견적편집.내부번호 }) : 견적저장(상태);
+    var 준비 = 견적저장(상태);
     if (!준비 || !준비.then) return Promise.reject(new Error('먼저 저장할 내용을 확인해 주세요.'));
     return 준비.then(function (res) {
-      var 번호 = (res && res.내부번호) || 견적편집.내부번호;
-      if (!번호) throw new Error('견적서를 저장하지 못했습니다.');
-      return 요청('견적 파일', { 내부번호: 번호, 확장: 확장 });
+      var 판단 = 파일요청판단(res);
+      if (!판단.요청) throw new Error(판단.문구);
+      return 요청('견적 파일', { 내부번호: 판단.내부번호, 확장: 확장 });
     }).then(function (res) {
       글내려받기(res.base64, res.mime, 견적서파일이름(견적편집.내용.머리, 확장, 견적편집.내용.문서이름));
     });
@@ -2650,6 +2655,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 'btn sub';
       버튼.textContent = 글;
+      버튼.disabled = !!견적편집.읽기전용;
       버튼.addEventListener('click', function () {
         파일들.forEach(function (하나) { 하나.disabled = true; });
         견적파일받기(확장).then(function () {
@@ -2872,7 +2878,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 머리값 = 견적편집.내용.머리;
     if (!String(머리값.도착시간 || '').trim() || !String(머리값.행사시간시작 || '').trim()) {
       document.getElementById('quoteErr').textContent = '도착시간과 행사시간 시작을 입력해 주세요.';
-      return;
+      return Promise.resolve({ 실패: true, message: '도착시간과 행사시간 시작을 입력해 주세요.' });
     }
     (견적편집.내용.자유줄 || []).forEach(function (줄) {
       if (줄.종류 !== '할인') return;
@@ -2884,7 +2890,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!막힘 && !미리.됨) 막힘 = '너무 큰 금액입니다';
     if (막힘) {
       document.getElementById('quoteErr').textContent = 막힘;
-      return;
+      return Promise.resolve({ 실패: true, message: 막힘 });
     }
     function 보낼숫자(값) {
       var 판정 = 숫자판정(값, false);
@@ -2927,7 +2933,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       견적금액그리기();
       if (세션풀림(e2)) return;
       var 곳 = document.getElementById('quoteErr');
-      if (곳) 곳.textContent = (e2 && e2.message) || '저장하지 못했습니다.';
+      var 문구 = (e2 && e2.message) || '저장하지 못했습니다.';
+      if (곳) 곳.textContent = 문구;
+      return { 실패: true, message: 문구 };
     });
   }
 
