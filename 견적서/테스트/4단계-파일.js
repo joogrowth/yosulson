@@ -49,6 +49,8 @@ function 세상() {
       풀림: 0,
       테두리: [],
       세로: {},
+      줄바꿈: {},
+      줄바꿈전략: {},
       글자: {},
       서식값: {},
       지운열: null,
@@ -90,7 +92,8 @@ function 세상() {
           setFontWeight: function () { return 곳; },
           setHorizontalAlignment: function () { return 곳; },
           setVerticalAlignment: function (값) { 만든.세로[주소] = 값; return 곳; },
-          setWrap: function () { return 곳; },
+          setWrap: function (값) { 만든.줄바꿈[주소] = 값; return 곳; },
+          setWrapStrategy: function (값) { 만든.줄바꿈전략[주소] = 값; return 곳; },
           setBackground: function (색) { 만든.배경[주소] = 색; return 곳; },
           setNumberFormat: function (형식) { 만든.서식[주소] = 형식; return 곳; },
           setBorder: function (위, 왼, 아래, 오른, 세로, 가로, 색, 스타일) {
@@ -246,7 +249,7 @@ function 열합(목록) { return 목록.reduce(function (합, px) { return 합 +
 확인(모양.줄[7] === 45, '사업장 소재지 줄은 두 줄 주소가 들어가게 키운다');
 확인(모양.병합.indexOf('D15:E15') >= 0 && 모양.병합.indexOf('D16:E16') >= 0 && 모양.병합.indexOf('D17:E17') >= 0 && 모양.병합.indexOf('B15:C17') >= 0, '합계 라벨과 왼쪽 빈 칸을 병합한다');
 확인(모양.배경.D17 === '#ffff00' && 모양.배경.E17 === '#ffff00' && 모양.배경.F17 !== '#ffff00', '노란색은 최종금액 라벨 칸만이다');
-확인(모양.도장 && 모양.도장.열 === 6 && 모양.도장.행 === 3 && 모양.도장.x === 96 && 모양.도장.y === 15 && 모양.도장.너비 === 55 && 모양.도장.높이 === 55, '도장은 F열 3행에서 96, 15 위치에 55px로 둔다');
+확인(모양.도장 && 모양.도장.열 === 6 && 모양.도장.행 === 3 && 모양.도장.x === 110 && 모양.도장.y === 15 && 모양.도장.너비 === 55 && 모양.도장.높이 === 55, '도장은 F열 3행에서 110, 15 위치에 55px로 둔다');
 확인(['D14', 'E14', 'F14', 'D15', 'F15', 'D16', 'F16', 'D17', 'F17'].every(function (칸) { return 모양.세로[칸] === 'middle'; }), '수량·단가·금액과 합계 칸은 세로 가운데다');
 function 선(목록, 주소) { return 목록.filter(function (값) { return 값.주소 === 주소; })[0]; }
 function 네변(칸) { return 칸 && 칸.위 && 칸.왼 && 칸.아래 && 칸.오른; }
@@ -272,7 +275,7 @@ var 없음세상 = 세상();
 var 없음시트 = 없음세상.파일들[0].책.getSheets()[0];
 확인(네변(선(없음시트.테두리, 'B14')) && 선(없음시트.테두리, 'B15:C17').아래, '품목과 할인이 없어도 마지막 줄 아래와 빈 블록 아래 선이 있다');
 확인(모양.글자.B2 === 31 && 모양.글자.D17 === 15 && 모양.글자.F7 === 9.5 && ['B1', 'B4', 'C4', 'B5', 'C5', 'B11', 'B12', 'E4', 'F4', 'E5', 'F5', 'E7', 'B13', 'B14', 'C14', 'D14', 'F15', 'F17', 'B19'].every(function (칸) { return 모양.글자[칸] === 10; }), '제목 31, 최종금액 15, 주소 9.5 말고 머리와 표 글자는 10이다');
-확인(모양.글자.E9 === 10 && 모양.글자.F9 === 11 && 모양.글자.F10 === 11 && 모양.글자.F11 === 11 && ['847-14-02025', '010 3922 6247', 'yosulson-food@naver.com'].every(function (글) { return Math.ceil(글.length * 6 * 11 / 9) <= 모양.열[6]; }) && Math.ceil('경기도 고양시 덕양구 중앙로'.length * 8 * 9.5 / 7.5) <= 모양.열[6], '사업자번호·연락처·이메일은 11, 주소는 9.5이고 F열 한 줄에 들어간다');
+확인(모양.글자.E9 === 10 && 모양.글자.F9 === 11 && 모양.글자.F10 === 11 && 모양.글자.F11 === 10 && ['847-14-02025', '010 3922 6247'].every(function (글) { return Math.ceil(글.length * 6 * 11 / 9) <= 모양.열[6]; }) && Math.ceil('yosulson-food@naver.com'.length * 6 * 10 / 9) <= 모양.열[6] && Math.ceil('경기도 고양시 덕양구 중앙로'.length * 8 * 9.5 / 7.5) <= 모양.열[6] && ['F9', 'F10', 'F11'].every(function (칸) { return 모양.줄바꿈[칸] === false; }), '사업자번호·연락처는 11, 이메일은 10이고 F9~F11은 줄바꿈 없이 한 줄이다');
 확인(모양.지운열 && 모양.지운열.시작 === 8 && 모양.지운열.개수 === 3 && 모양.지운행 && 모양.지운행.시작 === 모양.합계.최종행 + 6, '내용 밖 열과 행만 지운다');
 var 시트원문 = fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8');
 확인(시트원문.indexOf('top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4&horizontal_alignment=CENTER') >= 0 && 시트원문.indexOf('size=A4&portrait=true&scale=4') >= 0 && 시트원문.indexOf('fitw=true') < 0 && 시트원문.indexOf("테두리(범위(시트, 'A'") < 0 && 시트원문.indexOf('시트.getMaxColumns && 시트.deleteColumns') >= 0 && 시트원문.indexOf('시트.getMaxRows && 시트.deleteRows') >= 0, 'PDF는 A4 세로, scale=4로 한 쪽에 맞추고 여백 0.4, 가운데 정렬로 내보낸다');
