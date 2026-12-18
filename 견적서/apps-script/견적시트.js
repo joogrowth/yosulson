@@ -310,15 +310,12 @@ var 견적시트 = (function () {
     [공급칸, 세액칸, 최종칸].forEach(function (칸) {
       if (칸.setNumberFormat) 칸.setNumberFormat('#,##0');
     });
-    테두리(범위(시트, 'D' + 세액행), true, true, true, false);
-    테두리(범위(시트, 'E' + 세액행), true, false, true, true);
-    테두리(범위(시트, 'D' + 공급행), true, true, true, false);
-    테두리(범위(시트, 'E' + 공급행), true, false, true, true);
-    테두리(범위(시트, 'D' + 최종행), true, true, true, false);
-    테두리(범위(시트, 'E' + 최종행), true, false, true, true);
-    [세액행, 공급행, 최종행].forEach(function (번호) { 테두리(범위(시트, 'F' + 번호), true, true, true, true); });
     'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 끝), true, true, true, true); });
     테두리(범위(시트, 'B' + 세액행 + ':C' + 최종행), true, true, true, false);
+    [세액행, 공급행, 최종행].forEach(function (번호) {
+      테두리(범위(시트, 'D' + 번호 + ':E' + 번호), true, true, true, true);
+      테두리(범위(시트, 'F' + 번호), true, true, true, true);
+    });
     if (시트.setRowHeight) 시트.setRowHeight(최종행 + 1, 픽셀(48));
     ['저희 yosulson 에서는 정성을 다해 엄선된 재료와 청결을 가장 1순위로', '창의적이고 신선한 푸드스타일링을 해드립니다.', '항상 저희 yosulson을 믿어주시고 이용해주셔서 감사합니다.'].forEach(function (문장, i) {
       var 번호 = 최종행 + 2 + i;
