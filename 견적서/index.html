@@ -1075,6 +1075,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     } else 초안대기 = false;
   }
   function 안내지우기() {
+    견적서창닫기();
     var 알림 = document.querySelectorAll('.notice');
     Array.prototype.forEach.call(알림, function (카드) { 카드.remove(); });
   }
