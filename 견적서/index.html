@@ -1203,29 +1203,27 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       ['샐러드', '두부버섯 SL', '두부버섯 샐러드'],
       ['샐러드', '그릴새우 SL', '그릴새우 샐러드']
     ];
-    function 같은(왼쪽, 오른쪽) {
-      return String(왼쪽 || '').toLowerCase() === String(오른쪽 || '').toLowerCase();
-    }
-    function 포함(전체, 조각) {
-      return String(전체 || '').toLowerCase().indexOf(String(조각 || '').toLowerCase()) >= 0;
+    function 줄임같음(로우명, 이름) {
+      return String(로우명 || '').toLowerCase() === String(이름 || '').toLowerCase();
     }
     function 줄찾기(분류, 이름) {
       var i;
       for (i = 0; i < 표.length; i++) {
-        if (표[i][0] === 분류 && (같은(표[i][1], 이름) || 같은(표[i][2], 이름))) return 표[i];
+        if (표[i][0] === 분류 && (줄임같음(표[i][1], 이름) || 표[i][2] === 이름)) return 표[i];
       }
       return null;
     }
     요청 = 요청 || {};
     if (요청.종류 === '표') return 표.map(function (줄) { return { 분류: 줄[0], 로우: 줄[1], 견적: 줄[2] }; });
     if (요청.종류 === '판단') {
+      if (!요청.이름) return { 로우없음: false };
       var 줄 = 줄찾기(요청.분류, 요청.이름);
       var 로우명 = 줄 ? 줄[1] : 요청.이름;
       var 있음 = false;
       (요청.메뉴 || []).forEach(function (메뉴) {
-        if (메뉴 && 메뉴.분류 === 요청.분류 && 같은(메뉴.이름, 로우명)) 있음 = true;
+        if (메뉴 && 메뉴.분류 === 요청.분류 && 메뉴.이름 === 로우명) 있음 = true;
       });
-      return { 로우없음: !요청.이름 || !있음 };
+      return { 로우없음: !있음 };
     }
     var 결과 = [];
     (요청.메뉴 || []).forEach(function (메뉴) {
@@ -1233,7 +1231,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 연결 = 줄찾기(메뉴.분류, 메뉴.이름);
       var 보이는 = 연결 ? 연결[2] : 메뉴.이름;
       var 글 = 요청.글 || '';
-      if (글 && !포함(메뉴.이름, 글) && !포함(보이는, 글)) return;
+      var 줄임맞음 = 연결 && String(메뉴.이름).toLowerCase().indexOf(String(글).toLowerCase()) >= 0;
+      if (글 && 메뉴.이름.indexOf(글) < 0 && 보이는.indexOf(글) < 0 && !줄임맞음) return;
       결과.push({ 분류: 메뉴.분류, 이름: 보이는 });
     });
     return 결과;
