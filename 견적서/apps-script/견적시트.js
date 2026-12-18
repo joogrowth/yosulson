@@ -192,7 +192,7 @@ var 견적시트 = (function () {
     칸늘리기(시트);
     var 머리 = (내용 && 내용.머리) || {};
     var 문서 = 내용 && (내용.문서이름 === '거래명세서' || 내용.문서이름 === 'INVOICE') ? 내용.문서이름 : '견적서';
-    [75, 174, 708, 235, 207, 354, 74].forEach(function (px, i) {
+    [75, 256, 626, 235, 207, 354, 74].forEach(function (px, i) {
       if (시트.setColumnWidth) 시트.setColumnWidth(i + 1, 픽셀(px));
     });
     if (시트.setHiddenGridlines) 시트.setHiddenGridlines(true);
@@ -220,7 +220,8 @@ var 견적시트 = (function () {
     쌍('E4', '대표자', 'F4', '윤지민', 9.5, 9.5, 'center', 'center');
     범위(시트, 'E4').setBackground('#ededed');
     쌍('E5', '상호', 'F5', 'YOSULSON', 9.5, 9, 'center', 'center');
-    쌍('E7', '사업장 소재지', 'F7', '경기도 고양시 덕양구 중앙로 472번길 65\n1층 (행신동)', 8, 7.5, 'center', 'center');
+    합치기(시트, 'E7:F7');
+    쌍('D7', '사업장 소재지', 'E7', '경기도 고양시 덕양구 중앙로 472번길 65\n1층 (행신동)', 8, 7.5, 'center', 'center');
     쌍('E9', '사업자등록번호', 'F9', '847-14-02025', 8, 7.5, 'center', 'center');
     쌍('E10', '연락처', 'F10', '010 3922 6247', 8, 7.5, 'center', 'center');
     쌍('E11', '이메일', 'F11', 'yosulson-food@naver.com', 8, 7.5, 'center', 'center');
