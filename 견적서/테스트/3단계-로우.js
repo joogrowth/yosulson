@@ -326,6 +326,7 @@ var 탭목록 = 탭노드({ querySelectorAll: function () {
 확인(탭목록.length === 3 && 탭목록[0].textContent === '이미지 저장 (PNG)' && 탭목록[1].textContent === '이미지 저장 (JPG)', '새 버튼이 포커스 가두기 목록에 들어간다');
 var 막음 = 창함수.slice(창함수.indexOf('if (!도장통함.캐시 || !도장통함.캐시.됨)'), 창함수.indexOf('견적서내려받기'));
 확인(막음.indexOf('return') >= 0 && 창함수.indexOf('도장을 불러오지 못했습니다') >= 0 && 창함수.indexOf('버튼.disabled = true') >= 0, '도장 실패 때 저장 막기');
+확인(창함수.indexOf("파일단추('엑셀 저장', 'xlsx')") >= 0 && 창함수.indexOf("파일단추('PDF 저장', 'pdf')") >= 0 && 입력글.indexOf("요청('견적 파일'") >= 0 && 입력글.indexOf('링크.download = 이름') >= 0, '엑셀과 PDF는 이미지와 같은 내려받기로 저장한다');
 var 도장글 = 입력글.slice(입력글.indexOf('function 도장통만들기'), 입력글.indexOf('var 도장통함'));
 var 도장도구 = new Function(도장글 + '\nreturn { 도장통만들기: 도장통만들기, 도장비우기: 도장비우기, 도장요청시작: 도장요청시작, 도장응답적용: 도장응답적용 };')();
 var 세션상자 = { 값: 1 };

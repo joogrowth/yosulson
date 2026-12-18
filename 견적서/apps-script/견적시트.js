@@ -1,0 +1,399 @@
+/**
+ * 견적서 월별 시트와 엑셀·PDF 내보내기.
+ * 입구는 견적시트.입구 하나다.
+ * 투명도장아이디가 비어 있으면 기존 도장 파일을 쓴다.
+ */
+var 견적시트 = (function () {
+  var 투명도장아이디 = '';
+  var 도장아이디 = '1ZpxdFVrissqB1dpxpo0g6guddjrVtELW';
+  var 메타키 = '견적내부번호';
+
+  function 글(값) {
+    return 값 == null ? '' : String(값);
+  }
+
+  function 월이름(행사일자) {
+    var 값 = 글(행사일자).trim();
+    var 해 = 값.match(/^(\d{4})-(\d{1,2})/);
+    if (해) return '상담중_' + 해[1] + '-' + ('0' + 해[2]).slice(-2);
+    var 점 = 값.match(/^(\d{2})\.(\d{1,2})/);
+    if (점) return '상담중_20' + 점[1] + '-' + ('0' + 점[2]).slice(-2);
+    return '상담중_미정';
+  }
+
+  function 기본탭이름(내용) {
+    var 머리 = (내용 && 내용.머리) || {};
+    var 고객 = 글(머리.고객명).trim() || '고객';
+    var 날짜 = 글(머리.행사일자).trim() || '날짜없음';
+    return (고객 + '_' + 날짜).replace(/[\\/?*[\]:]/g, '').slice(0, 90);
+  }
+
+  function 탭이름고르기(기본, 시트들, 자기) {
+    function 씀(이름) {
+      for (var i = 0; i < 시트들.length; i++) {
+        if (시트들[i] !== 자기 && 시트들[i].getName() === 이름) return true;
+      }
+      return false;
+    }
+    if (!씀(기본)) return 기본;
+    var 번호 = 2;
+    while (씀(기본 + '_' + 번호)) 번호++;
+    return 기본 + '_' + 번호;
+  }
+
+  function 메타값(시트) {
+    if (!시트 || !시트.getDeveloperMetadata) return '';
+    var 목록 = 시트.getDeveloperMetadata() || [];
+    for (var i = 0; i < 목록.length; i++) {
+      if (목록[i].getKey() === 메타키) return 글(목록[i].getValue());
+    }
+    return '';
+  }
+
+  function 메타쓰기(시트, 내부번호) {
+    if (메타값(시트) === 글(내부번호)) return;
+    sheetMetaAdd(시트, 내부번호);
+  }
+
+  function sheetMetaAdd(시트, 내부번호) {
+    if (시트.addDeveloperMetadata) 시트.addDeveloperMetadata(메타키, 글(내부번호));
+  }
+
+  function 책안찾기(책, 내부번호) {
+    var 시트들 = 책.getSheets();
+    for (var i = 0; i < 시트들.length; i++) {
+      if (메타값(시트들[i]) === 글(내부번호)) return 시트들[i];
+    }
+    return null;
+  }
+
+  function 폴더안책(폴더) {
+    var 목록 = [];
+    var 이터 = 폴더.getFiles();
+    while (이터.hasNext()) {
+      var 파일 = 이터.next();
+      if (글(파일.getName()).indexOf('상담중_') !== 0) continue;
+      목록.push(파일);
+    }
+    return 목록;
+  }
+
+  function 칸(시트) {
+    var 값 = {};
+    return {
+      setValue: function (v) { 값.값 = v; return this; },
+      setFormula: function (v) { 값.식 = v; return this; },
+      setFontFamily: function () { return this; },
+      setFontSize: function () { return this; },
+      setFontWeight: function () { return this; },
+      setHorizontalAlignment: function () { return this; },
+      setVerticalAlignment: function () { return this; },
+      setWrap: function () { return this; },
+      setBackground: function (색) { 값.배경 = 색; return this; },
+      setNumberFormat: function () { return this; },
+      setBorder: function () { return this; },
+      merge: function () { return this; }
+    };
+  }
+
+  function 범위(시트, 주소) {
+    if (시트.getRange) {
+      try { return 시트.getRange(주소); } catch (e) { /* 가짜 시트 */ }
+    }
+    시트.기록 = 시트.기록 || {};
+    시트.기록[주소] = 시트.기록[주소] || 칸(시트);
+    return 시트.기록[주소];
+  }
+
+  function 합치기(시트, 주소) {
+    var 곳 = 범위(시트, 주소);
+    if (곳.merge) 곳.merge();
+  }
+
+  function 제목글(이름) {
+    if (이름 === 'INVOICE') return 'INVOICE';
+    if (이름 === '거래명세서') return '거 래 명 세 서';
+    return '견 적 서';
+  }
+
+  function 양식채우기(시트, 내용, 돈) {
+    var 머리 = (내용 && 내용.머리) || {};
+    var 문서 = 내용 && (내용.문서이름 === '거래명세서' || 내용.문서이름 === 'INVOICE') ? 내용.문서이름 : '견적서';
+    범위(시트, 'B1').setValue('N0.').setFontFamily('Noto Sans KR');
+    합치기(시트, 'B2:F2');
+    범위(시트, 'B2').setValue(제목글(문서)).setFontSize(24).setHorizontalAlignment('center');
+    var 왼쪽 = [
+      ['B4', '고객명', 'C4', 머리.고객명 || ''],
+      ['B5', '행사일자', 'C5', 머리.행사일자 || ''],
+      ['B6', '행사장소', 'C6', 머리.행사장소 || ''],
+      ['B7', '행사시간', 'C7', (머리.행사시간시작 || '') + (머리.행사시간끝 ? ' ~ ' + 머리.행사시간끝 : '')],
+      ['B8', '연락처', 'C8', 머리.연락처 || '']
+    ];
+    왼쪽.forEach(function (줄) {
+      범위(시트, 줄[0]).setValue(줄[1]).setFontWeight('bold').setFontFamily('Noto Sans KR');
+      범위(시트, 줄[2]).setValue(줄[3]).setFontFamily('Noto Sans KR');
+    });
+    범위(시트, 'B4').setBackground('#ededed');
+    var 업체 = [
+      ['E4', '대표자', 'F4', '윤지민'],
+      ['E5', '상호', 'F5', 'YOSULSON'],
+      ['E6', '사업장 소재지', 'F6', '경기도 고양시 덕양구 중앙로 472번길 65\n1층 (행신동)'],
+      ['E7', '사업자등록번호', 'F7', '847-14-02025'],
+      ['E8', '연락처', 'F8', '010 3922 6247'],
+      ['E9', '이메일', 'F9', 'yosulson-food@naver.com']
+    ];
+    업체.forEach(function (줄) {
+      범위(시트, 줄[0]).setValue(줄[1]).setFontWeight('bold').setFontFamily('Noto Sans KR');
+      범위(시트, 줄[2]).setValue(줄[3]).setWrap(true).setFontFamily('Noto Sans KR');
+    });
+    범위(시트, 'E4').setBackground('#ededed');
+    합치기(시트, 'B11:F11');
+    범위(시트, 'B11').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setFontWeight('bold');
+    ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (이름, i) {
+      범위(시트, 'BCDEF'.charAt(i) + '12').setValue(이름).setBackground('#fef7ed').setFontFamily('Noto Sans KR');
+    });
+    var 행 = 13;
+    var 첫 = 행;
+    (내용.품목 || []).forEach(function (품목) {
+      var 구성 = (품목.제품구성 || []).map(function (메뉴) {
+        return 메뉴 && 메뉴.이름 ? 메뉴.이름 : '';
+      }).filter(Boolean).join('\n');
+      범위(시트, 'B' + 행).setValue(품목.내용 || '');
+      범위(시트, 'C' + 행).setValue(구성).setWrap(true);
+      범위(시트, 'D' + 행).setValue(품목.수량 === '' || 품목.수량 == null ? '' : Number(품목.수량));
+      범위(시트, 'E' + 행).setValue(품목.단가 === '' || 품목.단가 == null ? '' : Number(품목.단가));
+      범위(시트, 'F' + 행).setFormula('=IF(OR(D' + 행 + '="",E' + 행 + '=""),"",ROUND(D' + 행 + '*E' + 행 + ',0))');
+      행++;
+    });
+    (내용.자유줄 || []).forEach(function (줄) {
+      if (!줄 || (줄.종류 !== '할인' && 줄.종류 !== '직접')) return;
+      범위(시트, 'C' + 행).setValue(줄.이름 || (줄.종류 === '할인' ? '할인' : '직접 입력'));
+      if (줄.종류 === '직접') {
+        범위(시트, 'D' + 행).setValue(줄.수량 === '' || 줄.수량 == null ? '' : Number(줄.수량));
+        범위(시트, 'E' + 행).setValue(줄.단가 === '' || 줄.단가 == null ? '' : Number(줄.단가));
+        범위(시트, 'F' + 행).setFormula('=IF(OR(D' + 행 + '="",E' + 행 + '=""),"",ROUND(D' + 행 + '*E' + 행 + ',0))');
+      } else {
+        범위(시트, 'F' + 행).setValue(줄.금액 === '' || 줄.금액 == null ? 0 : Number(줄.금액));
+      }
+      행++;
+    });
+    var 끝 = Math.max(첫, 행 - 1);
+    var 공급행 = 행;
+    var 세액행 = 행 + 1;
+    var 최종행 = 행 + 2;
+    var 방식 = 글(내용.부가세 || '10');
+    합치기(시트, 'B' + 공급행 + ':C' + 최종행);
+    합치기(시트, 'D' + 공급행 + ':E' + 공급행);
+    합치기(시트, 'D' + 세액행 + ':E' + 세액행);
+    합치기(시트, 'D' + 최종행 + ':E' + 최종행);
+    범위(시트, 'D' + 공급행).setValue('공급가액');
+    범위(시트, 'F' + 공급행).setFormula('=SUM(F' + 첫 + ':F' + 끝 + ')');
+    범위(시트, 'D' + 세액행).setValue('세액');
+    if (방식 === '없음' || 방식 === '현금가') 범위(시트, 'F' + 세액행).setValue('');
+    else if (방식 === '0') 범위(시트, 'F' + 세액행).setValue(0);
+    else 범위(시트, 'F' + 세액행).setFormula('=ROUND(F' + 공급행 + '*0.1,0)');
+    범위(시트, 'D' + 최종행).setValue('최종금액').setFontWeight('bold').setBackground('#ffff00');
+    범위(시트, 'E' + 최종행).setBackground('#ffff00');
+    if (방식 === '현금가' || 방식 === '없음') 범위(시트, 'F' + 최종행).setFormula('=F' + 공급행);
+    else 범위(시트, 'F' + 최종행).setFormula('=F' + 공급행 + '+N(F' + 세액행 + ')');
+    var 맺음 = 최종행 + 2;
+    ['저희 yosulson 에서는 정성을 다해 엄선된 재료와 청결을 가장 1순위로', '창의적이고 신선한 푸드스타일링을 해드립니다.', '항상 저희 yosulson을 믿어주시고 이용해주셔서 감사합니다.'].forEach(function (문장, i) {
+      합치기(시트, 'B' + (맺음 + i) + ':F' + (맺음 + i));
+      범위(시트, 'B' + (맺음 + i)).setValue(문장).setHorizontalAlignment('center');
+    });
+    var 입금 = 내용.입금 || {};
+    if (입금.상태 === '입금') {
+      범위(시트, 'B' + (맺음 + 3)).setValue('입금 ' + 글(입금.금액) + (입금.방법 ? ' ' + 입금.방법 : ''));
+    }
+    시트.합계 = { 공급행: 공급행, 세액행: 세액행, 최종행: 최종행, 방식: 방식, 계산: 돈 };
+    return 시트;
+  }
+
+  function 도장붙이기(시트, 블롭) {
+    if (!블롭 || !시트.insertImage) return;
+    var 그림 = 시트.insertImage(블롭, 6, 4);
+    if (그림 && 그림.setWidth) 그림.setWidth(62);
+    if (그림 && 그림.setHeight) 그림.setHeight(62);
+  }
+
+  function 시트비우기(시트) {
+    if (시트.clear) 시트.clear();
+  }
+
+  function 시트확보(책, 내용, 내부번호) {
+    var 있던 = 책안찾기(책, 내부번호);
+    var 이름 = 탭이름고르기(기본탭이름(내용), 책.getSheets(), 있던);
+    if (!있던) {
+      있던 = 책.insertSheet(이름);
+      메타쓰기(있던, 내부번호);
+    } else if (있던.getName() !== 이름) {
+      있던.setName(이름);
+    }
+    시트비우기(있던);
+    return 있던;
+  }
+
+  function 옛탭지우기(책) {
+    var 시트 = 책.시트;
+    var 남음 = 책.책.getSheets().filter(function (값) { return 값 !== 시트; });
+    if (!남음.length) {
+      책.휴지 = true;
+      return;
+    }
+    책.책.deleteSheet(시트);
+  }
+
+  function 폴더찾기() {
+    if (typeof DriveApp === 'undefined') return null;
+    var 요술손 = [];
+    var 이터 = DriveApp.getFoldersByName('요술손');
+    while (이터.hasNext()) 요술손.push(이터.next());
+    if (요술손.length !== 1) return null;
+    var 보관 = [];
+    var 하위 = 요술손[0].getFoldersByName('견적서 보관함');
+    while (하위.hasNext()) 보관.push(하위.next());
+    return 보관.length === 1 ? 보관[0] : null;
+  }
+
+  function 실의존(의존) {
+    의존 = 의존 || {};
+    if (!의존.폴더) 의존.폴더 = 폴더찾기;
+    if (!의존.책열기 && typeof SpreadsheetApp !== 'undefined') {
+      의존.책열기 = function (id) { return SpreadsheetApp.openById(id); };
+    }
+    if (!의존.책만들기 && typeof SpreadsheetApp !== 'undefined') {
+      의존.책만들기 = function (이름) {
+        var 책 = SpreadsheetApp.create(이름);
+        var 폴더 = 의존.폴더();
+        if (폴더) DriveApp.getFileById(책.getId()).moveTo(폴더);
+        return 책;
+      };
+    }
+    if (!의존.임시만들기 && typeof SpreadsheetApp !== 'undefined') {
+      의존.임시만들기 = function (이름) { return SpreadsheetApp.create(이름); };
+    }
+    if (!의존.휴지통 && typeof DriveApp !== 'undefined') {
+      의존.휴지통 = function (id) { DriveApp.getFileById(id).setTrashed(true); };
+    }
+    if (!의존.도장블롭 && typeof DriveApp !== 'undefined') {
+      의존.도장블롭 = function (id) { return DriveApp.getFileById(id).getBlob(); };
+    }
+    if (!의존.내보내기 && typeof UrlFetchApp !== 'undefined') {
+      의존.내보내기 = function (id, gid, 확장) {
+        var 주소 = 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=' + 확장;
+        if (확장 === 'pdf') 주소 += '&size=A4&portrait=true&fitw=true&fith=true&gridlines=false&gid=' + gid;
+        var 응답 = UrlFetchApp.fetch(주소, {
+          headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
+          muteHttpExceptions: true
+        });
+        if (응답.getResponseCode() !== 200) return null;
+        return {
+          base64: Utilities.base64Encode(응답.getContent()),
+          mime: 확장 === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        };
+      };
+    }
+    if (!의존.잠그기 && typeof LockService !== 'undefined') {
+      의존.잠그기 = function (일) {
+        var 잠금 = LockService.getScriptLock();
+        잠금.waitLock(30000);
+        try { return 일(); } finally { 잠금.releaseLock(); }
+      };
+    }
+    return 의존;
+  }
+
+  function 파일처리(요청, 의존) {
+    의존 = 실의존(의존);
+    var 확장 = 요청.확장 === 'pdf' ? 'pdf' : (요청.확장 === 'xlsx' ? 'xlsx' : '');
+    if (!확장) return { 됨: false, 이유: '입력' };
+    var 내용 = 요청.내용 || {};
+    var 돈 = (의존.계산 || (typeof 계산 !== 'undefined' ? 계산.입구 : function () { return { 됨: false }; }))({
+      품목: 내용.품목 || [],
+      자유줄: 내용.자유줄 || [],
+      부가세: 내용.부가세
+    });
+    if (!돈.됨) return 돈;
+    var 월 = 월이름(내용.머리 && 내용.머리.행사일자);
+    var 잠그기 = 의존.잠그기 || function (일) { return 일(); };
+    return 잠그기(function () {
+      var 폴더 = 의존.폴더();
+      if (!폴더) return { 됨: false, 이유: '폴더' };
+      var 목표 = null;
+      var 옛 = null;
+      폴더안책(폴더).forEach(function (파일) {
+        var 책 = 의존.책열기(파일.getId());
+        var 시트 = 책안찾기(책, 요청.내부번호);
+        if (!시트) return;
+        if (파일.getName() === 월) 목표 = { 파일: 파일, 책: 책, 시트: 시트 };
+        else 옛 = { 파일: 파일, 책: 책, 시트: 시트 };
+      });
+      if (!목표) {
+        var 찾은 = 폴더안책(폴더).filter(function (파일) { return 파일.getName() === 월; })[0];
+        var 책 = 찾은 ? 의존.책열기(찾은.getId()) : 의존.책만들기(월);
+        목표 = { 파일: 찾은 || { getId: function () { return 책.getId(); }, getName: function () { return 월; } }, 책: 책 };
+      }
+      var 시트 = 시트확보(목표.책, 내용, 요청.내부번호);
+      양식채우기(시트, 내용, 돈);
+      var 도장파일 = 투명도장아이디 || 도장아이디;
+      if (의존.도장블롭) 도장붙이기(시트, 의존.도장블롭(도장파일));
+      if (옛) 옛탭지우기(옛);
+      if (옛 && 옛.휴지 && 의존.휴지통) 의존.휴지통(옛.파일.getId());
+      var 임시 = null;
+      try {
+        임시 = 의존.임시만들기('견적임시');
+        var 임시시트 = 임시.getSheets()[0];
+        임시시트.setName('견적서');
+        양식채우기(임시시트, 내용, 돈);
+        if (의존.도장블롭) 도장붙이기(임시시트, 의존.도장블롭(도장파일));
+        var 내보냄 = 의존.내보내기(임시.getId(), 임시시트.getSheetId ? 임시시트.getSheetId() : 0, 확장);
+        if (!내보냄 || !내보냄.base64) return { 됨: false, 이유: '내보내기' };
+        return { 됨: true, base64: 내보냄.base64, mime: 내보냄.mime, 월: 월, 탭: 시트.getName() };
+      } finally {
+        if (임시 && 의존.휴지통) 의존.휴지통(임시.getId());
+      }
+    });
+  }
+
+  function 확인(의존) {
+    var 내용 = {
+      문서이름: '견적서',
+      머리: { 고객명: '시험고객', 행사일자: '2026-01-02', 행사장소: '시험장소', 행사시간시작: '11:00', 연락처: '000' },
+      품목: [{ 내용: '시험', 제품구성: [{ 이름: '시험빵' }], 수량: 1, 단가: 1000 }],
+      자유줄: [],
+      부가세: '10'
+    };
+    var 엑셀 = 파일처리({ 내부번호: '확인-시험', 내용: 내용, 확장: 'xlsx' }, 의존);
+    var pdf = 파일처리({ 내부번호: '확인-시험', 내용: 내용, 확장: 'pdf' }, 의존);
+    var 지움 = 0;
+    if (의존.폴더) {
+      폴더안책(의존.폴더()).forEach(function (파일) {
+        var 책 = 의존.책열기(파일.getId());
+        var 시트 = 책안찾기(책, '확인-시험');
+        if (!시트) return;
+        var 하나 = { 책: 책, 시트: 시트, 파일: 파일 };
+        옛탭지우기(하나);
+        if (하나.휴지 && 의존.휴지통) 의존.휴지통(파일.getId());
+        else if (의존.휴지통 && 책.getSheets().length === 0) 의존.휴지통(파일.getId());
+        지움++;
+      });
+    }
+    return { 됨: !!(엑셀 && 엑셀.됨 && pdf && pdf.됨), 지움: 지움 };
+  }
+
+  function 입구(요청, 의존) {
+    요청 = 요청 || {};
+    의존 = 의존 || {};
+    if (요청.종류 === '월이름') return { 됨: true, 이름: 월이름(요청.행사일자) };
+    if (요청.종류 === '파일') return 파일처리(요청, 의존);
+    if (요청.종류 === '확인') return 확인(의존);
+    return { 됨: false, 이유: '입력' };
+  }
+
+  return { 입구: 입구, 투명도장아이디: 투명도장아이디 };
+})();
+
+function 견적파일확인() {
+  if (typeof 견적시트 === 'undefined') return { 됨: false };
+  return 견적시트.입구({ 종류: '확인' });
+}
