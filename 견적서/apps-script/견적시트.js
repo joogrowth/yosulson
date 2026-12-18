@@ -8,6 +8,7 @@ var 견적시트 = (function () {
   var 도장아이디 = '1ZpxdFVrissqB1dpxpo0g6guddjrVtELW';
   var 메타키 = '견적내부번호';
   var 해시키 = '견적내용해시';
+  var 양식버전 = '20';
 
   function 글(값) {
     return 값 == null ? '' : String(값);
@@ -71,7 +72,7 @@ var 견적시트 = (function () {
   }
 
   function 내용해시(내용) {
-    var 글자 = JSON.stringify(내용 == null ? {} : 내용);
+    var 글자 = JSON.stringify([양식버전, 내용 == null ? {} : 내용]);
     if (typeof Utilities === 'undefined' || !Utilities.computeDigest || !Utilities.DigestAlgorithm) return '';
     var 바이트 = Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, 글자, Utilities.Charset && Utilities.Charset.UTF_8);
     var 결과 = '';
