@@ -118,7 +118,7 @@ function 요약(값) {
   for (var i = 0; i < 값.length; i++) n = (n * 33 + 값.charCodeAt(i)) >>> 0;
   return n.toString(16);
 }
-var 입구 = 불러오기(['사람.js', '비밀번호.js', '가입.js', '로그인.js', '권한.js', '세션.js', '승인.js', '견적서화면.js', '계산.js', '번호.js', '보관.js', '입구.js']);
+var 입구 = 불러오기(['사람.js', '비밀번호.js', '가입.js', '로그인.js', '권한.js', '세션.js', '승인.js', '견적서화면.js', '계산.js', '번호.js', '보관.js', '도장.js', '입구.js']);
 var 비번 = 'pw-' + Math.random().toString(16).slice(2);
 var 직원비번 = 'pw-' + Math.random().toString(16).slice(2);
 var 저장소 = 가짜표();
@@ -471,6 +471,19 @@ var 풀기위치 = 시트글.indexOf('잠금.releaseLock()', 잡기위치);
 확인(화면글.indexOf('function 초안지남') >= 0 && 화면글.indexOf('밤12시(수)') >= 0, '자정이 지난 초안은 읽지 않는다');
 확인(화면글.indexOf('옛초안지우기') >= 0, '계정 없는 옛 초안은 지운다');
 확인(화면글.indexOf('+ 메뉴 이름을 치세요') >= 0 && 화면글.indexOf('+ 줄 추가') >= 0, '메뉴 추가와 견적서 줄 추가 단추가 있다');
+var 도장거절 = 입구.처리({ action: '도장' }, 저장소);
+확인(!도장거절.ok && 도장거절.error === 'auth', '로그인 없으면 도장을 주지 않는다');
+var 도장권한 = 입구.처리({ action: '도장', 토큰: 직원.토큰 }, 저장소);
+확인(!도장권한.ok && 도장권한.error === 'forbidden', '견적 화면 권한이 없으면 도장을 주지 않는다');
+저장소.도장읽기 = function () {
+  return { getBlob: function () { return { getContentType: function () { return 'image/png'; }, getBytes: function () { return [1, 2, 3]; } }; } };
+};
+저장소.도장인코드 = function () { return 'ZmFrZQ'; };
+var 도장받음 = 입구.처리({ action: '도장', 토큰: 관리.토큰 }, 저장소);
+확인(도장받음.ok && 도장받음.base64 === 'ZmFrZQ' && 도장받음.mime === 'image/png', '로그인하면 도장을 base64로 돌려준다');
+저장소.도장읽기 = function () { throw new Error('fail'); };
+var 도장실패 = 입구.처리({ action: '도장', 토큰: 관리.토큰 }, 저장소);
+확인(!도장실패.ok && 도장실패.error === 'read' && JSON.stringify(도장실패).indexOf('1Zpx') < 0, '도장 파일을 못 읽으면 짧은 실패만 돌려준다');
 
 if (실패) {
   console.error(실패 + ' failed');

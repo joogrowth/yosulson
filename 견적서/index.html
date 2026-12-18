@@ -252,10 +252,12 @@ body:has(.wrap.quote){background:#f6f2ec}
 .dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .preview{position:fixed;inset:0;z-index:40;background:rgba(20,24,28,.55);display:flex;align-items:flex-start;justify-content:center;padding:12px}
 .preview-box{background:#fff;color:#111;color-scheme:light;width:min(980px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;border-radius:8px;overflow:hidden}
-.preview-bar{display:flex;justify-content:flex-end;padding:8px 8px 0;background:#fff}
+.preview-bar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;padding:8px 8px 0;background:#fff}
+.preview-warn{flex:1 0 100%;margin:0;color:#b42318;font-size:13px}
+.preview-stamp{position:absolute;z-index:2;pointer-events:none}
 .preview-scroll{overflow:auto;flex:1;background:#fff}
 .preview-fit{width:100%}
-.preview-paper{width:920px;box-sizing:border-box;transform-origin:top left;background:#fff;color:#111;padding:28px 32px 40px;font-size:13px;line-height:1.35}
+.preview-paper{position:relative;width:920px;box-sizing:border-box;transform-origin:top left;background:#fff;color:#111;padding:28px 32px 40px;font-size:13px;line-height:1.35}
 .preview-no{margin:0;font-size:12px;letter-spacing:.04em}
 .preview-noline{width:150px;height:1px;background:#404040;margin:6px 0 18px}
 .preview-title{margin:0 0 22px;text-align:center;font-size:32px;font-weight:400;text-decoration:underline;text-underline-offset:6px}
@@ -393,7 +395,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
-  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true };
+  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true, '도장': true };
   /* 서버로 나가는 입구는 이 함수 하나다. */
   function 요청(action, data, 재시도함) {
     if (!API_URL) return Promise.reject(오류('setup', '아직 서버가 연결되지 않았습니다. 관리자에게 알려 주세요.'));
@@ -2350,6 +2352,40 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     window.removeEventListener('resize', 견적서맞춤);
     if (있었음) 견적서보기포커스();
   }
+  function 견적서탭노드(창) {
+    if (!창 || !창.querySelectorAll) return [];
+    var 찾은 = 창.querySelectorAll('button, a[href], input, select, textarea');
+    var 목록 = [];
+    for (var i = 0; i < 찾은.length; i++) if (!찾은[i].disabled) 목록.push(찾은[i]);
+    return 목록;
+  }
+  function 견적서파일이름(머리, 확장) {
+    function 정리(글) {
+      return String(글 || '').replace(/[\\/:*?"<>|\r\n]/g, '').trim();
+    }
+    var 부분 = ['견적서'];
+    var 이름 = 정리(머리 && 머리.고객명);
+    var 날짜 = 정리(머리 && 머리.행사일자);
+    if (이름) 부분.push(이름);
+    if (날짜) 부분.push(날짜);
+    return 부분.join('_') + '.' + 확장;
+  }
+  function 도장위치(종이폭) {
+    var 열 = [75, 174, 708, 235, 207, 354, 74];
+    var 전체 = 0;
+    열.forEach(function (수) { 전체 += 수; });
+    var 여백 = 32;
+    var 위여백 = 28;
+    var 배율 = (종이폭 - 여백 * 2) / 전체;
+    var 앞 = 0;
+    for (var i = 0; i < 5; i++) 앞 += 열[i];
+    return { 왼쪽: 여백 + (앞 + 154) * 배율, 위: 위여백 + (59 + 189 + 21) * 배율, 크기: 77 * 배율 };
+  }
+  function 도장알파(r, g, b, a) {
+    var 최소 = Math.min(r, g, b);
+    if (a === 0 || 최소 >= 235) return 0;
+    return Math.min(255, Math.round((235 - 최소) / 60 * 255));
+  }
   function 견적서창키(이벤트) {
     if (이벤트.key === 'Escape') {
       이벤트.preventDefault();
@@ -2359,13 +2395,92 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (이벤트.key !== 'Tab') return;
     var 창 = document.getElementById('quotePreview');
     if (!창) return;
-    var 찾은 = 창.querySelectorAll('button, a[href], input, select, textarea');
-    var 목록 = [];
-    for (var i = 0; i < 찾은.length; i++) if (!찾은[i].disabled) 목록.push(찾은[i]);
-    var 다음 = 견적서탭가둠(이벤트.shiftKey, document.activeElement, 목록);
+    var 다음 = 견적서탭가둠(이벤트.shiftKey, document.activeElement, 견적서탭노드(창));
     if (!다음) return;
     이벤트.preventDefault();
     다음.focus();
+  }
+  var 도장캐시 = null;
+  var 도장요청 = null;
+  function 도장보관(글, mime) {
+    return new Promise(function (resolve, reject) {
+      var 그림 = new Image();
+      그림.onload = function () {
+        var 캔버스 = document.createElement('canvas');
+        캔버스.width = 그림.naturalWidth || 그림.width;
+        캔버스.height = 그림.naturalHeight || 그림.height;
+        var 붓 = 캔버스.getContext('2d');
+        붓.drawImage(그림, 0, 0);
+        var 점 = 붓.getImageData(0, 0, 캔버스.width, 캔버스.height);
+        var 색 = 점.data;
+        for (var i = 0; i < 색.length; i += 4) 색[i + 3] = 도장알파(색[i], 색[i + 1], 색[i + 2], 색[i + 3]);
+        붓.putImageData(점, 0, 0);
+        resolve(캔버스.toDataURL('image/png'));
+      };
+      그림.onerror = function () { reject(new Error('도장을 불러오지 못했습니다')); };
+      그림.src = 'data:' + (mime || 'image/png') + ';base64,' + 글;
+    });
+  }
+  function 도장받기() {
+    if (도장캐시 && 도장캐시.됨) return Promise.resolve(도장캐시);
+    if (도장요청) return 도장요청;
+    도장요청 = 요청('도장').then(function (res) {
+      return 도장보관(res.base64, res.mime);
+    }).then(function (src) {
+      도장캐시 = { 됨: true, src: src };
+      도장요청 = null;
+      return 도장캐시;
+    }, function () {
+      도장요청 = null;
+      return { 됨: false };
+    });
+    return 도장요청;
+  }
+  function 견적서내려받기(종이, 확장, 이름) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var 너비 = 920;
+        var 높이 = Math.max(1, 종이.offsetHeight);
+        var 스타일 = '';
+        for (var i = 0; i < document.styleSheets.length; i++) {
+          var 규칙들 = document.styleSheets[i].cssRules;
+          for (var j = 0; j < 규칙들.length; j++) 스타일 += 규칙들[j].cssText;
+        }
+        var 복제 = 종이.cloneNode(true);
+        복제.style.transform = 'none';
+        var html = new XMLSerializer().serializeToString(복제);
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + (너비 * 2) + '" height="' + (높이 * 2) + '">'
+          + '<foreignObject x="0" y="0" width="' + (너비 * 2) + '" height="' + (높이 * 2) + '">'
+          + '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + 너비 + 'px;height:' + 높이 + 'px;transform:scale(2);transform-origin:0 0;background:#fff">'
+          + '<style>' + 스타일.replace(/</g, '\\3C ') + '</style>' + html + '</div></foreignObject></svg>';
+        var 그림 = new Image();
+        그림.onload = function () {
+          var 캔버스 = document.createElement('canvas');
+          캔버스.width = 너비 * 2;
+          캔버스.height = 높이 * 2;
+          var 붓 = 캔버스.getContext('2d');
+          if (확장 === 'jpg') {
+            붓.fillStyle = '#ffffff';
+            붓.fillRect(0, 0, 캔버스.width, 캔버스.height);
+          }
+          붓.drawImage(그림, 0, 0);
+          캔버스.toBlob(function (blob) {
+            if (!blob) { reject(new Error('이미지를 만들지 못했습니다.')); return; }
+            var url = URL.createObjectURL(blob);
+            var 링크 = document.createElement('a');
+            링크.href = url;
+            링크.download = 이름;
+            링크.click();
+            setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            resolve();
+          }, 확장 === 'jpg' ? 'image/jpeg' : 'image/png', 0.92);
+        };
+        그림.onerror = function () { reject(new Error('이미지를 만들지 못했습니다.')); };
+        그림.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      } catch (e) {
+        reject(new Error('이미지를 만들지 못했습니다.'));
+      }
+    });
   }
   function 견적서창열기() {
     if (!견적편집) return;
@@ -2381,11 +2496,43 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     상자.className = 'preview-box';
     var 막대 = document.createElement('div');
     막대.className = 'preview-bar';
+    var 경고 = document.createElement('p');
+    경고.className = 'preview-warn';
+    경고.hidden = true;
+    function 저장단추(글, 확장) {
+      var 버튼 = document.createElement('button');
+      버튼.type = 'button';
+      버튼.className = 'btn sub';
+      버튼.textContent = 글;
+      버튼.disabled = true;
+      버튼.addEventListener('click', function () {
+        if (!도장캐시 || !도장캐시.됨) {
+          경고.hidden = false;
+          경고.textContent = '도장을 불러오지 못했습니다';
+          return;
+        }
+        저장들.forEach(function (하나) { 하나.disabled = true; });
+        견적서내려받기(종이, 확장, 견적서파일이름(양식.머리, 확장)).then(function () {
+          저장들.forEach(function (하나) { 하나.disabled = false; });
+        }, function (e) {
+          저장들.forEach(function (하나) { 하나.disabled = false; });
+          경고.hidden = false;
+          경고.textContent = (e && e.message) || '이미지를 만들지 못했습니다.';
+        });
+      });
+      return 버튼;
+    }
+    var 피엔지 = 저장단추('이미지 저장 (PNG)', 'png');
+    var 제페그 = 저장단추('이미지 저장 (JPG)', 'jpg');
+    var 저장들 = [피엔지, 제페그];
     var 닫기 = document.createElement('button');
     닫기.type = 'button';
     닫기.className = 'btn sub';
     닫기.textContent = '닫기';
     닫기.addEventListener('click', 견적서창닫기);
+    막대.appendChild(경고);
+    막대.appendChild(피엔지);
+    막대.appendChild(제페그);
     막대.appendChild(닫기);
     var 스크롤 = document.createElement('div');
     스크롤.className = 'preview-scroll';
@@ -2501,6 +2648,25 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     window.addEventListener('resize', 견적서맞춤);
     견적서맞춤();
     닫기.focus();
+    도장받기().then(function (캐시) {
+      if (!document.getElementById('quotePreview')) return;
+      if (!캐시.됨) {
+        경고.hidden = false;
+        경고.textContent = '도장을 불러오지 못했습니다';
+        return;
+      }
+      var 도장그림 = document.createElement('img');
+      도장그림.className = 'preview-stamp';
+      도장그림.alt = '';
+      var 자리 = 도장위치(920);
+      도장그림.style.left = 자리.왼쪽 + 'px';
+      도장그림.style.top = 자리.위 + 'px';
+      도장그림.style.width = 자리.크기 + 'px';
+      도장그림.style.height = 자리.크기 + 'px';
+      도장그림.src = 캐시.src;
+      종이.appendChild(도장그림);
+      저장들.forEach(function (하나) { 하나.disabled = false; });
+    });
   }
   function 확정묻기() {
     if (저장중 || document.getElementById('confirmCard')) return;

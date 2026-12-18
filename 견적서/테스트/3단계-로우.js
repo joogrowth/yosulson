@@ -293,6 +293,20 @@ var 전환됨 = ['로그인그리기', '견적목록그리기', '견적화면', 
   return 입력글.slice(시작, 시작 + 180).indexOf('안내지우기()') >= 0;
 });
 확인(안내함수.indexOf('견적서창닫기()') >= 0 && 전환됨 && 닫기함수.indexOf("textContent === '견적서 보기'") >= 0, '화면 전환 함수가 견적서창닫기를 부른다');
+var 이름함수 = new Function(입력글.slice(입력글.indexOf('function 견적서파일이름'), 입력글.indexOf('function 도장위치')) + '\nreturn 견적서파일이름;')();
+확인(이름함수({ 고객명: '시험고객', 행사일자: '2026-12-21' }, 'png') === '견적서_시험고객_2026-12-21.png', '파일 이름은 견적서_고객명_행사일자다');
+확인(이름함수({ 고객명: '', 행사일자: '' }, 'jpg') === '견적서.jpg' && 이름함수({ 고객명: '시험/고객', 행사일자: '2026:12\n01' }, 'png') === '견적서_시험고객_20261201.png', '빈 칸은 빼고 파일 이름에 못 쓰는 글자는 지운다');
+var 탭노드 = new Function(입력글.slice(입력글.indexOf('function 견적서탭노드'), 입력글.indexOf('function 견적서파일이름')) + '\nreturn 견적서탭노드;')();
+var 탭목록 = 탭노드({ querySelectorAll: function () {
+  return [
+    { disabled: false, textContent: '이미지 저장 (PNG)' },
+    { disabled: false, textContent: '이미지 저장 (JPG)' },
+    { disabled: false, textContent: '닫기' }
+  ];
+} });
+확인(탭목록.length === 3 && 탭목록[0].textContent === '이미지 저장 (PNG)' && 탭목록[1].textContent === '이미지 저장 (JPG)', '새 버튼이 포커스 가두기 목록에 들어간다');
+var 막음 = 창함수.slice(창함수.indexOf('if (!도장캐시 || !도장캐시.됨)'), 창함수.indexOf('견적서내려받기'));
+확인(막음.indexOf('return') >= 0 && 창함수.indexOf('도장을 불러오지 못했습니다') >= 0 && 창함수.indexOf('버튼.disabled = true') >= 0, '도장 실패 때 저장 막기');
 확인(창함수.indexOf('도착시간') < 0 && 창함수.indexOf('행사유형') < 0 && 창함수.indexOf('예약금') < 0 && 창함수.indexOf('입금') < 0, '도착시간·행사유형·예약금은 견적서에 없다');
 var 동작 = 입력글.slice(입력글.indexOf("단추('목록'"), 입력글.indexOf('function 견적서돈'));
 확인(동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") >= 0 && 동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
