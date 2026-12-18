@@ -353,7 +353,7 @@ var 견적시트 = (function () {
 
   function 도장붙이기(시트, 블롭) {
     if (!블롭 || !시트.insertImage) return;
-    var 그림 = 시트.insertImage(블롭, 6, 3, 109, 15);
+    var 그림 = 시트.insertImage(블롭, 6, 3, 96, 15);
     if (그림 && 그림.setWidth) 그림.setWidth(55);
     if (그림 && 그림.setHeight) 그림.setHeight(55);
   }
@@ -444,7 +444,7 @@ var 견적시트 = (function () {
     if (!의존.내보내기 && typeof UrlFetchApp !== 'undefined') {
       의존.내보내기 = function (id, gid, 확장) {
         var 주소 = 'https://docs.google.com/spreadsheets/d/' + id + '/export?format=' + 확장;
-        if (확장 === 'pdf') 주소 += '&size=A4&portrait=true&fitw=true&fith=true&gridlines=false&top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4&horizontal_alignment=CENTER&gid=' + gid;
+        if (확장 === 'pdf') 주소 += '&size=A4&portrait=true&scale=4&gridlines=false&top_margin=0.4&bottom_margin=0.4&left_margin=0.4&right_margin=0.4&horizontal_alignment=CENTER&gid=' + gid;
         var 응답 = UrlFetchApp.fetch(주소, {
           headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() },
           muteHttpExceptions: true
