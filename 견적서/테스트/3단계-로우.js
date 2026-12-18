@@ -99,6 +99,10 @@ var 입력글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'
 var 행사구간 = 입력글.slice(입력글.indexOf("행사이름.textContent = '행사정보'"), 입력글.indexOf("날짜줄.className = 'when4'"));
 확인(행사구간.indexOf("'행사유형'") >= 0 && 행사구간.indexOf("'인원'") >= 0 && 행사구간.indexOf('줄 수량 합계') >= 0, '행사유형과 인원과 줄 수량 합계는 행사정보 안에 있다');
 확인(입력글.indexOf('총예산') < 0 && 입력글.indexOf('1인당 예산') < 0 && 입력글.indexOf('budgetShow') < 0, '인원 카드와 예산 칸은 없다');
+var 줄추가 = 입력글.slice(입력글.indexOf("더.textContent = '+ 줄 추가'"), 입력글.indexOf('requestAnimationFrame'));
+확인(줄추가.indexOf('견적품목그리기()') >= 0 && 줄추가.indexOf('견적금액그리기()') > 줄추가.indexOf('견적품목그리기()'), '줄을 추가하면 수량 합계를 바로 다시 계산한다');
+확인(입력글.indexOf('Math.round((합 + 수) * 100) / 100') >= 0, '수량 합계는 소수 둘째 자리에서 반올림한다');
+확인(Math.round((0.1 + 0.2) * 100) / 100 === 0.3 && Math.round((2 + 10) * 100) / 100 === 12, '0.1과 0.2의 합은 0.3이고 2와 10의 합은 12다');
 확인(입력글.indexOf("--block:18px") >= 0 && 입력글.indexOf("--after-title:12px") >= 0 && 입력글.indexOf("--label:6px") >= 0 && 입력글.indexOf('margin-top:var(--block)') >= 0, '간격은 변수와 여백으로 둔다');
 var 머리시작 = 입력글.indexOf('function 머리열기');
 var 머리끝 = 입력글.indexOf('function 견적표기', 머리시작);

@@ -1584,6 +1584,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         견적편집.내용.품목.push({ 내용: '', 종류: '', 부연: '', 직접: false, 펼침: {}, 제품구성: 기본구성(), 수량: 수량, 단가: '' });
         초안예약();
         견적품목그리기();
+        견적금액그리기();
       });
       상자.appendChild(더);
     }
@@ -1744,7 +1745,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 합 = 0;
       (견적편집.내용.품목 || []).forEach(function (품목) {
         var 수 = Number(숫자읽기(품목.수량));
-        if (수) 합 += 수;
+        if (수) 합 = Math.round((합 + 수) * 100) / 100;
       });
       수량합.textContent = '줄 수량 합계 ' + 합;
     }
