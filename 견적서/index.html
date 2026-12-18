@@ -1051,7 +1051,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         var 단추 = document.createElement('button');
         단추.type = 'button';
         단추.className = 'btn sub';
-        단추.textContent = [행.견적번호 || '번호 없음', 행.고객 || '고객 없음', 행.상태 || '', 행.수정시각 || ''].join(' · ');
+        단추.textContent = [행.견적번호 || '번호 없음', 행.고객 || '고객 없음', 행.행사일자 || '', 행.상태 || '', 행.수정시각 || ''].join(' · ');
         단추.addEventListener('click', function () {
           불러오는중('견적서');
           요청('견적 열기', { 내부번호: 행.내부번호 }).then(function (연) {
