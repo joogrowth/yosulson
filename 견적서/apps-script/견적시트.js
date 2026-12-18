@@ -226,7 +226,12 @@ var 견적시트 = (function () {
     쌍('E7', '사업장 소재지', 'F7', '경기도 고양시 덕양구 중앙로\n472번길 65 1층 (행신동)', 10, 9.5, 'center', 'center');
     쌍('E9', '사업자등록번호', 'F9', '847-14-02025', 10, 11, 'center', 'center');
     쌍('E10', '연락처', 'F10', '010 3922 6247', 10, 11, 'center', 'center');
-    쌍('E11', '이메일', 'F11', 'yosulson-food@naver.com', 10, 11, 'center', 'center');
+    쌍('E11', '이메일', 'F11', 'yosulson-food@naver.com', 10, 10, 'center', 'center');
+    ['F9', 'F10', 'F11'].forEach(function (칸) {
+      var 곳 = 범위(시트, 칸);
+      if (곳.setWrap) 곳.setWrap(false);
+      if (곳.setWrapStrategy && typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.WrapStrategy) 곳.setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
+    });
     합치기(시트, 'B12:F12');
     글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left'), 10, true);
     ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (이름, i) {
@@ -355,7 +360,7 @@ var 견적시트 = (function () {
 
   function 도장붙이기(시트, 블롭) {
     if (!블롭 || !시트.insertImage) return;
-    var 그림 = 시트.insertImage(블롭, 6, 3, 96, 15);
+    var 그림 = 시트.insertImage(블롭, 6, 3, 110, 15);
     if (그림 && 그림.setWidth) 그림.setWidth(55);
     if (그림 && 그림.setHeight) 그림.setHeight(55);
   }
