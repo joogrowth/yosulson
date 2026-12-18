@@ -1671,6 +1671,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           후보닫음 = false;
           제안그리기(false);
         });
+        입력.addEventListener('focus', function () {
+          if (제안.children.length) 목록열기();
+        });
         입력.addEventListener('keydown', function (이벤트) {
           if (이벤트.isComposing || 이벤트.keyCode === 229) return;
           if (이벤트.key === 'ArrowDown' || 이벤트.key === 'ArrowUp') {
