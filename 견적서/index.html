@@ -1343,9 +1343,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       견적품목그리기();
       document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
         if (적힌[번호]) 입력.value = 적힌[번호];
+        if (번호 === 포커스) 입력.focus();
         입력.dispatchEvent(new Event('input'));
         if (번호 === 포커스) {
-          입력.focus();
           var 끝 = 입력.value.length;
           if (입력.setSelectionRange) 입력.setSelectionRange(끝, 끝);
         }
@@ -1415,9 +1415,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     후보닫힘 = [];
     document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
       if (적힌[번호]) 입력.value = 적힌[번호];
+      if (번호 === 포커스) 입력.focus();
       if (!닫힘[번호]) 입력.dispatchEvent(new Event('input'));
       if (번호 === 포커스) {
-        입력.focus();
         var 시작 = 자리[번호] ? 자리[번호][0] : null;
         var 끝 = 자리[번호] ? 자리[번호][1] : null;
         if (입력.setSelectionRange && 시작 != null && 끝 != null) 입력.setSelectionRange(시작, 끝);
@@ -1597,30 +1597,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           if (칸.top < 목록.top) 제안.scrollTop += 칸.top - 목록.top;
           else if (칸.bottom > 목록.bottom) 제안.scrollTop += 칸.bottom - 목록.bottom;
         }
-        function 목록맞추기() {
+        function 목록열기() {
           var 막대 = document.querySelector('.dock');
           function 바닥() { return 막대 ? 막대.getBoundingClientRect().top : window.innerHeight; }
-          function 높이() {
-            var 시작 = 입력.getBoundingClientRect().bottom;
-            제안.style.maxHeight = Math.max(44, Math.floor(바닥() - 시작 - 28)) + 'px';
-            제안.style.overflowY = 'auto';
-            선택보이기();
+          if (document.activeElement === 입력) {
+            var 상자 = 입력.getBoundingClientRect();
+            if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
+            상자 = 입력.getBoundingClientRect();
+            var 여유 = Math.floor(상자.top - 8);
+            if (여유 > 0) window.scrollBy(0, 여유);
           }
-          높이();
-          var 항 = 제안.children[고름];
-          if (!항) return;
-          var 칸 = 항.getBoundingClientRect();
-          if (칸.top >= 0 && 칸.bottom <= 바닥() + 1) return;
-          var 상자 = 입력.getBoundingClientRect();
-          if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
-          상자 = 입력.getBoundingClientRect();
-          var 세줄 = 16 + 44 * 3;
-          var 필요 = 상자.bottom - (바닥() - 세줄);
-          var 가능 = 상자.top - 8;
-          if (필요 > 0 && 가능 > 0) window.scrollBy(0, Math.min(필요, 가능));
-          높이();
+          var 시작 = 입력.getBoundingClientRect().bottom;
+          제안.style.maxHeight = Math.max(44, Math.floor(바닥() - 시작 - 28)) + 'px';
+          제안.style.overflowY = 'auto';
+          선택보이기();
         }
         function 제안그리기(유지) {
+          var 비었음 = !제안.children.length;
           var 기억 = null;
           if (!유지) {
             기억 = 후보기억[index] || null;
@@ -1651,11 +1644,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             });
             제안.appendChild(항);
           });
-          if (후보.length) 목록맞추기();
+          if (후보.length) {
+            if (!유지 || 비었음) 목록열기();
+            else 선택보이기();
+          }
         }
         입력.addEventListener('input', function () {
           후보닫음 = false;
           제안그리기(false);
+        });
+        입력.addEventListener('focus', function () {
+          if (제안.children.length) 목록열기();
         });
         입력.addEventListener('keydown', function (이벤트) {
           if (이벤트.isComposing || 이벤트.keyCode === 229) return;
