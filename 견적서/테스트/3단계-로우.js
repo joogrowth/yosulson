@@ -300,7 +300,7 @@ var 도장자리 = new Function(입력글.slice(입력글.indexOf('function 도�
 var 표너비 = 856;
 var 자리 = 도장자리(표너비);
 확인(Math.abs(자리.지름 / 표너비 - 0.0722) < 1e-9 && Math.abs(자리.가로중심 / 표너비 - 0.031) < 1e-9 && Math.abs(자리.세로올림 / 표너비 - 0.0087) < 1e-9, '도장 지름과 가로·세로 중심이 표 너비 비율을 지킨다');
-확인(입력글.indexOf('대표자줄.appendChild(도장그림)') >= 0 && 입력글.indexOf('0.1234') >= 0 && 입력글.indexOf('0.2110') >= 0 && 입력글.indexOf("라벨 === '고객명'") >= 0, '도장은 대표자 줄에 두고 오른쪽 머리 칸은 표 너비 비율이다');
+확인(입력글.indexOf('대표자줄.appendChild(도장그림)') >= 0 && 입력글.indexOf('grid-template-columns:1fr 286px') >= 0 && 입력글.indexOf('grid-template-columns:106px 180px') >= 0 && 입력글.indexOf("라벨 === '고객명'") >= 0, '오른쪽 머리 칸은 106px와 180px이고 도장은 대표자 줄에 있다');
 var 탭노드 = new Function(입력글.slice(입력글.indexOf('function 견적서탭노드'), 입력글.indexOf('function 견적서파일이름')) + '\nreturn 견적서탭노드;')();
 var 탭목록 = 탭노드({ querySelectorAll: function () {
   return [
