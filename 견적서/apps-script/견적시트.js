@@ -173,8 +173,11 @@ var 견적시트 = (function () {
     return 곳;
   }
 
-  function 테두리(곳, 위, 왼, 아래, 오른) {
-    if (곳.setBorder) 곳.setBorder(!!위, !!왼, !!아래, !!오른, false, false, '#404040', null);
+  function 테두리(곳, 위, 왼, 아래, 오른, 스타일) {
+    if (!곳.setBorder) return;
+    function 변(값) { return 값 == null ? null : !!값; }
+    var 안 = 스타일 ? null : false;
+    곳.setBorder(변(위), 변(왼), 변(아래), 변(오른), 안, 안, '#404040', 스타일 || null);
   }
 
   function 칸늘리기(시트) {
@@ -192,7 +195,7 @@ var 견적시트 = (function () {
     칸늘리기(시트);
     var 머리 = (내용 && 내용.머리) || {};
     var 문서 = 내용 && (내용.문서이름 === '거래명세서' || 내용.문서이름 === 'INVOICE') ? 내용.문서이름 : '견적서';
-    [75, 256, 626, 235, 207, 354, 74].forEach(function (px, i) {
+    [75, 256, 626, 235, 207, 416, 12].forEach(function (px, i) {
       if (시트.setColumnWidth) 시트.setColumnWidth(i + 1, 픽셀(px));
     });
     if (시트.setHiddenGridlines) 시트.setHiddenGridlines(true);
@@ -220,10 +223,10 @@ var 견적시트 = (function () {
     쌍('E4', '대표자', 'F4', '윤지민', 10, 10, 'center', 'center');
     범위(시트, 'E4').setBackground('#ededed');
     쌍('E5', '상호', 'F5', 'YOSULSON', 10, 10, 'center', 'center');
-    쌍('E7', '사업장 소재지', 'F7', '경기도 고양시 덕양구 중앙로\n472번길 65 1층 (행신동)', 10, 7.5, 'center', 'center');
-    쌍('E9', '사업자등록번호', 'F9', '847-14-02025', 10, 9, 'center', 'center');
-    쌍('E10', '연락처', 'F10', '010 3922 6247', 10, 9, 'center', 'center');
-    쌍('E11', '이메일', 'F11', 'yosulson-food@naver.com', 10, 9, 'center', 'center');
+    쌍('E7', '사업장 소재지', 'F7', '경기도 고양시 덕양구 중앙로\n472번길 65 1층 (행신동)', 10, 9.5, 'center', 'center');
+    쌍('E9', '사업자등록번호', 'F9', '847-14-02025', 10, 11, 'center', 'center');
+    쌍('E10', '연락처', 'F10', '010 3922 6247', 10, 11, 'center', 'center');
+    쌍('E11', '이메일', 'F11', 'yosulson-food@naver.com', 10, 11, 'center', 'center');
     합치기(시트, 'B12:F12');
     글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left'), 10, true);
     ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (이름, i) {
@@ -311,10 +314,12 @@ var 견적시트 = (function () {
       if (칸.setNumberFormat) 칸.setNumberFormat('#,##0');
     });
     'BCDEF'.split('').forEach(function (열) { 테두리(범위(시트, 열 + 끝), true, true, true, true); });
-    테두리(범위(시트, 'B' + 세액행 + ':C' + 최종행), true, true, true, false);
+    테두리(범위(시트, 'B' + 세액행 + ':C' + 최종행), true, true, true, null);
     [세액행, 공급행, 최종행].forEach(function (번호) {
       테두리(범위(시트, 'D' + 번호 + ':E' + 번호), true, true, true, true);
       테두리(범위(시트, 'F' + 번호), true, true, true, true);
+      var 실선 = (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.BorderStyle) ? SpreadsheetApp.BorderStyle.SOLID : 'SOLID';
+      테두리(범위(시트, 'D' + 번호 + ':E' + 번호), null, true, null, null, 실선);
     });
     if (시트.setRowHeight) 시트.setRowHeight(최종행 + 1, 픽셀(48));
     ['저희 yosulson 에서는 정성을 다해 엄선된 재료와 청결을 가장 1순위로', '창의적이고 신선한 푸드스타일링을 해드립니다.', '항상 저희 yosulson을 믿어주시고 이용해주셔서 감사합니다.'].forEach(function (문장, i) {
