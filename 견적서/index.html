@@ -140,6 +140,7 @@ ul.screens li{margin:4px 0}
 .paystate{min-height:48px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700}
 .paystate.on.unpaid{background:#b42318;color:#fff;border-color:#b42318}
 .paystate.on.paid{background:#157347;color:#fff;border-color:#157347}
+.paystep{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .payline{margin:0;font-size:14px}
 .paytotal{margin:0;font-size:20px;font-weight:700}
 textarea.grow{height:48px;min-height:48px;padding:12px 12px;overflow:hidden;resize:none}
@@ -2015,6 +2016,28 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return (음수 ? '-' : '') + 글 + 묶음;
   }
 
+  function 합계과정(내용, 돈) {
+    if (!돈 || !돈.됨) return [];
+    var 글 = [];
+    var 품목 = 내용.품목 || [];
+    if (품목.length) {
+      var 합 = 0;
+      (돈.줄 || []).forEach(function (금액) { 합 += 금액 || 0; });
+      글.push('견적 줄 합계 ' + 돈보이기(합));
+    }
+    (내용.자유줄 || []).forEach(function (줄) {
+      if (줄.종류 !== '할인') return;
+      var 판정 = 할인율판정(줄.할인율);
+      if (!판정.됨 || 판정.값 === '') return;
+      글.push((줄.이름 || '할인') + ' ' + 판정.값 + '% ' + 돈보이기(줄.금액));
+    });
+    (내용.자유줄 || []).forEach(function (줄) {
+      if (줄.종류 !== '직접') return;
+      if (줄.금액 === '' || 줄.금액 == null || Number(줄.금액) === 0) return;
+      글.push(((줄.이름 || '').trim() || '직접 입력') + ' ' + 돈보이기(줄.금액));
+    });
+    return 글;
+  }
   function 부가세글(방식) {
     if (방식 === '없음') return '부가세 별도 · 세액 줄 없음';
     if (방식 === '0') return '부가세 별도 · 세액 0원 표시';
@@ -2039,6 +2062,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (곳) 곳.textContent = '합계';
     } else {
       if (오류곳 && 오류곳.textContent === '너무 큰 금액입니다') 오류곳.textContent = '';
+      if (합계) 합계과정(견적편집.내용, 돈).forEach(function (글) { 줄추가(합계, 글, 'paystep'); });
       if (합계 && 방식 === '현금가') 줄추가(합계, '최종금액 ' + 돈보이기(돈.최종금액), 'paytotal');
       else if (합계) {
         줄추가(합계, '공급가액 ' + 돈보이기(돈.공급가액));
