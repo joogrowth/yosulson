@@ -261,12 +261,16 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview-no{margin:0;font-size:12px;letter-spacing:.04em}
 .preview-noline{width:150px;height:1px;background:#404040;margin:6px 0 18px}
 .preview-title{margin:0 0 22px;text-align:center;font-size:32px;font-weight:400;text-decoration:underline;text-underline-offset:6px}
-.preview-head{display:grid;grid-template-columns:1.15fr .95fr;gap:8px 28px;margin-bottom:14px}
+.preview-head{display:grid;grid-template-columns:1fr auto;gap:8px 28px;margin-bottom:14px;align-items:start}
+.preview-biz{width:calc((0.1234 + 0.2110) * 100%);margin-left:auto}
 .preview-pair{display:grid;grid-template-columns:108px 1fr;gap:4px 8px;align-items:center;margin:0 0 6px}
+.preview-biz .preview-pair{position:relative;grid-template-columns:calc(0.1234 / (0.1234 + 0.2110) * 100%) calc(0.2110 / (0.1234 + 0.2110) * 100%);text-align:center}
 .preview-pair b{font-weight:400;text-align:center}
 .preview-pair b.gray{background:#ededed;padding:6px 4px;font-weight:400}
 .preview-pair b.strong{font-weight:700}
 .preview-pair span{white-space:pre-line}
+.preview-biz .preview-pair span{text-align:center}
+.preview-pair span.center{text-align:center}
 .preview-memo{margin:8px 0 0;min-height:1.2em}
 .preview-note{margin:8px 0 10px;font-weight:700}
 .preview-table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -2315,9 +2319,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (클래스) 이름.className = 클래스;
     var 글 = document.createElement('span');
     글.textContent = 값 || '';
+    if (라벨 === '고객명') 글.className = 'center';
     줄.appendChild(이름);
     줄.appendChild(글);
     부모.appendChild(줄);
+    return 줄;
   }
   function 견적서맞춤() {
     var 종이 = document.querySelector('#quotePreview .preview-paper');
@@ -2370,16 +2376,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (날짜) 부분.push(날짜);
     return 부분.join('_') + '.' + 확장;
   }
-  function 도장위치(종이폭) {
-    var 열 = [75, 174, 708, 235, 207, 354, 74];
-    var 전체 = 0;
-    열.forEach(function (수) { 전체 += 수; });
-    var 여백 = 32;
-    var 위여백 = 28;
-    var 배율 = (종이폭 - 여백 * 2) / 전체;
-    var 앞 = 0;
-    for (var i = 0; i < 5; i++) 앞 += 열[i];
-    return { 왼쪽: 여백 + (앞 + 154) * 배율, 위: 위여백 + (59 + 189 + 21) * 배율, 크기: 77 * 배율 };
+  function 도장위치(표너비) {
+    var 지름 = 0.0722 * 표너비;
+    var 가로중심 = 0.031 * 표너비;
+    var 세로올림 = 0.0087 * 표너비;
+    return { 지름: 지름, 가로중심: 가로중심, 세로올림: 세로올림, 오른쪽: 가로중심 - 지름 / 2, 위보정: 세로올림 + 지름 / 2 };
   }
   function 도장알파(r, g, b, a) {
     var 최소 = Math.min(r, g, b);
@@ -2552,6 +2553,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     머리.className = 'preview-head';
     var 왼쪽 = document.createElement('div');
     var 오른쪽 = document.createElement('div');
+    오른쪽.className = 'preview-biz';
     견적서칸(왼쪽, '고객명', 양식.머리.고객명, 'gray');
     견적서칸(왼쪽, '행사일자', 양식.머리.행사일자, 'strong');
     견적서칸(왼쪽, '행사장소', 양식.머리.행사장소, '');
@@ -2561,7 +2563,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     메모.className = 'preview-memo';
     메모.textContent = 양식.머리.메모 || '';
     왼쪽.appendChild(메모);
-    견적서칸(오른쪽, '대표자', 견적서업체.대표자, 'gray');
+    var 대표자줄 = 견적서칸(오른쪽, '대표자', 견적서업체.대표자, 'gray');
+    대표자줄.className += ' stamp-row';
     견적서칸(오른쪽, '상호', 견적서업체.상호, 'strong');
     견적서칸(오른쪽, '사업장 소재지', 견적서업체.사업장소재지, 'strong');
     견적서칸(오른쪽, '사업자등록번호', 견적서업체.사업자등록번호, 'strong');
@@ -2658,13 +2661,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 도장그림 = document.createElement('img');
       도장그림.className = 'preview-stamp';
       도장그림.alt = '';
-      var 자리 = 도장위치(920);
-      도장그림.style.left = 자리.왼쪽 + 'px';
-      도장그림.style.top = 자리.위 + 'px';
-      도장그림.style.width = 자리.크기 + 'px';
-      도장그림.style.height = 자리.크기 + 'px';
+      var 자리 = 도장위치(920 - 64);
+      도장그림.style.right = 자리.오른쪽 + 'px';
+      도장그림.style.top = 'calc(50% - ' + 자리.위보정 + 'px)';
+      도장그림.style.width = 자리.지름 + 'px';
+      도장그림.style.height = 자리.지름 + 'px';
       도장그림.src = 캐시.src;
-      종이.appendChild(도장그림);
+      대표자줄.appendChild(도장그림);
       저장들.forEach(function (하나) { 하나.disabled = false; });
     });
   }
