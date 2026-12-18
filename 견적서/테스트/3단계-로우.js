@@ -105,6 +105,7 @@ var 머리시작 = 입력글.indexOf('function 견적머리그리기');
 var 머리끝 = 입력글.indexOf('function 행사요약', 머리시작);
 var 머리글 = 입력글.slice(머리시작, 머리끝);
 확인(머리글.indexOf("접힌제목('고객정보'") < 0 && 머리글.indexOf("textContent = '고객정보'") < 0 && 머리글.indexOf("접힌제목('행사정보', 행사요약(머리값))") >= 0 && 머리글.indexOf("행사이름.className = 'desktitle'") >= 0 && 입력글.indexOf('h2.desktitle{display:none}') >= 0, '카드 제목은 행사정보 하나이고 폰에서는 한 번만 보인다');
+확인(머리글.indexOf('matchMedia') < 0 && 머리글.indexOf("상자.querySelector('details.fold')") < 머리글.indexOf("상자.textContent = ''") && 머리글.indexOf('행사.open = 열림') >= 0 && 입력글.indexOf('.fold.desk[open] > summary{display:none}') >= 0 && 입력글.indexOf('.typepeople{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,0.8fr) auto;column-gap:12px;row-gap:18px') >= 0, '행사정보는 펼친 채로 시작하고 접으면 다시 그려도 유지된다');
 확인(머리글.indexOf("넣기(이름줄, '고객명'") < 머리글.indexOf("textContent = '케이터링 종류'") && 머리글.indexOf("textContent = '케이터링 종류'") < 머리글.indexOf("날짜줄.className = 'when4'") && 머리글.indexOf("날짜줄.className = 'when4'") < 머리글.indexOf("넣기(행사, '행사장소'"), '합친 카드는 고객 칸, 종류와 인원, 날짜, 장소 순이다');
 확인(머리글.indexOf('머리값.고객명') < 0, '접힌 줄에는 고객 이름을 넣지 않는다');
 확인(입력글.indexOf('상담 메모') < 0 && 입력글.indexOf("칸('메모', 머리값.메모") >= 0, '상담 메모 카드는 없고 더 보기의 메모 칸이 머리 메모를 쓴다');

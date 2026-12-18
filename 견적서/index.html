@@ -165,7 +165,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .pinknote input,.pinknote textarea{color:#d9607c;font-weight:700}
 .top2{display:flex;flex-direction:column;gap:12px;min-width:0}
 @media (min-width:768px){
-  .fold.desk > summary{display:none}
+  .fold.desk[open] > summary{display:none}
   .dash[data-wide]{font-size:0}
   .dash[data-wide]::after{content:attr(data-wide);font-size:14px}
 }
@@ -181,7 +181,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .soft > summary + h2{margin-top:0}
 .soft > * + *{margin-top:var(--block)}
 .soft > h2 + *{margin-top:var(--after-title)}
-.typepeople{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,0.8fr) auto;column-gap:12px;align-items:end;min-width:0}
+.typepeople{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,0.8fr) auto;column-gap:12px;row-gap:18px;align-items:end;min-width:0}
 @media (max-width:767px){
   .typepeople{grid-template-columns:minmax(0,1fr) auto}
   .typepeople > .field:first-child{grid-column:1 / -1}
@@ -1028,6 +1028,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 표기 = document.getElementById('quoteMark');
     if (표기) 표기.textContent = 견적표기();
     var 상자 = document.getElementById('quoteHead');
+    var 있던 = 상자.querySelector('details.fold');
+    var 열림 = 있던 ? 있던.open : true;
     상자.textContent = '';
     function 넣기(부모, 키, 라벨, 종류) {
       if (종류 === 'time') {
@@ -1036,12 +1038,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }
       부모.appendChild(칸(라벨, 머리값[키], function (값) { 머리값[키] = 값; }, 잠금, 종류));
     }
-    var 넓음 = window.matchMedia('(min-width:768px)').matches;
     var 위 = document.createElement('div');
     위.className = 'top2';
     var 행사 = document.createElement('details');
     행사.className = 'fold desk soft';
-    행사.open = 넓음;
+    행사.open = 열림;
     행사.appendChild(접힌제목('행사정보', 행사요약(머리값)));
     var 행사이름 = document.createElement('h2');
     행사이름.className = 'desktitle';
