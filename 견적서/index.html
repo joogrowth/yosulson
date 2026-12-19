@@ -1182,7 +1182,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (머리.담당자연락처 == null) 머리.담당자연락처 = '';
     return 머리;
   }
+  function 확정월이름(행사일자) {
+    var 값 = String(행사일자 || '').trim();
+    var 해 = 값.match(/^(\d{4})-(\d{1,2})/);
+    if (해) return '견적서_' + 해[1] + '-' + ('0' + 해[2]).slice(-2);
+    var 점 = 값.match(/^(\d{2})\.(\d{1,2})/);
+    if (점) return '견적서_20' + 점[1] + '-' + ('0' + 점[2]).slice(-2);
+    return '';
+  }
   function 견적표기() {
+    if (견적편집.상태 === '최종확정') {
+      var 월 = 확정월이름(견적편집.내용 && 견적편집.내용.머리 && 견적편집.내용.머리.행사일자);
+      return 월 ? '확정됨 · ' + 월 : '확정됨';
+    }
     if (!견적편집.내부번호 && !견적편집.견적번호) return '새 견적서';
     return (견적편집.견적번호 || '번호 없음') + ' · ' + (견적편집.상태 || '');
   }
@@ -2863,8 +2875,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     확정.className = 'btn';
     확정.textContent = '확정';
     확정.addEventListener('click', function () {
-      카드.remove();
-      견적저장('최종확정');
+      문장.textContent = '확정하는 중입니다. 10~20초 걸릴 수 있어요. 이 창을 닫지 말고 기다려 주세요.';
+      줄.remove();
+      견적저장('최종확정', true).then(function () {
+        if (카드.parentNode) 카드.remove();
+      });
     });
     var 취소 = document.createElement('button');
     취소.type = 'button';
@@ -2886,7 +2901,21 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     화면안붙이기(글);
     setTimeout(function () { if (글.parentNode) 글.remove(); }, 3000);
   }
-  function 견적저장(상태) {
+  function 확정알림(응답) {
+    var 있던 = document.getElementById('savedNote');
+    if (있던) 있던.remove();
+    var 글 = document.createElement('p');
+    글.id = 'savedNote';
+    if (!응답 || 응답.파일이동실패 || 응답.확정보류 || !응답.월) {
+      글.textContent = '확정은 되었지만 파일 이동에 실패했습니다. 다시 눌러 주세요';
+      화면안붙이기(글);
+      return;
+    }
+    글.textContent = '확정했습니다 · ' + 응답.월 + ' 으로 옮겼습니다';
+    화면안붙이기(글);
+    setTimeout(function () { if (글.parentNode) 글.remove(); }, 3000);
+  }
+  function 견적저장(상태, 확정동작) {
     if (저장중) return;
     var 머리값 = 견적편집.내용.머리;
     if (!String(머리값.도착시간 || '').trim() || !String(머리값.행사시간시작 || '').trim()) {
@@ -2936,11 +2965,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       견적편집.내부번호 = res.내부번호;
       견적편집.상태 = res.상태;
       견적편집.읽기전용 = false;
-      요청('견적 열기', { 내부번호: res.내부번호 }).then(function (연) {
+      return 요청('견적 열기', { 내부번호: res.내부번호 }).then(function (연) {
         견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호 || res.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 견적편집.내용 }, true);
-        저장알림(res.견적번호 || 연.견적번호);
+        if (확정동작) 확정알림(res);
+        else 저장알림(res.견적번호 || 연.견적번호);
+        return res;
       });
-      return res;
     }).catch(function (e2) {
       저장중 = false;
       견적금액그리기();
