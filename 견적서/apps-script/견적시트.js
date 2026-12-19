@@ -8,7 +8,7 @@ var 견적시트 = (function () {
   var 도장아이디 = '1ZpxdFVrissqB1dpxpo0g6guddjrVtELW';
   var 메타키 = '견적내부번호';
   var 해시키 = '견적내용해시';
-  var 양식버전 = '21';
+  var 양식버전 = '22';
 
   function 글(값) {
     return 값 == null ? '' : String(값);
@@ -233,13 +233,13 @@ var 견적시트 = (function () {
       if (시트.setColumnWidth) 시트.setColumnWidth(i + 1, 픽셀(px));
     });
     if (시트.setHiddenGridlines) 시트.setHiddenGridlines(true);
-    var 줄높이 = { 1: 59, 2: 189, 3: 66, 4: 70, 5: 104, 6: 79, 7: 100, 8: 74, 9: 64, 10: 38, 11: 39, 12: 44, 13: 46 };
+    var 줄높이 = { 1: 59, 2: 275, 3: 66, 4: 70, 5: 104, 6: 79, 7: 100, 8: 74, 9: 64, 10: 38, 11: 57, 12: 44, 13: 46 };
     Object.keys(줄높이).forEach(function (행) {
       if (시트.setRowHeight) 시트.setRowHeight(Number(행), 픽셀(줄높이[행]));
     });
     글꼴(범위(시트, 'B1').setValue('N0.').setHorizontalAlignment('center'), 10, false);
     합치기(시트, 'B2:F2');
-    var 제목 = 글꼴(범위(시트, 'B2').setValue(제목글(문서)).setHorizontalAlignment('center'), 31, false);
+    var 제목 = 글꼴(범위(시트, 'B2').setValue(제목글(문서)).setHorizontalAlignment('center').setVerticalAlignment('middle'), 31, false);
     if (제목.setFontLine) 제목.setFontLine('underline');
     function 쌍(라벨칸, 라벨, 값칸, 값, 라벨크기, 값크기, 라벨정렬, 값정렬) {
       글꼴(문자(범위(시트, 라벨칸), 라벨).setHorizontalAlignment(라벨정렬).setVerticalAlignment('middle'), 라벨크기, true);
