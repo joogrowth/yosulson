@@ -105,6 +105,9 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
   #quoteDay{flex:1;width:auto;min-width:0}
 }
 #quoteList{display:flex;flex-direction:column;gap:10px;min-width:0}
+.listpages{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-width:0}
+#quoteList .listpages .btn{width:auto;min-width:44px;min-height:44px;height:44px;padding:0 10px;text-align:center;background:#fff;border:1px solid var(--line);color:var(--fg)}
+#quoteList .listpages .btn.on{border-color:#1b2430;font-weight:700}
 .quotecard{
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:start;
   width:100%;min-height:48px;padding:12px 12px 12px 14px;text-align:left;font:inherit;color:var(--fg);
@@ -184,6 +187,8 @@ ul.screens li{margin:4px 0}
   .freeline > .span2{grid-column:auto}
 }
 .deposit{display:flex;flex-wrap:wrap;align-items:end;gap:8px;min-width:0}
+.fullpay{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:700}
+.fullpay input{width:22px;height:22px;margin:0}
 .deposit .field{flex:1 1 8rem;min-width:0}
 .ratebox{flex:0 1 auto}
 .rateentry{display:flex;align-items:center;gap:4px;min-width:0}
@@ -222,6 +227,7 @@ select:disabled{opacity:.55;cursor:default}
 .timerow select{padding:0 28px 0 8px;background-position:right 8px center}
 select.kindpick{padding-right:16px;background-position:right 4px center;background-size:8px 6px}
 .quote .topbar{height:auto;min-height:0}
+#backList{background:#fff;border:1.5px solid #6f5b4e;color:#1b2430}
 body:has(.wrap.quote){background:#f6f2ec}
 .quote{--bg:#f6f2ec;--card:#fffdf9;--accent:#d9607c;--accent-fg:#ffffff;--box:#fffdf9;--line:#eadfd4;--block:18px;--after-title:12px;--label:6px}
 .qtitle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
@@ -715,7 +721,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 담당자연락처: '', 메모: '', 행사유형: '', 전달방식: '' },
         추가유형: [],
         품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
-        자유줄: [], 아래글: '', 부가세: '10', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 문서이름: '견적서', 저장확인표: 저장표만들기()
+        자유줄: [], 아래글: '', 부가세: '10', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 전체입금: '미수', 문서이름: '견적서', 저장확인표: 저장표만들기()
       }
     };
   }
@@ -741,6 +747,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 내용손질(내용) {
     내용.자유줄 = (내용.자유줄 || []).map(자유줄열기);
     내용.입금 = 입금정리(내용.입금);
+    내용.전체입금 = 내용.전체입금 === '입금' ? '입금' : '미수';
     내용.문서이름 = 문서이름정리(내용.문서이름);
     return 내용;
   }
@@ -1102,7 +1109,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return 묶음;
   }
 
-  var 목록필터 = '미입금';
+  var 목록필터 = '전체';
+  var 목록쪽 = 1;
+  var 목록쪽크기 = 10;
   var 목록원본 = [];
   function 목록원본비우기() {
     목록원본 = [];
@@ -1146,6 +1155,20 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 목록지난최근(행, 오늘) {
     var 날 = 목록날짜(행 && 행.행사일자);
     return !!(날 && 날 > 지난기록기준일(오늘));
+  }
+  function 목록쪽나누기(행들, 쪽, 크기) {
+    크기 = 크기 || 10;
+    var 전체 = (행들 || []).length;
+    var 쪽수 = Math.max(1, Math.ceil(전체 / 크기) || 1);
+    var 지금 = Math.min(Math.max(1, Number(쪽) || 1), 쪽수);
+    return { 쪽: 지금, 쪽수: 쪽수, 행: (행들 || []).slice((지금 - 1) * 크기, 지금 * 크기) };
+  }
+  function 목록돈표시(행, 칸키) {
+    if (칸키 !== '최종확정' && 칸키 !== '지난기록') return [];
+    return [
+      행 && 행.입금상태 === '입금' ? '입금' : '미입금',
+      행 && 행.전체입금 === '입금' ? '전체 입금' : '전체 미수'
+    ];
   }
   function 목록지난숨김수(행들, 오늘) {
     return (행들 || []).filter(function (행) { return !목록지난최근(행, 오늘); }).length;
@@ -1317,6 +1340,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       return !지난가림 || 목록묶음키(행, 오늘) !== '지난기록' || 목록지난최근(행, 오늘);
     });
     var 보이는 = 전체보기 ? 목록전체정렬(거른, 오늘) : 목록정렬(거른, 목록필터);
+    var 쪽 = 목록쪽나누기(보이는, 목록쪽, 목록쪽크기);
+    목록쪽 = 쪽.쪽;
     상자.textContent = '';
     if (!보이는.length) {
       var 없음 = document.createElement('p');
@@ -1339,7 +1364,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }
       return;
     }
-    보이는.forEach(function (행) {
+    쪽.행.forEach(function (행) {
       var 칸키 = 전체보기 ? 목록묶음키(행, 오늘) : 목록필터;
       var 모양 = 목록묶음이름.filter(function (하나) { return 하나.키 === 칸키; })[0];
       var 단추 = document.createElement('button');
@@ -1362,6 +1387,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       방식.textContent = 전달;
       표시.appendChild(상태);
       표시.appendChild(방식);
+      목록돈표시(행, 칸키).forEach(function (글) {
+        var 돈 = document.createElement('span');
+        돈.className = 'pill ' + (글 === '입금' || 글 === '전체 입금' ? 'paid' : 'unpaid');
+        돈.textContent = 글;
+        표시.appendChild(돈);
+      });
       var 남음 = document.createElement('p');
       남음.className = 'dday';
       남음.textContent = 남은날글(행.행사일자, 오늘);
@@ -1381,6 +1412,25 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       });
       상자.appendChild(단추);
     });
+    if (쪽.쪽수 > 1) {
+      var 쪽줄 = document.createElement('div');
+      쪽줄.className = 'listpages';
+      for (var 번호 = 1; 번호 <= 쪽.쪽수; 번호++) {
+        (function (이번) {
+          var 쪽단추 = document.createElement('button');
+          쪽단추.type = 'button';
+          쪽단추.className = 'btn sub' + (이번 === 쪽.쪽 ? ' on' : '');
+          쪽단추.textContent = String(이번);
+          쪽단추.setAttribute('aria-label', 이번 + '쪽');
+          쪽단추.addEventListener('click', function () {
+            목록쪽 = 이번;
+            목록채우기();
+          });
+          쪽줄.appendChild(쪽단추);
+        })(번호);
+      }
+      상자.appendChild(쪽줄);
+    }
   }
   function 견적목록그리기() {
     안내지우기();
@@ -1407,6 +1457,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       단추.addEventListener('click', function () {
         if (목록필터 === 하나.키) return;
         목록필터 = 하나.키;
+        목록쪽 = 1;
         목록채우기();
       });
       칸.appendChild(단추);
@@ -1423,13 +1474,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     document.getElementById('quoteKind').value = 목록필터;
     document.getElementById('quoteKind').addEventListener('change', function () {
       목록필터 = document.getElementById('quoteKind').value;
+      목록쪽 = 1;
       목록채우기();
     });
-    document.getElementById('quoteFind').addEventListener('input', 목록채우기);
-    document.getElementById('quoteDay').addEventListener('input', 목록채우기);
+    document.getElementById('quoteFind').addEventListener('input', function () { 목록쪽 = 1; 목록채우기(); });
+    document.getElementById('quoteDay').addEventListener('input', function () { 목록쪽 = 1; 목록채우기(); });
     document.getElementById('quoteDayClear').addEventListener('click', function () {
       document.getElementById('quoteFind').value = '';
       document.getElementById('quoteDay').value = '';
+      목록쪽 = 1;
       목록채우기();
     });
     document.getElementById('listBack').addEventListener('click', function () {
@@ -1630,6 +1683,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 열림 = 있던 ? 있던.open : true;
     상자.textContent = '';
     상자.appendChild(입금줄그리기());
+    var 전체줄 = 전체입금줄그리기();
+    if (전체줄) 상자.appendChild(전체줄);
     function 넣기(부모, 키, 라벨, 종류) {
       if (종류 === 'time') {
         부모.appendChild(시간칸(라벨, 머리값[키], function (값) { 머리값[키] = 값; }, 잠금));
@@ -2556,6 +2611,26 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 잠글 = 줄.querySelectorAll('button,input,select');
       for (var i = 0; i < 잠글.length; i++) 잠글[i].disabled = true;
     }
+    return 줄;
+  }
+  function 전체입금줄그리기() {
+    if (!견적편집 || 견적편집.상태 !== '최종확정') return null;
+    견적편집.내용.전체입금 = 견적편집.내용.전체입금 === '입금' ? '입금' : '미수';
+    var 줄 = document.createElement('label');
+    줄.className = 'fullpay';
+    var 칸 = document.createElement('input');
+    칸.type = 'checkbox';
+    칸.id = 'fullPay';
+    칸.checked = 견적편집.내용.전체입금 === '입금';
+    칸.disabled = !!견적편집.읽기전용;
+    칸.addEventListener('change', function () {
+      견적편집.내용.전체입금 = 칸.checked ? '입금' : '미수';
+      초안예약();
+    });
+    var 글 = document.createElement('span');
+    글.textContent = '전체 입금';
+    줄.appendChild(칸);
+    줄.appendChild(글);
     return 줄;
   }
   function 금액상자그리기() {
@@ -3969,7 +4044,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       로그인그리기('');
     });
     if (화면.indexOf('금액이 있는 견적서 화면') >= 0) {
-      document.getElementById('quoteBtn').addEventListener('click', 견적목록그리기);
+      document.getElementById('quoteBtn').addEventListener('click', function () {
+        목록필터 = '전체';
+        목록쪽 = 1;
+        견적목록그리기();
+      });
     }
     if (document.getElementById('menuBtn')) {
       document.getElementById('menuBtn').addEventListener('click', 메뉴관리그리기);
