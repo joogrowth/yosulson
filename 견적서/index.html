@@ -104,12 +104,19 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .quotecard.past{border-left-color:var(--muted)}
 .quotecard .who{grid-column:1;grid-row:1;margin:0;font-size:17px;font-weight:700;line-height:1.3}
 .quotecard .day{grid-column:1;grid-row:2;margin:0;font-size:13px;color:var(--muted)}
-.quotecard .pill{grid-column:2;grid-row:1;justify-self:end}
+.quotecard .marks{grid-column:2;grid-row:1;display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.quotecard .pill{box-sizing:border-box;border:1px solid transparent}
 .quotecard .dday{grid-column:2;grid-row:2;margin:0;font-size:12px;color:var(--muted);justify-self:end}
 .pill.unpaid{background:#FCEBEB;color:#791F1F}
 .pill.paid{background:#FAEEDA;color:#633806}
 .pill.confirmed{background:#EAF3DE;color:#27500A}
 .pill.past{background:var(--box);color:var(--muted)}
+.pill.way.trip{background:#E3F4E1;color:#1E5B2A;border-color:#A9D8A5}
+.pill.way.ship{background:#FDE8F1;color:#8A1F52;border-color:#F0A9CB}
+.pill.way.pick{background:#E3F0FB;color:#1F4E79;border-color:#A5C8EA}
+@media (max-width:480px){
+  .quotecard .marks{flex-direction:column;align-items:flex-end}
+}
 .link{
   display:flex;align-items:center;justify-content:center;min-height:48px;
   color:var(--accent);font-weight:700;text-decoration:underline;
@@ -664,7 +671,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return {
       내부번호: '', 상태: '진행중', 읽기전용: false, 이력: [],
       내용: {
-        머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 담당자연락처: '', 메모: '', 행사유형: '' },
+        머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 담당자연락처: '', 메모: '', 행사유형: '', 전달방식: '' },
         추가유형: [],
         품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
         자유줄: [], 아래글: '', 부가세: '10', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 문서이름: '견적서', 저장확인표: 저장표만들기()
@@ -1142,7 +1149,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (목록숫자(행.연락처).indexOf(숫자) >= 0 || 목록숫자(행.담당자연락처).indexOf(숫자) >= 0) return true;
     }
     if (날짜글 && 목록날짜맞음(행.행사일자, 글)) return true;
+    if (글 === '출장' || 글 === '배송' || 글 === '픽업') return 목록전달방식(행) === 글;
     return false;
+  }
+  function 목록전달방식(행) {
+    행 = 행 || {};
+    var 값 = String(행.전달방식 || '');
+    if (값 === '출장' || 값 === '배송' || 값 === '픽업') return 값;
+    return String(행.행사유형 || '') === '출장케이터링' ? '출장' : '배송';
+  }
+  function 목록전달클래스(방식) {
+    if (방식 === '출장') return 'trip';
+    if (방식 === '픽업') return 'pick';
+    return 'ship';
   }
   function 목록다른칸글(묶음, 검색, 선택, 오늘) {
     var 글 = String(검색 || '').trim();
@@ -1202,14 +1221,22 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 날 = document.createElement('p');
       날.className = 'day';
       날.textContent = 목록줄글(행);
+      var 표시 = document.createElement('div');
+      표시.className = 'marks';
       var 상태 = document.createElement('span');
       상태.className = 'pill ' + 모양.클래스;
       상태.textContent = 목록필터;
+      var 전달 = 목록전달방식(행);
+      var 방식 = document.createElement('span');
+      방식.className = 'pill way ' + 목록전달클래스(전달);
+      방식.textContent = 전달;
+      표시.appendChild(상태);
+      표시.appendChild(방식);
       var 남음 = document.createElement('p');
       남음.className = 'dday';
       남음.textContent = 남은날글(행.행사일자, 오늘);
       단추.appendChild(이름);
-      단추.appendChild(상태);
+      단추.appendChild(표시);
       단추.appendChild(날);
       단추.appendChild(남음);
       단추.addEventListener('click', function () {
@@ -1280,6 +1307,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     안내지우기();
     자료.내용 = 자료.내용 || 빈견적().내용;
     자료.내용.머리 = 머리열기(자료.내용.머리);
+    전달직접 = 전달방식직접(자료.내용.머리);
     자료.내용.품목 = (자료.내용.품목 || []).map(function (품목) {
       var 내용 = 품목.내용 || '';
       var 종류 = 품목.종류 || '';
@@ -1388,7 +1416,25 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     머리 = 머리 || {};
     if (머리.담당자이름 == null) 머리.담당자이름 = '';
     if (머리.담당자연락처 == null) 머리.담당자연락처 = '';
+    if (머리.전달방식 == null) 머리.전달방식 = '';
     return 머리;
+  }
+  function 전달방식값(머리) {
+    머리 = 머리 || {};
+    var 값 = String(머리.전달방식 || '');
+    if (값 === '출장' || 값 === '배송' || 값 === '픽업') return 값;
+    return String(머리.행사유형 || '') === '출장케이터링' ? '출장' : '배송';
+  }
+  function 전달방식직접(머리) {
+    var 값 = String((머리 && 머리.전달방식) || '');
+    return 값 === '출장' || 값 === '배송' || 값 === '픽업';
+  }
+  function 전달방식자동(머리) {
+    return String((머리 && 머리.행사유형) || '') === '출장케이터링' ? '출장' : '배송';
+  }
+  function 전달칸맞추기(머리) {
+    var 칸 = document.getElementById('wayPick');
+    if (칸) 칸.value = 전달방식값(머리);
   }
   function 확정월이름(행사일자) {
     var 값 = String(행사일자 || '').trim();
@@ -1458,6 +1504,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 만든 = 종류선택만들기({ 값: 머리값.행사유형 || '', 직접: 행사직접 }, 잠금, function (다음) {
         행사직접 = 다음.직접;
         머리값.행사유형 = 다음.값;
+        if (!전달직접) {
+          머리값.전달방식 = 전달방식자동(머리값);
+          전달칸맞추기(머리값);
+        }
         if (첫줄종류채우기(견적편집.내용.품목, 다음.값, 다음.직접)) {
           첫줄따라옴 = true;
           검색유지(function () {
@@ -1475,6 +1525,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         var 종류이름 = 칸('종류 이름', 머리값.행사유형, function (값) {
           머리값.행사유형 = 값;
           행사직접 = true;
+          if (!전달직접) {
+            머리값.전달방식 = 전달방식자동(머리값);
+            전달칸맞추기(머리값);
+          }
           if (첫줄따라옴 && 첫줄종류글맞추기(값)) return;
           if (첫줄종류채우기(견적편집.내용.품목, 값, true)) 첫줄따라옴 = true;
           else if (!첫줄따라옴) return;
@@ -1489,6 +1543,28 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }
     };
     행사종류다시();
+    var 전달칸 = document.createElement('label');
+    전달칸.className = 'field';
+    var 전달글 = document.createElement('span');
+    전달글.textContent = '전달 방식';
+    var 전달선택 = document.createElement('select');
+    전달선택.className = 'kindpick';
+    전달선택.id = 'wayPick';
+    전달선택.disabled = 잠금;
+    ['출장', '배송', '픽업'].forEach(function (이름) {
+      var 항 = document.createElement('option');
+      항.value = 이름;
+      항.textContent = 이름;
+      전달선택.appendChild(항);
+    });
+    전달선택.value = 전달방식값(머리값);
+    전달선택.addEventListener('change', function () {
+      머리값.전달방식 = 전달선택.value;
+      전달직접 = true;
+      초안예약();
+    });
+    전달칸.appendChild(전달글);
+    전달칸.appendChild(전달선택);
     넣기(유형줄, '인원', '인원', '인원');
     var 수량합 = document.createElement('p');
     수량합.className = 'qtysum';
@@ -1496,6 +1572,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     수량합.textContent = '줄 수량 합계 0';
     유형줄.appendChild(수량합);
     행사.appendChild(유형줄);
+    행사.appendChild(전달칸);
     var 날짜줄 = document.createElement('div');
     날짜줄.className = 'when4';
     var 날짜칸 = 칸('행사일자', 머리값.행사일자, function (값) {
@@ -1793,6 +1870,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
 
   var 행사직접 = false;
   var 첫줄따라옴 = false;
+  var 전달직접 = false;
   var 행사종류다시 = function () {};
   var 후보기억 = [];
   var 후보닫힘 = [];
@@ -3161,6 +3239,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       } else 줄.금액 = 보낼숫자(줄.금액);
     });
     if (견적편집.내용.입금) 견적편집.내용.입금.금액 = 보낼숫자(견적편집.내용.입금.금액);
+    if (견적편집.내용.머리) 견적편집.내용.머리.전달방식 = 전달방식값(견적편집.내용.머리);
     if (!견적편집.내부번호 && !견적편집.내용.저장확인표) 견적편집.내용.저장확인표 = 저장표만들기();
     var 이전번호 = 견적편집.내부번호;
     저장중 = true;

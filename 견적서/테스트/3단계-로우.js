@@ -106,7 +106,7 @@ var 머리끝 = 입력글.indexOf('function 행사요약', 머리시작);
 var 머리글 = 입력글.slice(머리시작, 머리끝);
 확인(머리글.indexOf("접힌제목('고객정보'") < 0 && 머리글.indexOf("textContent = '고객정보'") < 0 && 머리글.indexOf("접힌제목('행사정보', 행사요약(머리값))") >= 0 && 머리글.indexOf("행사이름.className = 'desktitle'") >= 0 && 입력글.indexOf('h2.desktitle{display:none}') >= 0, '카드 제목은 행사정보 하나이고 폰에서는 한 번만 보인다');
 확인(머리글.indexOf('matchMedia') < 0 && 머리글.indexOf("상자.querySelector('details.fold')") < 머리글.indexOf("상자.textContent = ''") && 머리글.indexOf('행사.open = 열림') >= 0 && 입력글.indexOf('.fold.desk[open] > summary{display:none}') >= 0 && 입력글.indexOf('.typepeople{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,0.8fr) auto;column-gap:12px;row-gap:18px') >= 0, '행사정보는 펼친 채로 시작하고 접으면 다시 그려도 유지된다');
-확인(머리글.indexOf("넣기(이름줄, '고객명'") < 머리글.indexOf("textContent = '케이터링 종류'") && 머리글.indexOf("textContent = '케이터링 종류'") < 머리글.indexOf("날짜줄.className = 'when4'") && 머리글.indexOf("날짜줄.className = 'when4'") < 머리글.indexOf("넣기(행사, '행사장소'"), '합친 카드는 고객 칸, 종류와 인원, 날짜, 장소 순이다');
+확인(머리글.indexOf("넣기(이름줄, '고객명'") < 머리글.indexOf("textContent = '케이터링 종류'") && 머리글.indexOf("textContent = '케이터링 종류'") < 머리글.indexOf("textContent = '전달 방식'") && 머리글.indexOf("textContent = '전달 방식'") < 머리글.indexOf("날짜줄.className = 'when4'") && 머리글.indexOf("날짜줄.className = 'when4'") < 머리글.indexOf("넣기(행사, '행사장소'"), '합친 카드는 고객 칸, 종류와 인원, 전달 방식, 날짜, 장소 순이다');
 확인(머리글.indexOf('머리값.고객명') < 0, '접힌 줄에는 고객 이름을 넣지 않는다');
 확인(입력글.indexOf('상담 메모') < 0 && 입력글.indexOf("칸('메모', 머리값.메모") >= 0, '상담 메모 카드는 없고 더 보기의 메모 칸이 머리 메모를 쓴다');
 var 요약시작 = 입력글.indexOf('function 행사요약');
@@ -381,7 +381,7 @@ var 같은세션 = 재시도함수(2, 2, true, false);
 확인(같은세션.나감 === true && 같은세션.버림 === false, '같은 세션에서는 읽기 요청을 한 번 다시 보낸다');
 확인(창함수.indexOf("빈.colSpan = 2") >= 0 && 창함수.indexOf("className = 'blank'") >= 0 && 입력글.indexOf('.preview-final .label{background:#ffff00}') >= 0 && 입력글.indexOf('.preview-sum td.blank{border-top:none;border-right:none;border-bottom:none') >= 0, '합계 왼쪽은 안쪽 선이 없고 노란색은 최종금액 라벨만이다');
 확인(입력글.indexOf('function 로그인그리기') >= 0 && 입력글.slice(입력글.indexOf('function 로그인그리기'), 입력글.indexOf('function 로그인그리기') + 220).indexOf('도장세션비우기()') >= 0, '로그인 화면으로 돌아가면 도장 세션을 비운다');
-확인(창함수.indexOf('도착시간') < 0 && 창함수.indexOf('행사유형') < 0 && 창함수.indexOf('예약금') < 0 && 창함수.indexOf('입금') < 0, '도착시간·행사유형·예약금은 견적서에 없다');
+확인(창함수.indexOf('도착시간') < 0 && 창함수.indexOf('행사유형') < 0 && 창함수.indexOf('전달방식') < 0 && 창함수.indexOf('예약금') < 0 && 창함수.indexOf('입금') < 0, '도착시간·행사유형·전달방식·예약금은 견적서에 없다');
 var 동작 = 입력글.slice(입력글.indexOf("단추('견적서 보기'"), 입력글.indexOf('function 견적서돈'));
 확인(동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") >= 0 && 동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
 
