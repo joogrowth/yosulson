@@ -168,6 +168,8 @@ ul.screens li{margin:4px 0}
 .headname{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .when4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:12px;row-gap:18px;min-width:0}
 .when4 .field>span{font-size:13px;line-height:1.2;color:var(--muted)}
+.placeway{display:grid;grid-template-columns:minmax(0,1fr) 5.75rem;gap:12px;align-items:end;min-width:0}
+.placeway #wayPick{width:5.75rem;padding-left:10px;padding-right:22px}
 @media (min-width:768px){
   .when4{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
@@ -1815,7 +1817,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     수량합.textContent = '줄 수량 합계 0';
     유형줄.appendChild(수량합);
     행사.appendChild(유형줄);
-    행사.appendChild(전달칸);
     var 날짜줄 = document.createElement('div');
     날짜줄.className = 'when4';
     var 날짜칸 = 칸('행사일자', 머리값.행사일자, function (값) {
@@ -1831,7 +1832,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     넣기(날짜줄, '행사시간시작', '행사시작', 'time');
     넣기(날짜줄, '행사시간끝', '행사끝', 'time');
     행사.appendChild(날짜줄);
-    넣기(행사, '행사장소', '행사장소', 'text');
+    var 장소줄 = document.createElement('div');
+    장소줄.className = 'placeway';
+    넣기(장소줄, '행사장소', '행사장소', 'text');
+    장소줄.appendChild(전달칸);
+    행사.appendChild(장소줄);
     위.appendChild(행사);
     상자.appendChild(위);
   }
