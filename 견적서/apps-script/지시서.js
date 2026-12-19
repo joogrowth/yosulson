@@ -155,6 +155,54 @@ var 지시서 = (function () {
     return 줄.join('\n');
   }
 
+  function 글너비(글, 크기) {
+    var 너비 = 0;
+    var 픽셀 = 크기 * 4 / 3;
+    var i;
+    글 = String(글 || '');
+    for (i = 0; i < 글.length; i++) {
+      너비 += 글.charCodeAt(i) > 255 ? Math.ceil(픽셀) : Math.ceil(픽셀 * 0.62);
+    }
+    return 너비;
+  }
+
+  function 왼쪽칸너비(계획값) {
+    var 최대 = 글너비('전체인분', 18);
+    var i;
+    var 줄;
+    var 조각;
+    for (i = 0; i < (계획값.표 || []).length; i++) {
+      조각 = String(계획값.표[i].왼쪽 || '').split('\n');
+      for (줄 = 0; 줄 < 조각.length; 줄++) 최대 = Math.max(최대, 글너비(조각[줄], 18));
+    }
+    return Math.max(128, 최대 + 28);
+  }
+
+  function 왼쪽맞춤(시트, 행, 본행) {
+    var 칸 = 시트.getRange(행, 2);
+    var 본 = 본행 ? 시트.getRange(본행, 2) : null;
+    if (본 && 본.getFontFamily && 칸.setFontFamily) {
+      var 글꼴 = 본.getFontFamily();
+      if (글꼴) 칸.setFontFamily(글꼴);
+    }
+    칸.setFontSize(18);
+    if (칸.setWrap) 칸.setWrap(true);
+    if (칸.setHorizontalAlignment) 칸.setHorizontalAlignment('center');
+    if (칸.setVerticalAlignment) 칸.setVerticalAlignment('middle');
+  }
+
+  function 묶음높이기(시트, 첫, 줄수, 왼쪽) {
+    var 줄 = String(왼쪽 || '').split('\n').filter(function (한줄) { return 한줄; }).length || 1;
+    var 필요 = 줄 * 26 + 10;
+    var 기본 = 시트.getRowHeight(첫) || 57.75;
+    var 합 = 0;
+    var r;
+    for (r = 0; r < 줄수; r++) 합 += 시트.getRowHeight(첫 + r) || 기본;
+    if (합 + 0.1 >= 필요) return;
+    var 각 = Math.max(기본, Math.ceil(필요 / Math.max(줄수, 1)));
+    for (r = 0; r < 줄수; r++) 시트.setRowHeight(첫 + r, 각);
+  }
+
   function 메뉴모으기(품목) {
     var 목록 = [];
     (품목 && 품목.제품구성 || []).forEach(function (메뉴, 순서) {
@@ -358,7 +406,8 @@ var 지시서 = (function () {
   function 표채우기(시트, 첫, 표) {
     var 자리 = 메뉴줄맞추기(시트, 첫, Math.max(표.메뉴.length, 1));
     칸쓰기(시트, 'B' + 자리.첫, 표.왼쪽, '@');
-    시트.getRange(자리.첫, 2).setFontSize(18);
+    왼쪽맞춤(시트, 자리.첫, 메뉴머리찾기(시트) + 1);
+    묶음높이기(시트, 자리.첫, 자리.줄수, 표.왼쪽);
     var i;
     for (i = 0; i < 자리.줄수; i++) {
       var 메뉴 = 표.메뉴[i];
@@ -368,13 +417,13 @@ var 지시서 = (function () {
     return 자리.기물;
   }
 
-  function 묶음더하기(시트, 기물줄, 줄수) {
+  function 묶음더하기(시트, 기물줄, 줄수, 메뉴높이) {
     var 본 = 기물줄 - 1;
     if (본 < 1 || 줄수 < 1) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
     시트.insertRowsBefore(기물줄, 줄수);
     시트.getRange(본, 1, 1, 13).copyTo(시트.getRange(기물줄, 1, 줄수, 13));
     var r;
-    for (r = 0; r < 줄수; r++) 시트.setRowHeight(기물줄 + r, 시트.getRowHeight(본));
+    for (r = 0; r < 줄수; r++) 시트.setRowHeight(기물줄 + r, 메뉴높이 || 시트.getRowHeight(본));
     시트.getRange(기물줄, 2, 줄수, 1).breakApart();
     시트.getRange(기물줄, 2, 줄수, 1).merge();
     return 기물줄;
@@ -388,12 +437,13 @@ var 지시서 = (function () {
     칸쓰기(시트, 'D5', 계획값.연락처, '@');
     칸쓰기(시트, 'J5', 계획값.행사시간, '@');
     칸쓰기(시트, 'D6', 계획값.장소, '@');
-    시트.setColumnWidth(2, 168);
+    시트.setColumnWidth(2, 왼쪽칸너비(계획값));
     var 머리 = 메뉴머리찾기(시트);
+    var 메뉴높이 = 시트.getRowHeight(머리 + 1);
     var 기물 = 표채우기(시트, 머리 + 1, 계획값.표[0]);
     var i;
     for (i = 1; i < 계획값.표.length; i++) {
-      var 첫 = 묶음더하기(시트, 기물, Math.max(계획값.표[i].메뉴.length, 1));
+      var 첫 = 묶음더하기(시트, 기물, Math.max(계획값.표[i].메뉴.length, 1), 메뉴높이);
       기물 = 표채우기(시트, 첫, 계획값.표[i]);
     }
     기물 = 기물줄찾기(시트, 메뉴머리찾기(시트));
