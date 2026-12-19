@@ -2825,7 +2825,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정' || 글 === '지시서 만들기' || 글 === '견적서 지우기' || 글 === '작업지시서 지우기' || 글 === '견적서와 지시서 지우기')) 버튼.disabled = true;
+      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '견적서 삭제' || 글 === '지시서 삭제' || 글 === '견적서와 지시서 삭제')) 버튼.disabled = true;
       버튼.addEventListener('click', 일);
       동작.appendChild(버튼);
     }
@@ -2833,16 +2833,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!견적편집.읽기전용) {
       if (견적편집.상태 === '최종확정') {
         단추('저장', 'btn', function () { 견적저장('최종확정', true); });
-        단추('지시서 만들기', 'btn sub', 지시서묻기);
+        단추('지시서 생성', 'btn sub', 지시서묻기);
       } else {
         단추(진행중저장글(), 'btn sub', function () { 견적저장('진행중'); });
         단추('최종확정', 'btn', 확정묻기);
       }
       if (견적편집.내부번호) {
-        단추('견적서 지우기', 'btn sub', function () { 지우기묻기('견적'); });
+        단추('견적서 삭제', 'btn sub', function () { 지우기묻기('견적'); });
         if (견적편집.지시서번호) {
-          단추('작업지시서 지우기', 'btn sub', function () { 지우기묻기('지시서'); });
-          단추('견적서와 지시서 지우기', 'btn sub', function () { 지우기묻기('둘다'); });
+          단추('지시서 삭제', 'btn sub', function () { 지우기묻기('지시서'); });
+          단추('견적서와 지시서 삭제', 'btn sub', function () { 지우기묻기('둘다'); });
         }
       }
     }
