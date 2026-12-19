@@ -77,20 +77,38 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 }
 .btn:disabled{opacity:.55;cursor:default}
 .btn.sub{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.countgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chipbtn{font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);min-height:36px;font-weight:700}
+.chipbtn.unpaid{color:#E24B4A}
+.chipbtn.paid{color:#EF9F27}
+.chipbtn.confirmed{color:#639922}
+.chipbtn.past{color:var(--muted)}
+.chipbtn[aria-pressed="true"]{color:#fff}
+.chipbtn.unpaid[aria-pressed="true"]{background:#E24B4A;border-color:#E24B4A}
+.chipbtn.paid[aria-pressed="true"]{background:#EF9F27;border-color:#EF9F27}
+.chipbtn.confirmed[aria-pressed="true"]{background:#639922;border-color:#639922}
+.chipbtn.past[aria-pressed="true"]{background:var(--muted);border-color:var(--muted)}
+.listtools{display:flex;gap:8px}
+.listtools .btn{flex:1}
+#quoteFind{height:48px;min-height:48px}
 #quoteList{display:flex;flex-direction:column;gap:10px;min-width:0}
-.listgroup{margin:4px 0 0;font-size:15px;font-weight:700}
 .quotecard{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:start;
-  width:100%;min-height:48px;padding:12px;text-align:left;font:inherit;color:var(--fg);
-  background:var(--card);border:1px solid var(--line);border-radius:14px;cursor:pointer;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:start;
+  width:100%;min-height:48px;padding:12px 12px 12px 14px;text-align:left;font:inherit;color:var(--fg);
+  background:var(--card);border:1px solid var(--line);border-left-width:4px;border-radius:14px;cursor:pointer;
 }
-.quotecard .who{grid-column:1;grid-row:1;margin:0;font-size:18px;font-weight:700;line-height:1.3}
-.quotecard .day{grid-column:1;grid-row:2;margin:0;font-size:14px;color:var(--fg)}
-.quotecard .num{grid-column:1;grid-row:3;margin:0;font-size:13px;color:var(--muted)}
-.quotecard .when{grid-column:2;grid-row:3;margin:0;font-size:13px;color:var(--muted);justify-self:end;align-self:end}
+.quotecard.unpaid{border-left-color:#E24B4A}
+.quotecard.paid{border-left-color:#EF9F27}
+.quotecard.confirmed{border-left-color:#639922}
+.quotecard.past{border-left-color:var(--muted)}
+.quotecard .who{grid-column:1;grid-row:1;margin:0;font-size:17px;font-weight:700;line-height:1.3}
+.quotecard .day{grid-column:1;grid-row:2;margin:0;font-size:13px;color:var(--muted)}
 .quotecard .pill{grid-column:2;grid-row:1;justify-self:end}
-.pill.ing{background:#f5c518;color:var(--fg)}
-.pill.done{background:#1f8a4c;color:#fff}
+.quotecard .dday{grid-column:2;grid-row:2;margin:0;font-size:12px;color:var(--muted);justify-self:end}
+.pill.unpaid{background:#FCEBEB;color:#791F1F}
+.pill.paid{background:#FAEEDA;color:#633806}
+.pill.confirmed{background:#EAF3DE;color:#27500A}
+.pill.past{background:var(--box);color:var(--muted)}
 .link{
   display:flex;align-items:center;justify-content:center;min-height:48px;
   color:var(--accent);font-weight:700;text-decoration:underline;
@@ -1031,42 +1049,156 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return 묶음;
   }
 
+  var 목록필터 = '미입금';
+  var 목록원본 = [];
+  var 목록묶음이름 = [
+    { 키: '미입금', 클래스: 'unpaid' },
+    { 키: '입금완료', 클래스: 'paid' },
+    { 키: '최종확정', 클래스: 'confirmed' },
+    { 키: '지난기록', 클래스: 'past' }
+  ];
+  function 서울날짜(시각) {
+    var 수 = 시각 instanceof Date ? 시각.getTime() : Date.now();
+    var 이동 = new Date(수 + 9 * 60 * 60 * 1000);
+    return 이동.getUTCFullYear() + '-' + ('0' + (이동.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + 이동.getUTCDate()).slice(-2);
+  }
+  function 목록날짜(값) {
+    return 입력값('date', 값);
+  }
+  function 목록묶음키(행, 오늘) {
+    if (행 && 행.상태 === '최종확정') {
+      var 날 = 목록날짜(행.행사일자);
+      if (날 && 날 < 오늘) return '지난기록';
+      return '최종확정';
+    }
+    return '미입금';
+  }
+  function 남은날글(행사일, 오늘) {
+    var 날 = 목록날짜(행사일);
+    if (!날 || 날 < 오늘) return '';
+    if (날 === 오늘) return 'D-day';
+    var 시작 = new Date(오늘 + 'T00:00:00');
+    var 끝 = new Date(날 + 'T00:00:00');
+    var 차 = Math.round((끝.getTime() - 시작.getTime()) / 86400000);
+    return 'D-' + 차;
+  }
+  function 목록정렬(행들, 키) {
+    return (행들 || []).slice().sort(function (가, 나) {
+      var 가날 = 목록날짜(가.행사일자);
+      var 나날 = 목록날짜(나.행사일자);
+      if (!가날 && 나날) return 1;
+      if (가날 && !나날) return -1;
+      if (!가날 && !나날) return 0;
+      if (키 === '지난기록') return 가날 < 나날 ? 1 : (가날 > 나날 ? -1 : 0);
+      return 가날 < 나날 ? -1 : (가날 > 나날 ? 1 : 0);
+    });
+  }
   function 목록행사일글(값) {
-    var 날 = 입력값('date', 값);
+    var 날 = 목록날짜(값);
     if (!날) return '';
     var 요일 = 요일글(날);
-    return 요일 ? 날 + ' (' + 요일 + ')' : 날;
+    var 글 = Number(날.slice(5, 7)) + '월 ' + Number(날.slice(8, 10)) + '일';
+    return 요일 ? 글 + ' (' + 요일 + ')' : 글;
   }
-  function 목록수정시각글(값, 올해) {
-    var 글 = String(값 || '');
-    var 맞 = 글.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
-    if (!맞) return '';
-    var 기준 = 올해 || String(new Date().getFullYear());
-    var 앞 = 맞[1] === 기준 ? '' : 맞[1] + '년 ';
-    return 앞 + Number(맞[2]) + '월 ' + Number(맞[3]) + '일 ' + 맞[4] + ':' + 맞[5];
+  function 목록줄글(행) {
+    var 날 = 목록행사일글(행 && 행.행사일자);
+    var 장소 = String((행 && 행.장소) || '').split(/\r?\n/)[0].trim();
+    if (날 && 장소) return 날 + ' · ' + 장소;
+    return 날 || 장소;
   }
-  function 목록묶음(목록) {
-    var 진행 = [];
-    var 확정 = [];
-    (목록 || []).forEach(function (행) {
-      if (행 && 행.상태 === '최종확정') 확정.push(행);
-      else 진행.push(행);
+  function 목록이름맞음(행, 검색) {
+    var 글 = String(검색 || '').trim();
+    if (!글) return true;
+    return String((행 && 행.고객) || '').indexOf(글) >= 0;
+  }
+  function 목록채우기() {
+    var 상자 = document.getElementById('quoteList');
+    if (!상자) return;
+    var 오늘 = 서울날짜();
+    var 묶음 = { 미입금: [], 입금완료: [], 최종확정: [], 지난기록: [] };
+    목록원본.forEach(function (행) { 묶음[목록묶음키(행, 오늘)].push(행); });
+    목록묶음이름.forEach(function (하나) {
+      var 단추 = document.querySelector('[data-filter="' + 하나.키 + '"]');
+      if (!단추) return;
+      단추.textContent = 하나.키 + ' ' + 묶음[하나.키].length + '건';
+      단추.setAttribute('aria-pressed', 목록필터 === 하나.키 ? 'true' : 'false');
     });
-    return { 진행: 진행, 확정: 확정 };
+    var 검색칸 = document.getElementById('quoteFind');
+    var 보이는 = 목록정렬(묶음[목록필터].filter(function (행) {
+      return 목록이름맞음(행, 검색칸 ? 검색칸.value : '');
+    }), 목록필터);
+    상자.textContent = '';
+    if (!보이는.length) {
+      var 없음 = document.createElement('p');
+      없음.className = 'note';
+      없음.textContent = 목록원본.length ? '찾는 이름이 없습니다.' : '저장된 견적서가 없습니다.';
+      상자.appendChild(없음);
+      return;
+    }
+    var 모양 = 목록묶음이름.filter(function (하나) { return 하나.키 === 목록필터; })[0];
+    보이는.forEach(function (행) {
+      var 단추 = document.createElement('button');
+      단추.type = 'button';
+      단추.className = 'quotecard ' + 모양.클래스;
+      var 이름 = document.createElement('p');
+      이름.className = 'who';
+      이름.textContent = 행.고객 || '고객 없음';
+      var 날 = document.createElement('p');
+      날.className = 'day';
+      날.textContent = 목록줄글(행);
+      var 상태 = document.createElement('span');
+      상태.className = 'pill ' + 모양.클래스;
+      상태.textContent = 목록필터;
+      var 남음 = document.createElement('p');
+      남음.className = 'dday';
+      남음.textContent = 남은날글(행.행사일자, 오늘);
+      단추.appendChild(이름);
+      단추.appendChild(상태);
+      단추.appendChild(날);
+      단추.appendChild(남음);
+      단추.addEventListener('click', function () {
+        불러오는중('견적서');
+        요청('견적 열기', { 내부번호: 행.내부번호 }).then(function (연) {
+          견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 빈견적().내용 });
+        }).catch(function (e2) {
+          if (세션풀림(e2)) return;
+          var 곳 = document.getElementById('listErr');
+          if (곳) 곳.textContent = (e2 && e2.message) || '열지 못했습니다.';
+        });
+      });
+      상자.appendChild(단추);
+    });
   }
   function 견적목록그리기() {
     안내지우기();
     app.className = 'wrap wide';
     자정예약();
     app.innerHTML = '<section class="card">' + 머리('견적서') +
+      '<div class="countgrid" id="quoteCounts"></div>' +
+      '<div class="listtools"><button class="btn" id="newQuote" type="button">+ 새 견적서</button>' +
+      '<button class="btn sub" id="reloadQuotes" type="button">새로고침</button></div>' +
+      '<input id="quoteFind" type="search" placeholder="이름으로 검색" autocomplete="off">' +
       '<p class="err" id="listErr" role="alert"></p><div id="quoteList"></div>' +
-      '<button class="btn" id="newQuote" type="button">새 견적서</button>' +
       '<button class="btn sub" id="listBack" type="button">메인으로</button></section>';
+    var 칸 = document.getElementById('quoteCounts');
+    목록묶음이름.forEach(function (하나) {
+      var 단추 = document.createElement('button');
+      단추.type = 'button';
+      단추.className = 'chipbtn ' + 하나.클래스;
+      단추.setAttribute('data-filter', 하나.키);
+      단추.textContent = 하나.키 + ' 0건';
+      단추.addEventListener('click', function () {
+        목록필터 = 하나.키;
+        목록채우기();
+      });
+      칸.appendChild(단추);
+    });
     var 기다리는글 = document.createElement('p');
     기다리는글.className = 'note';
     기다리는글.textContent = '불러오는 중…';
     document.getElementById('quoteList').appendChild(기다리는글);
     document.getElementById('newQuote').addEventListener('click', function () { 견적화면(빈견적()); });
+    document.getElementById('quoteFind').addEventListener('input', 목록채우기);
     document.getElementById('listBack').addEventListener('click', function () {
       불러오는중('메인');
       요청('메인').then(메인그리기).catch(function (e2) {
@@ -1074,67 +1206,18 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         if (e2 && e2.code === 'network') 연결실패그리기();
       });
     });
-    요청('견적 목록').then(function (res) {
-      var 상자 = document.getElementById('quoteList');
-      var 목록 = res.목록 || [];
-      상자.textContent = '';
-      if (!목록.length) {
-        var 없음 = document.createElement('p');
-        없음.className = 'note';
-        없음.textContent = '저장된 견적서가 없습니다.';
-        상자.appendChild(없음);
-        return;
-      }
-      var 묶음 = 목록묶음(목록);
-      function 묶음붙이기(제목, 행들) {
-        if (!행들.length) return;
-        var 머리글 = document.createElement('p');
-        머리글.className = 'listgroup';
-        머리글.textContent = 제목 + ' ' + 행들.length + '건';
-        상자.appendChild(머리글);
-        행들.forEach(function (행) {
-          var 단추 = document.createElement('button');
-          단추.type = 'button';
-          단추.className = 'quotecard';
-          var 이름 = document.createElement('p');
-          이름.className = 'who';
-          이름.textContent = 행.고객 || '고객 없음';
-          var 날 = document.createElement('p');
-          날.className = 'day';
-          날.textContent = 목록행사일글(행.행사일자);
-          var 번호 = document.createElement('p');
-          번호.className = 'num';
-          번호.textContent = 행.견적번호 || '번호 없음';
-          var 상태 = document.createElement('span');
-          상태.className = 'pill ' + (행.상태 === '최종확정' ? 'done' : 'ing');
-          상태.textContent = 행.상태 === '최종확정' ? '최종확정' : '진행중';
-          var 때 = document.createElement('p');
-          때.className = 'when';
-          때.textContent = 목록수정시각글(행.수정시각);
-          단추.appendChild(이름);
-          단추.appendChild(상태);
-          단추.appendChild(날);
-          단추.appendChild(번호);
-          단추.appendChild(때);
-          단추.addEventListener('click', function () {
-            불러오는중('견적서');
-            요청('견적 열기', { 내부번호: 행.내부번호 }).then(function (연) {
-              견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 빈견적().내용 });
-            }).catch(function (e2) {
-              if (세션풀림(e2)) return;
-              document.getElementById('listErr').textContent = (e2 && e2.message) || '열지 못했습니다.';
-            });
-          });
-          상자.appendChild(단추);
-        });
-      }
-      묶음붙이기('진행중', 묶음.진행);
-      묶음붙이기('확정', 묶음.확정);
-    }).catch(function (e2) {
-      if (세션풀림(e2)) return;
-      var 곳 = document.getElementById('listErr');
-      if (곳) 곳.textContent = (e2 && e2.message) || '목록을 불러오지 못했습니다.';
-    });
+    function 불러오기() {
+      return 요청('견적 목록').then(function (res) {
+        목록원본 = res.목록 || [];
+        목록채우기();
+      }).catch(function (e2) {
+        if (세션풀림(e2)) return;
+        var 곳 = document.getElementById('listErr');
+        if (곳) 곳.textContent = (e2 && e2.message) || '목록을 불러오지 못했습니다.';
+      });
+    }
+    document.getElementById('reloadQuotes').addEventListener('click', 불러오기);
+    불러오기();
   }
 
   function 견적화면(자료, 선택함) {
@@ -1159,6 +1242,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     app.className = 'wrap wide quote';
     자정예약();
     app.innerHTML = '<section class="card">' +
+      '<button class="btn sub" id="backList" type="button">← 목록</button>' +
       '<div class="qtitle"><h1>견적서</h1><p class="pill" id="quoteMark"></p></div>' +
       '<p class="err" id="quoteErr" role="alert"></p>' +
       '<div id="quoteHead"></div>' +
@@ -1166,6 +1250,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<div id="quoteItems"></div><div id="quotePay"></div><div id="quoteMore"></div>' +
       '<div id="quoteHistory"></div></section>' +
       '<div class="dock"><div class="dock-actions" id="quoteActions"></div></div>';
+    document.getElementById('backList').addEventListener('click', 견적목록그리기);
     견적머리그리기();
     견적품목그리기();
     var 위줄 = document.getElementById('addLineTop');
@@ -2371,7 +2456,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.addEventListener('click', 일);
       동작.appendChild(버튼);
     }
-    단추('목록', 'btn sub', 견적목록그리기);
     단추('견적서 보기', 'btn sub', 견적서창열기);
     if (!견적편집.읽기전용) {
       단추('진행중으로 저장', 'btn sub', function () { 견적저장('진행중'); });
@@ -3138,7 +3222,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       로그인그리기('');
     });
     if (화면.indexOf('금액이 있는 견적서 화면') >= 0) {
-      document.getElementById('quoteBtn').addEventListener('click', function () { 견적화면(빈견적()); });
+      document.getElementById('quoteBtn').addEventListener('click', 견적목록그리기);
     }
     if (res && res.관리자) {
       document.getElementById('approveBtn').addEventListener('click', function () { 승인그리기(); });
