@@ -110,27 +110,20 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 #quoteList .listpages .btn.on{border-color:#1b2430;font-weight:700}
 .quotecard{
   display:flex;flex-direction:column;gap:6px;align-items:stretch;
-  width:100%;min-height:48px;padding:12px 12px 12px 14px;text-align:left;font:inherit;color:var(--fg);
+  width:100%;min-height:48px;padding:12px 8px 12px 12px;text-align:left;font:inherit;color:var(--fg);
   background:var(--card);border:1px solid var(--line);border-left-width:4px;border-radius:14px;cursor:pointer;
 }
 .quotecard.unpaid{border-left-color:#E24B4A}
 .quotecard.paid{border-left-color:#EF9F27}
 .quotecard.confirmed{border-left-color:#639922}
 .quotecard.past{border-left-color:var(--muted)}
-.quotecard .who{display:flex;align-items:center;gap:8px;min-width:0;margin:0;flex-wrap:wrap}
-.quotecard .who .name{flex:1;min-width:0;font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
-.quotecard .pay{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-@media (max-width:480px){
-  .quotecard .pay{flex:1 0 100%}
-}
-@media (min-width:481px){
-  .quotecard .pay{order:2}
-  .quotecard .who > .pill:not(.way){order:3}
-}
+.quotecard .who{display:flex;align-items:center;gap:6px;min-width:0;margin:0;flex-wrap:nowrap}
+.quotecard .who .name{flex:1 1 3.6em;min-width:3.6em;font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.quotecard .pay{display:flex;flex-wrap:nowrap;gap:4px;align-items:center;flex:0 0 auto}
 .quotecard .sub{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
 .quotecard .day{flex:1;min-width:0;margin:0;font-size:13px;color:var(--muted)}
 .quotecard .money{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
-.quotecard .pill{box-sizing:border-box;border:1px solid transparent;flex:0 0 auto}
+.quotecard .pill{box-sizing:border-box;border:1px solid transparent;flex:0 0 auto;min-height:26px;padding:0 7px;font-size:12px}
 .quotecard .dday{margin:0;font-size:12px;color:var(--muted);flex:0 0 auto}
 .pill.unpaid{background:#FCEBEB;color:#791F1F}
 .pill.paid{background:#FAEEDA;color:#633806}
@@ -1179,8 +1172,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 목록돈표시(행, 칸키) {
     if (칸키 !== '최종확정' && 칸키 !== '지난기록') return [];
     return [
-      행 && 행.입금상태 === '입금' ? '입금' : '미입금',
-      행 && 행.전체입금 === '입금' ? '전체 입금' : '전체 미수'
+      행 && 행.전체입금 === '입금' ? '전체 입금' : '전체 미수',
+      행 && 행.입금상태 === '입금' ? '입금' : '미입금'
     ];
   }
   function 목록지난숨김수(행들, 오늘) {
