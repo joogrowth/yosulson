@@ -91,7 +91,20 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .listtools{display:flex;gap:8px}
 .listtools .btn{flex:1}
 #newQuote{background:var(--card);color:var(--accent);border:1.5px solid var(--accent)}
-#quoteFind{height:48px;min-height:48px}
+#quoteFind{height:48px;min-height:48px;flex:1;min-width:0}
+.findrow{display:flex;gap:8px;align-items:center;min-width:0}
+.findday{display:flex;gap:6px;align-items:center;flex:0 0 auto}
+#quoteDay{height:48px;min-height:48px;width:12.5rem}
+.findhint{margin:4px 0 0;font-size:12px;color:var(--muted)}
+.findscope{display:flex;gap:6px;margin-top:8px}
+.findscope button{min-height:32px;padding:0 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);font-size:13px}
+.findscope button[aria-pressed="true"]{border-width:2.5px;font-weight:500}
+#quoteDayClear{min-height:48px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font-size:13px}
+@media (max-width:480px){
+  .findrow{flex-direction:column;align-items:stretch}
+  .findday{width:100%}
+  #quoteDay{flex:1;width:auto;min-width:0}
+}
 #quoteList{display:flex;flex-direction:column;gap:10px;min-width:0}
 .quotecard{
   display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:start;
@@ -1058,6 +1071,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   var 목록필터 = '미입금';
+  var 목록범위 = '전체';
   var 목록원본 = [];
   var 목록묶음이름 = [
     { 키: '미입금', 클래스: 'unpaid' },
@@ -1117,40 +1131,61 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 목록숫자(값) {
     return String(값 || '').replace(/\D/g, '');
   }
-  function 목록날짜검색(검색) {
-    var 글 = String(검색 || '').trim();
-    var 월만 = 글.match(/^(\d{1,2})\s*월$/);
-    if (월만) return { 월: Number(월만[1]) };
-    var 붙임 = 글.match(/^(\d{4})(\d{2})(\d{2})$/);
-    if (붙임) return { 년: Number(붙임[1]), 월: Number(붙임[2]), 일: Number(붙임[3]) };
-    var 연월일 = 글.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
-    if (연월일) return { 년: Number(연월일[1]), 월: Number(연월일[2]), 일: Number(연월일[3]) };
-    var 월일 = 글.match(/^(\d{1,2})\s*[\/\-.]\s*(\d{1,2})$/) || 글.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일?$/);
-    if (월일) return { 월: Number(월일[1]), 일: Number(월일[2]) };
-    return null;
-  }
-  function 목록날짜맞음(행사일, 검색) {
-    var 날 = 목록날짜(행사일);
-    var 찾 = 목록날짜검색(검색);
-    if (!날 || !찾) return false;
-    if (찾.년 && 날 !== 찾.년 + '-' + ('0' + 찾.월).slice(-2) + '-' + ('0' + 찾.일).slice(-2)) return false;
-    if (Number(날.slice(5, 7)) !== 찾.월) return false;
-    if (찾.일 && Number(날.slice(8, 10)) !== 찾.일) return false;
-    return true;
-  }
   function 목록검색맞음(행, 검색) {
     var 글 = String(검색 || '').trim();
     if (!글) return true;
     행 = 행 || {};
     if (String(행.고객 || '').indexOf(글) >= 0) return true;
-    var 날짜글 = /[월일\/\-.]/.test(글) || /^\d{8}$/.test(글);
     var 숫자 = 목록숫자(글);
-    if (숫자.length >= 3 && (날짜글 || 숫자 === 글.replace(/\s/g, ''))) {
+    if (숫자.length >= 3 && 숫자 === 글.replace(/[\s\-]/g, '')) {
       if (목록숫자(행.연락처).indexOf(숫자) >= 0 || 목록숫자(행.담당자연락처).indexOf(숫자) >= 0) return true;
     }
-    if (날짜글 && 목록날짜맞음(행.행사일자, 글)) return true;
     if (글 === '출장' || 글 === '배송' || 글 === '픽업') return 목록전달방식(행) === 글;
     return false;
+  }
+  function 목록월일됨(월, 일) {
+    if (월 < 1 || 월 > 12 || 일 < 1) return false;
+    return 일 <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][월 - 1];
+  }
+  function 목록윤년(년) {
+    return (년 % 4 === 0 && 년 % 100 !== 0) || 년 % 400 === 0;
+  }
+  function 목록날짜판정(값) {
+    var 숫자 = 목록숫자(값);
+    if (!숫자) return { 됨: true, 빈: true };
+    if (숫자.length >= 5 && 숫자.length <= 7) return { 됨: false };
+    if (숫자.length === 8) {
+      var 년 = Number(숫자.slice(0, 4));
+      var 월 = Number(숫자.slice(4, 6));
+      var 일 = Number(숫자.slice(6, 8));
+      if (!목록월일됨(월, 일) || (월 === 2 && 일 === 29 && !목록윤년(년))) return { 됨: false };
+      return { 됨: true, 년: 년, 월: 월, 일: 일 };
+    }
+    if (숫자.length === 4 || 숫자.length === 3) {
+      var 월일 = 숫자.length === 4 ? [Number(숫자.slice(0, 2)), Number(숫자.slice(2))] : [Number(숫자.slice(0, 1)), Number(숫자.slice(1))];
+      if (!목록월일됨(월일[0], 월일[1])) return { 됨: false };
+      return { 됨: true, 월: 월일[0], 일: 월일[1] };
+    }
+    if (숫자.length <= 2) {
+      var 달 = Number(숫자);
+      if (달 < 1 || 달 > 12) return { 됨: false };
+      return { 됨: true, 월: 달 };
+    }
+    return { 됨: false };
+  }
+  function 목록날짜칸맞음(행, 날짜) {
+    var 판정 = 목록날짜판정(날짜);
+    if (판정.빈) return true;
+    if (!판정.됨) return false;
+    var 날 = 목록날짜(행 && 행.행사일자);
+    if (!날) return false;
+    if (판정.년 && 날 !== 판정.년 + '-' + ('0' + 판정.월).slice(-2) + '-' + ('0' + 판정.일).slice(-2)) return false;
+    if (Number(날.slice(5, 7)) !== 판정.월) return false;
+    if (판정.일 && Number(날.slice(8, 10)) !== 판정.일) return false;
+    return true;
+  }
+  function 목록거름맞음(행, 검색, 날짜) {
+    return 목록날짜칸맞음(행, 날짜) && 목록검색맞음(행, 검색);
   }
   function 목록전달방식(행) {
     행 = 행 || {};
@@ -1163,14 +1198,24 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (방식 === '픽업') return 'pick';
     return 'ship';
   }
-  function 목록다른칸글(묶음, 검색, 선택, 오늘) {
+  function 목록전체정렬(행들, 오늘) {
+    var 앞 = [];
+    var 뒤 = [];
+    (행들 || []).forEach(function (행) {
+      if (목록묶음키(행, 오늘) === '지난기록') 뒤.push(행);
+      else 앞.push(행);
+    });
+    return 목록정렬(앞, '미입금').concat(목록정렬(뒤, '지난기록'));
+  }
+  function 목록다른칸글(묶음, 검색, 선택, 오늘, 날짜) {
     var 글 = String(검색 || '').trim();
-    if (!글) return '';
+    var 날 = String(날짜 || '').trim();
+    if (!글 && !날) return '';
     var 조각 = [];
     var 합 = 0;
     ['미입금', '입금완료', '최종확정', '지난기록'].forEach(function (키) {
       if (키 === 선택) return;
-      var 수 = (묶음[키] || []).filter(function (행) { return 목록검색맞음(행, 글); }).length;
+      var 수 = (묶음[키] || []).filter(function (행) { return 목록거름맞음(행, 글, 날); }).length;
       if (!수) return;
       합 += 수;
       조각.push(키 + ' ' + 수 + '건');
@@ -1184,24 +1229,44 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 오늘 = 서울날짜();
     var 묶음 = { 미입금: [], 입금완료: [], 최종확정: [], 지난기록: [] };
     목록원본.forEach(function (행) { 묶음[목록묶음키(행, 오늘)].push(행); });
+    var 검색칸 = document.getElementById('quoteFind');
+    var 날짜칸 = document.getElementById('quoteDay');
+    var 검색 = 검색칸 ? 검색칸.value : '';
+    var 날짜 = 날짜칸 ? 날짜칸.value : '';
+    var 검색중 = !!(String(검색 || '').trim() || String(날짜 || '').trim());
+    var 전체검색 = 검색중 && 목록범위 === '전체';
     목록묶음이름.forEach(function (하나) {
       var 단추 = document.querySelector('[data-filter="' + 하나.키 + '"]');
       if (!단추) return;
-      단추.textContent = 하나.키 + ' ' + 묶음[하나.키].length + '건';
+      var 수 = 묶음[하나.키].length;
+      if (검색중) 수 = 묶음[하나.키].filter(function (행) { return 목록거름맞음(행, 검색, 날짜); }).length;
+      단추.textContent = 하나.키 + ' ' + 수 + '건';
       단추.setAttribute('aria-pressed', 목록필터 === 하나.키 ? 'true' : 'false');
     });
-    var 검색칸 = document.getElementById('quoteFind');
-    var 검색 = 검색칸 ? 검색칸.value : '';
-    var 보이는 = 목록정렬(묶음[목록필터].filter(function (행) {
-      return 목록검색맞음(행, 검색);
-    }), 목록필터);
+    var 범위칸 = document.getElementById('quoteScope');
+    if (범위칸) {
+      Array.prototype.forEach.call(범위칸.querySelectorAll('button'), function (단추) {
+        단추.setAttribute('aria-pressed', 단추.getAttribute('data-scope') === 목록범위 ? 'true' : 'false');
+      });
+    }
+    var 날짜안내 = document.getElementById('quoteDayHint');
+    if (날짜안내) {
+      var 날짜됨 = 목록날짜판정(날짜).됨;
+      날짜안내.hidden = 날짜됨;
+      날짜안내.textContent = 날짜됨 ? '' : '월일 4자리 또는 연월일 8자리로 입력하세요';
+    }
+    var 대상 = 전체검색 ? 목록원본 : 묶음[목록필터];
+    var 거른 = (대상 || []).filter(function (행) {
+      return !검색중 || 목록거름맞음(행, 검색, 날짜);
+    });
+    var 보이는 = 전체검색 ? 목록전체정렬(거른, 오늘) : 목록정렬(거른, 목록필터);
     상자.textContent = '';
     if (!보이는.length) {
       var 없음 = document.createElement('p');
       없음.className = 'note';
       없음.textContent = 목록원본.length ? '찾는 견적이 없습니다.' : '저장된 견적서가 없습니다.';
       상자.appendChild(없음);
-      var 다른칸 = 목록다른칸글(묶음, 검색, 목록필터, 오늘);
+      var 다른칸 = (!전체검색 && 검색중) ? 목록다른칸글(묶음, 검색, 목록필터, 오늘, 날짜) : '';
       if (다른칸) {
         var 안내 = document.createElement('p');
         안내.className = 'note';
@@ -1210,8 +1275,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }
       return;
     }
-    var 모양 = 목록묶음이름.filter(function (하나) { return 하나.키 === 목록필터; })[0];
     보이는.forEach(function (행) {
+      var 칸키 = 전체검색 ? 목록묶음키(행, 오늘) : 목록필터;
+      var 모양 = 목록묶음이름.filter(function (하나) { return 하나.키 === 칸키; })[0];
       var 단추 = document.createElement('button');
       단추.type = 'button';
       단추.className = 'quotecard ' + 모양.클래스;
@@ -1225,7 +1291,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       표시.className = 'marks';
       var 상태 = document.createElement('span');
       상태.className = 'pill ' + 모양.클래스;
-      상태.textContent = 목록필터;
+      상태.textContent = 칸키;
       var 전달 = 목록전달방식(행);
       var 방식 = document.createElement('span');
       방식.className = 'pill way ' + 목록전달클래스(전달);
@@ -1260,7 +1326,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<div class="countgrid" id="quoteCounts"></div>' +
       '<div class="listtools"><button class="btn" id="newQuote" type="button">+ 새 견적서</button>' +
       '<button class="btn sub" id="reloadQuotes" type="button">새로고침</button></div>' +
-      '<input id="quoteFind" type="search" placeholder="이름·전화번호·날짜로 검색" autocomplete="off">' +
+      '<div class="findrow"><input id="quoteFind" type="search" placeholder="이름·전화번호로 검색" autocomplete="off">' +
+      '<div class="findday"><input id="quoteDay" type="text" inputmode="numeric" placeholder="행사일 예 1224" aria-label="행사일" autocomplete="off"><button class="btn sub" id="quoteDayClear" type="button">지우기</button></div></div>' +
+      '<div class="findscope" id="quoteScope"><button type="button" data-scope="전체">전체</button><button type="button" data-scope="선택한 칸만">선택한 칸만</button></div>' +
+      '<p class="note findhint" id="quoteDayHint" hidden></p>' +
       '<p class="err" id="listErr" role="alert"></p><div id="quoteList"></div>' +
       '<button class="btn sub" id="listBack" type="button">메인으로</button></section>';
     var 칸 = document.getElementById('quoteCounts');
@@ -1281,7 +1350,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     기다리는글.textContent = '불러오는 중…';
     document.getElementById('quoteList').appendChild(기다리는글);
     document.getElementById('newQuote').addEventListener('click', function () { 견적화면(빈견적()); });
+    목록범위 = '전체';
+    Array.prototype.forEach.call(document.getElementById('quoteScope').querySelectorAll('button'), function (단추) {
+      단추.addEventListener('click', function () {
+        목록범위 = 단추.getAttribute('data-scope');
+        목록채우기();
+      });
+    });
     document.getElementById('quoteFind').addEventListener('input', 목록채우기);
+    document.getElementById('quoteDay').addEventListener('input', 목록채우기);
+    document.getElementById('quoteDayClear').addEventListener('click', function () {
+      document.getElementById('quoteDay').value = '';
+      목록채우기();
+    });
     document.getElementById('listBack').addEventListener('click', function () {
       불러오는중('메인');
       요청('메인').then(메인그리기).catch(function (e2) {
