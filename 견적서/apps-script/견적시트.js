@@ -105,12 +105,13 @@ var 견적시트 = (function () {
     return null;
   }
 
-  function 폴더안책(폴더) {
+  function 폴더안책(폴더, 접두) {
+    var 앞 = 접두 || '상담중_';
     var 목록 = [];
     var 이터 = 폴더.getFiles();
     while (이터.hasNext()) {
       var 파일 = 이터.next();
-      if (글(파일.getName()).indexOf('상담중_') !== 0) continue;
+      if (글(파일.getName()).indexOf(앞) !== 0) continue;
       목록.push(파일);
     }
     return 목록;
@@ -531,6 +532,16 @@ var 견적시트 = (function () {
         if (파일.getName() === 월) 목표 = { 파일: 파일, 책: 책, 시트: 시트 };
         else 옛 = { 파일: 파일, 책: 책, 시트: 시트 };
       });
+      var 확정있는 = null;
+      폴더안책(폴더, '견적서_').forEach(function (파일) {
+        var 책 = 의존.책열기(파일.getId());
+        var 시트 = 책안찾기(책, 요청.내부번호);
+        if (시트) 확정있는 = { 파일: 파일, 책: 책, 시트: 시트 };
+      });
+      if (확정있는) {
+        목표 = 확정있는;
+        옛 = null;
+      }
       if (!목표) {
         var 찾은 = 폴더안책(폴더).filter(function (파일) { return 파일.getName() === 월; })[0];
         var 책 = 찾은 ? 의존.책열기(찾은.getId()) : 의존.책만들기(월);
@@ -637,11 +648,100 @@ var 견적시트 = (function () {
     return { 됨: !!(엑셀 && 엑셀.됨 && pdf && pdf.됨 && 글그대로 && 도장수 === 1), 지움: 지움, 글: 글결과, 글그대로: 글그대로, 도장수: 도장수 };
   }
 
+  function 확정이름(행사일자) {
+    var 월 = 월이름(행사일자);
+    if (월 === '상담중_미정') return '';
+    return '견적서_' + 월.slice('상담중_'.length);
+  }
+
+  function 번호탭들(폴더, 내부번호, 의존) {
+    var 목록 = [];
+    ['상담중_', '견적서_'].forEach(function (접두) {
+      폴더안책(폴더, 접두).forEach(function (파일) {
+        var 책 = 의존.책열기(파일.getId());
+        책.getSheets().forEach(function (시트) {
+          if (메타값(시트) === 글(내부번호)) 목록.push({ 파일: 파일, 책: 책, 시트: 시트 });
+        });
+      });
+    });
+    return 목록;
+  }
+
+  function 탭채우기(시트, 내용, 돈, 의존, 내부번호) {
+    시트비우기(시트);
+    메타쓰기(시트, 내부번호);
+    양식채우기(시트, 내용, 돈);
+    var 도장파일 = 도장고르기(의존);
+    if (의존.도장블롭) 도장붙이기(시트, 의존.도장블롭(도장파일));
+    반영(의존);
+    메타넣기(시트, 해시키, 내용해시(내용));
+    return 시트;
+  }
+
+  function 탭정리(목록, 남길, 의존) {
+    목록.forEach(function (하나) {
+      if (같은시트(하나.시트, 남길)) return;
+      옛탭지우기(하나);
+      if (하나.휴지 && 의존.휴지통) 의존.휴지통(하나.파일.getId());
+    });
+  }
+
+  function 확정처리(요청, 의존) {
+    의존 = 실의존(의존);
+    var 내용 = 요청.내용 || {};
+    var 목표이름 = 확정이름(내용.머리 && 내용.머리.행사일자);
+    if (!목표이름) return { 됨: false, 이유: '행사일' };
+    var 돈 = (의존.계산 || (typeof 계산 !== 'undefined' ? 계산.입구 : function () { return { 됨: false }; }))({
+      품목: 내용.품목 || [],
+      자유줄: 내용.자유줄 || [],
+      부가세: 내용.부가세
+    });
+    if (!돈.됨) return 돈;
+    var 잠그기 = 의존.잠그기 || function (일) { return 일(); };
+    return 잠그기(function () {
+      var 폴더 = 의존.폴더();
+      if (!폴더) return { 됨: false, 이유: '폴더' };
+      var 있는 = 번호탭들(폴더, 요청.내부번호, 의존);
+      if (요청.상태 !== '최종확정' && !있는.some(function (하나) { return 글(하나.파일.getName()).indexOf('견적서_') === 0; })) {
+        return { 됨: true, 이유: '건너뜀' };
+      }
+      var 찾은 = 폴더안책(폴더, '견적서_').filter(function (파일) { return 파일.getName() === 목표이름; })[0];
+      var 책 = 찾은 ? 의존.책열기(찾은.getId()) : 의존.책만들기(목표이름);
+      var 파일 = 찾은 || { getId: function () { return 책.getId(); }, getName: function () { return 목표이름; } };
+      var 목적지 = 있는.filter(function (하나) { return 하나.파일.getId() === 파일.getId(); });
+      목적지.sort(function (가, 나) { return 가.시트.getSheetId() - 나.시트.getSheetId(); });
+      var 밖 = 있는.filter(function (하나) { return 하나.파일.getId() !== 파일.getId(); });
+      var 시트 = null;
+      var 다시 = true;
+      if (목적지.length >= 2 || (목적지.length === 1 && 밖.length)) {
+        시트 = 목적지[목적지.length - 1];
+        if (메타하나(시트.시트, 해시키) === 내용해시(내용) && 시트.시트.getImages && (시트.시트.getImages() || []).length >= 1) 다시 = false;
+        else 탭채우기(시트.시트, 내용, 돈, 의존, 요청.내부번호);
+        시트 = 시트.시트;
+      } else if (목적지.length === 1 && 메타하나(목적지[0].시트, 해시키) !== 내용해시(내용)) {
+        var 이름 = 탭이름고르기(기본탭이름(내용), 책.getSheets(), null);
+        시트 = 책.insertSheet(이름);
+        탭채우기(시트, 내용, 돈, 의존, 요청.내부번호);
+      } else if (목적지.length === 1) {
+        시트 = 목적지[0].시트;
+        다시 = false;
+      } else {
+        var 새이름 = 탭이름고르기(기본탭이름(내용), 책.getSheets(), null);
+        시트 = 책.insertSheet(새이름);
+        탭채우기(시트, 내용, 돈, 의존, 요청.내부번호);
+      }
+      if (다시) 빈탭지우기(책);
+      탭정리(번호탭들(폴더, 요청.내부번호, 의존), 시트, 의존);
+      return { 됨: true, 월: 목표이름, 탭: 시트.getName() };
+    });
+  }
+
   function 입구(요청, 의존) {
     요청 = 요청 || {};
     의존 = 의존 || {};
     if (요청.종류 === '월이름') return { 됨: true, 이름: 월이름(요청.행사일자) };
     if (요청.종류 === '파일') return 파일처리(요청, 의존);
+    if (요청.종류 === '확정') return 확정처리(요청, 의존);
     if (요청.종류 === '확인') return 확인(의존);
     return { 됨: false, 이유: '입력' };
   }
