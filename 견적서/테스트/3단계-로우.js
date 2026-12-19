@@ -95,7 +95,7 @@ var 메뉴정리 = 화면.로우읽기.입구({
 var 입구글 = fs.readFileSync(path.join(스크립트, '입구.js'), 'utf8');
 확인(입구글.indexOf("action === '로우 메뉴'") >= 0 && 입구글.indexOf("action === '로우 메뉴 추가'") >= 0 && 입구글.indexOf("화면: '금액이 있는 견적서 화면'") >= 0, '메뉴 읽기와 추가는 금액 화면 권한이 있어야 한다');
 var 입력글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('새 메뉴로 등록') >= 0 && 입력글.indexOf('케이터링 종류') >= 0 && 입력글.indexOf('+ 유형 추가') < 0, '종류와 없는 메뉴 표시와 새 메뉴 등록이 있고 행사유형 추가 단추는 없다');
+확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('새 메뉴 등록') >= 0 && 입력글.indexOf('새 메뉴로 등록') < 0 && 입력글.indexOf('를 새 메뉴로 등록') < 0 && 입력글.indexOf('케이터링 종류') >= 0 && 입력글.indexOf('+ 유형 추가') < 0, '종류와 없는 메뉴 표시와 새 메뉴 등록이 있고 행사유형 추가 단추는 없다');
 var 날짜규칙 = 입력글.slice(입력글.indexOf('input[type=date]'), 입력글.indexOf('input[type=date]') + 280);
 확인(입력글.indexOf('padding-right:32px') >= 0 && 입력글.indexOf("stroke='%236b7280'") >= 0 && 입력글.indexOf('select:disabled{opacity:.55') >= 0 && 날짜규칙.indexOf('background-image') < 0 && 입력글.indexOf('.timerow select{padding:0 28px 0 8px') >= 0, '고르는 칸에만 화살표와 오른쪽 여백이 있다');
 확인(입력글.indexOf('@supports (-webkit-touch-callout: none)') >= 0 && 입력글.indexOf('input[type=date]::-webkit-date-and-time-value{display:flex;align-items:center;height:48px') >= 0, '아이폰 날짜 칸은 세로 가운데다');
@@ -435,7 +435,7 @@ var 같은메뉴 = 화면.로우읽기.입구({ 종류: '추가', 이름: '시�
 확인(같은메뉴.됨 === false && 같은메뉴.이유 === '같은 이름의 메뉴가 있습니다.', '같은 이름은 로우에 다시 넣지 않는다');
 var 빈분류 = 화면.로우읽기.입구({ 종류: '추가', 이름: '다른메뉴', 분류: '' }, { 시트: 가짜시트, 잠금없음: true });
 확인(빈분류.됨 === false && 빈분류.이유 === '분류를 골라 주세요.', '분류가 없으면 넣지 않는다');
-확인(입력글.indexOf("요청('로우 메뉴 추가'") >= 0 && 입력글.indexOf('분류 고르기') >= 0 && 입력글.indexOf("이름 !== '스프레드'") >= 0, '견적서에서 분류를 고르고 새 메뉴를 등록한다');
+확인(입력글.indexOf("요청('로우 메뉴 추가'") >= 0 && 입력글.indexOf('분류 고르기') >= 0 && 입력글.indexOf("이름 !== '스프레드'") >= 0 && 입력글.indexOf("등록열기.textContent = '새 메뉴 등록'") >= 0 && 입력글.indexOf('등록상자.hidden = 없음알림.hidden') < 0, '견적서에서 분류를 고르고 새 메뉴를 등록한다');
 
 if (실패) {
   console.error('실패 ' + 실패);

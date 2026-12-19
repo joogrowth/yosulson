@@ -290,7 +290,8 @@ body:has(.wrap.quote){background:#f6f2ec}
 .miss{margin:0;color:#d9607c;font-size:12px;font-weight:700}
 .newmenu{display:flex;flex-direction:column;gap:8px;min-width:0}
 .newmenu[hidden]{display:none}
-.newmenu select,.newmenu button{width:100%}
+.newmenu input,.newmenu select,.newmenu button{width:100%}
+.menuadd{align-self:flex-start}
 @media (min-width:768px){
   .catgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
 }
@@ -2198,20 +2199,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           없음.className = 'miss';
           없음.textContent = '로우에 없음';
           없음.hidden = !로우불러옴 || !메뉴연결({ 종류: '판단', 분류: 구성.분류, 이름: 구성.이름, 메뉴: 로우캐시.메뉴 }).로우없음;
-          var 줄등록 = document.createElement('button');
-          줄등록.type = 'button';
-          줄등록.className = 'btn sub';
-          줄등록.textContent = '새 메뉴로 등록';
-          줄등록.hidden = 잠금 || 없음.hidden;
-          줄등록.addEventListener('click', function () {
-            줄등록.disabled = true;
-            새메뉴넣기(구성.이름, 구성.분류, null, index).catch(function (e2) {
-              줄등록.disabled = false;
-              if (세션풀림(e2)) return;
-              var 곳 = document.getElementById('quoteErr');
-              if (곳) 곳.textContent = (e2 && e2.message) || '메뉴를 넣지 못했습니다.';
-            });
-          });
           var 이름알림 = document.createElement('p');
           이름알림.className = 'miss';
           이름알림.textContent = '이미 넣은 메뉴입니다';
@@ -2230,7 +2217,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             if (로우불러옴) 구성.로우없음 = 메뉴연결({ 종류: '판단', 분류: 구성.분류, 이름: 구성.이름, 메뉴: 로우캐시.메뉴 }).로우없음;
             초안예약();
             없음.hidden = !로우불러옴 || !구성.이름 || !구성.로우없음;
-            줄등록.hidden = 잠금 || 없음.hidden;
           });
           function 이름검사() {
             var 결과 = 이름확정(품목.제품구성, 구성, 이름.value, 이전이름);
@@ -2242,7 +2228,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             구성.이름 = 결과.이름;
             if (로우불러옴) 구성.로우없음 = 메뉴연결({ 종류: '판단', 분류: 구성.분류, 이름: 구성.이름, 메뉴: 로우캐시.메뉴 }).로우없음;
             없음.hidden = !로우불러옴 || !구성.이름 || !구성.로우없음;
-            줄등록.hidden = 잠금 || 없음.hidden;
             이름알림.hidden = false;
             초안예약();
           }
@@ -2275,7 +2260,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           }
           옆.appendChild(조각);
           옆.appendChild(없음);
-          옆.appendChild(줄등록);
           옆.appendChild(이름알림);
         });
         한줄.appendChild(옆);
@@ -2293,14 +2277,24 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         없음알림.className = 'miss';
         없음알림.textContent = '로우에 없음';
         없음알림.hidden = true;
+        var 등록열기 = document.createElement('button');
+        등록열기.type = 'button';
+        등록열기.className = 'btn sub menuadd';
+        등록열기.textContent = '새 메뉴 등록';
         var 등록상자 = document.createElement('div');
         등록상자.className = 'newmenu';
         등록상자.hidden = true;
+        var 등록이름 = document.createElement('input');
+        등록이름.type = 'text';
+        등록이름.setAttribute('aria-label', '새 메뉴 이름');
+        등록이름.placeholder = '메뉴 이름';
         var 등록분류 = document.createElement('select');
         등록분류.setAttribute('aria-label', '새 메뉴 분류');
         var 등록단추 = document.createElement('button');
         등록단추.type = 'button';
         등록단추.className = 'btn sub';
+        등록단추.textContent = '등록';
+        등록상자.appendChild(등록이름);
         등록상자.appendChild(등록분류);
         등록상자.appendChild(등록단추);
         var 중복알림 = document.createElement('p');
@@ -2346,23 +2340,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           var 거른 = 줄후보(품목.제품구성, 찾은);
           var 후보 = 후보닫음 ? [] : 거른;
           없음알림.hidden = 없음숨김(로우불러옴, 글, 찾은.length);
-          등록상자.hidden = 없음알림.hidden;
-          if (!등록상자.hidden) {
-            var 고른분류 = 등록분류.value;
-            등록분류.textContent = '';
-            var 빈칸 = document.createElement('option');
-            빈칸.value = '';
-            빈칸.textContent = '분류 고르기';
-            등록분류.appendChild(빈칸);
-            등록분류줄().forEach(function (이름) {
-              var 항 = document.createElement('option');
-              항.value = 이름;
-              항.textContent = 이름;
-              등록분류.appendChild(항);
-            });
-            등록분류.value = 고른분류;
-            등록단추.textContent = '「' + 글 + '」를 새 메뉴로 등록';
-          }
           중복알림.hidden = 중복알림숨김(후보닫음, 글, 찾은.length, 거른.length);
           if (기억) {
             후보.forEach(function (메뉴, 번호) {
@@ -2419,8 +2396,30 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             중복알림.hidden = true;
           }
         });
+        function 분류칸채우기() {
+          var 고른분류 = 등록분류.value;
+          등록분류.textContent = '';
+          var 빈칸 = document.createElement('option');
+          빈칸.value = '';
+          빈칸.textContent = '분류 고르기';
+          등록분류.appendChild(빈칸);
+          등록분류줄().forEach(function (이름) {
+            var 항 = document.createElement('option');
+            항.value = 이름;
+            항.textContent = 이름;
+            등록분류.appendChild(항);
+          });
+          등록분류.value = 고른분류;
+        }
+        등록열기.addEventListener('click', function () {
+          등록상자.hidden = !등록상자.hidden;
+          if (등록상자.hidden) return;
+          분류칸채우기();
+          if (!등록이름.value) 등록이름.value = 입력.value.replace(/\s+/g, ' ').trim();
+          등록이름.focus();
+        });
         등록단추.addEventListener('click', function () {
-          var 글 = 입력.value.replace(/\s+/g, ' ').trim();
+          var 글 = 등록이름.value.replace(/\s+/g, ' ').trim();
           등록단추.disabled = true;
           새메뉴넣기(글, 등록분류.value, 품목, index).catch(function (e2) {
             등록단추.disabled = false;
@@ -2432,6 +2431,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         카드.appendChild(입력);
         카드.appendChild(제안);
         카드.appendChild(없음알림);
+        카드.appendChild(등록열기);
         카드.appendChild(등록상자);
         카드.appendChild(중복알림);
       }
