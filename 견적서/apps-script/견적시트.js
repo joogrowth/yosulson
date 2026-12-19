@@ -8,7 +8,7 @@ var 견적시트 = (function () {
   var 도장아이디 = '1ZpxdFVrissqB1dpxpo0g6guddjrVtELW';
   var 메타키 = '견적내부번호';
   var 해시키 = '견적내용해시';
-  var 양식버전 = '20';
+  var 양식버전 = '21';
 
   function 글(값) {
     return 값 == null ? '' : String(값);
@@ -249,6 +249,7 @@ var 견적시트 = (function () {
     범위(시트, 'B4').setBackground('#ededed');
     쌍('B5', '행사일자', 'C5', 머리.행사일자, 10, 10, 'center', 'left');
     쌍('B6', '행사장소', 'C6', 머리.행사장소, 10, 10, 'center', 'left');
+    쌍('B7', '도착시간', 'C7', 머리.도착시간, 10, 10, 'center', 'left');
     var 시간 = (머리.행사시간시작 || '') + (머리.행사시간끝 ? ' ~ ' + 머리.행사시간끝 : '');
     쌍('B8', '행사시간', 'C8', 시간, 10, 10, 'center', 'left');
     쌍('B9', '연락처', 'C9', 머리.연락처, 10, 10, 'center', 'left');
