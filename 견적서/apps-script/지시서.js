@@ -417,6 +417,13 @@ var 지시서 = (function () {
     return 자리.기물;
   }
 
+  function 묶음선(시트, 행) {
+    var 칸 = 시트.getRange(행, 2, 1, 12);
+    if (!칸.setBorder) return;
+    var 굵게 = (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.BorderStyle) ? SpreadsheetApp.BorderStyle.SOLID_THICK : 'SOLID_THICK';
+    칸.setBorder(true, null, null, null, null, null, '#000000', 굵게);
+  }
+
   function 묶음더하기(시트, 기물줄, 줄수, 메뉴높이) {
     var 본 = 기물줄 - 1;
     if (본 < 1 || 줄수 < 1) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
@@ -445,6 +452,7 @@ var 지시서 = (function () {
     for (i = 1; i < 계획값.표.length; i++) {
       var 첫 = 묶음더하기(시트, 기물, Math.max(계획값.표[i].메뉴.length, 1), 메뉴높이);
       기물 = 표채우기(시트, 첫, 계획값.표[i]);
+      묶음선(시트, 첫);
     }
     기물 = 기물줄찾기(시트, 메뉴머리찾기(시트));
     if (계획값.기물) 칸쓰기(시트, 'G' + 기물, 계획값.기물, '@');
