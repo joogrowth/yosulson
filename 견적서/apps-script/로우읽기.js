@@ -1,6 +1,6 @@
 /**
- * 작업지시서 파일의 「로우」 시트만 읽는다.
- * 쓰는 함수는 없다. 날짜 이름 시트는 열지 않는다.
+ * 작업지시서 파일의 「*로우」 시트만 읽고, 새 메뉴 한 줄만 그 탭에 넣는다.
+ * 날짜 이름 시트와 주문 탭은 열지 않는다.
  */
 var 로우읽기 = (function () {
   var 파일번호 = '1Ttv3dcO4qNnFIQ952MTY4aYlL0PoydX8B43eMBkiMyM';
@@ -81,23 +81,113 @@ var 로우읽기 = (function () {
     throw new Error('로우 시트를 찾지 못했습니다.');
   }
 
-  function 시트값() {
+  function 시트열기(의존) {
+    if (의존 && 의존.시트) return 의존.시트;
     var 책 = SpreadsheetApp.openById(파일번호);
-    var 시트 = 탭찾기(책);
+    return 탭찾기(책);
+  }
+
+  function 분류행읽기(시트) {
+    var 끝 = Math.max(시트.getLastRow ? 시트.getLastRow() : 5, 5);
+    if (끝 < 6) return [];
+    return 시트.getRange(6, 2, 끝 - 5, 2).getDisplayValues();
+  }
+
+  function 시트값(의존) {
+    var 시트 = 시트열기(의존);
     return {
       종류행: 시트.getRange('B2:K2').getDisplayValues()[0],
-      분류행: 시트.getRange('B6:C277').getDisplayValues()
+      분류행: 분류행읽기(시트)
     };
   }
 
   function 읽기(의존) {
     try {
-      var 값 = 의존 && 의존.값읽기 ? 의존.값읽기() : 시트값();
+      var 값 = 의존 && 의존.값읽기 ? 의존.값읽기() : 시트값(의존);
       var 메뉴 = 메뉴목록(값 && 값.분류행);
       return { 됨: true, 종류: 종류목록(값 && 값.종류행), 분류: 분류모으기(값 && 값.분류행), 메뉴: 메뉴, 분류줄: 분류줄(메뉴) };
     } catch (e) {
       var 글 = e && e.message ? String(e.message) : '로우 시트를 읽지 못했습니다.';
       return { 됨: false, 이유: 글 };
+    }
+  }
+
+  function 같은이름(메뉴들, 이름) {
+    var 글 = 칸글(이름);
+    var 메뉴 = 메뉴들 || [];
+    for (var i = 0; i < 메뉴.length; i++) {
+      if (칸글(메뉴[i] && 메뉴[i].이름) === 글) return true;
+    }
+    return false;
+  }
+
+  function 넣을자리(행들, 분류) {
+    var 행 = 행들 || [];
+    var 마지막분류 = -1;
+    var 마지막메뉴 = -1;
+    for (var i = 0; i < 행.length; i++) {
+      var 줄 = 행[i] || [];
+      var 줄분류 = 칸글(줄[0]);
+      var 이름 = 칸글(줄[1]);
+      if (줄분류 || 이름) 마지막메뉴 = i;
+      if (줄분류 === 분류 && 이름) 마지막분류 = i;
+    }
+    if (마지막분류 >= 0) return 6 + 마지막분류 + 1;
+    if (마지막메뉴 >= 0) return 6 + 마지막메뉴 + 1;
+    return 6;
+  }
+
+  function 메뉴쓰기(시트, 자리, 분류, 이름) {
+    if (자리 <= (시트.getLastRow ? 시트.getLastRow() : 0)) 시트.insertRowsBefore(자리, 1);
+    else if (시트.insertRowsAfter) 시트.insertRowsAfter(Math.max(자리 - 1, 1), 1);
+    시트.getRange(자리, 2, 1, 3).setValues([[분류, 이름, 분류]]);
+  }
+
+  function 메뉴추가(요청, 의존) {
+    var 이름 = 칸글(요청 && 요청.이름);
+    var 분류 = 칸글(요청 && 요청.분류);
+    if (!이름) return { 됨: false, 이유: '메뉴 이름을 적어 주세요.' };
+    if (이름.length > 80) return { 됨: false, 이유: '메뉴 이름이 너무 깁니다.' };
+    if (!분류 || 분류 === '스프레드') return { 됨: false, 이유: '분류를 골라 주세요.' };
+    var 잠금 = null;
+    try {
+      if (!(의존 && 의존.잠금없음) && typeof LockService !== 'undefined') {
+        잠금 = LockService.getScriptLock();
+        잠금.waitLock(10000);
+      }
+      var 읽음 = 읽기(의존);
+      if (!읽음.됨) return 읽음;
+      if (읽음.분류줄.indexOf(분류) < 0) return { 됨: false, 이유: '분류를 골라 주세요.' };
+      if (같은이름(읽음.메뉴, 이름)) return { 됨: false, 이유: '같은 이름의 메뉴가 있습니다.' };
+      if (의존 && 의존.메뉴추가) {
+        의존.메뉴추가(분류, 이름);
+      } else {
+        var 시트 = 시트열기(의존);
+        var 행들 = 분류행읽기(시트);
+        메뉴쓰기(시트, 넣을자리(행들, 분류), 분류, 이름);
+      }
+      var 다시;
+      if (의존 && 의존.메뉴추가 && 의존.값읽기) {
+        다시 = 읽기({
+          값읽기: function () {
+            var 값 = 의존.값읽기();
+            var 행 = (값.분류행 || []).slice();
+            행.push([분류, 이름]);
+            return { 종류행: 값.종류행, 분류행: 행 };
+          }
+        });
+      } else {
+        다시 = 읽기(의존);
+      }
+      if (!다시.됨) return 다시;
+      다시.이름 = 이름;
+      다시.분류 = 분류;
+      return 다시;
+    } catch (e) {
+      var 글 = e && e.message ? String(e.message) : '메뉴를 넣지 못했습니다.';
+      return { 됨: false, 이유: 글 };
+    } finally {
+      if (잠금) 잠금.releaseLock();
     }
   }
 
@@ -115,6 +205,10 @@ var 로우읽기 = (function () {
           return { 됨: false, 이유: e && e.message ? String(e.message) : '로우 시트를 찾지 못했습니다.' };
         }
       }
+      if (요청.종류 === '자리') {
+        return { 됨: true, 자리: 넣을자리(요청.분류행, 칸글(요청.분류)) };
+      }
+      if (요청.종류 === '추가') return 메뉴추가(요청, 의존);
       return 읽기(의존);
     }
   };
