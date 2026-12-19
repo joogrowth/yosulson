@@ -1093,6 +1093,26 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     return '미입금';
   }
+  var 지난기록개월 = 3;
+  function 지난기록기준일(오늘) {
+    var 년 = Number(String(오늘 || '').slice(0, 4));
+    var 월 = Number(String(오늘 || '').slice(5, 7)) - 지난기록개월;
+    var 일 = Number(String(오늘 || '').slice(8, 10));
+    while (월 < 1) {
+      월 += 12;
+      년 -= 1;
+    }
+    var 말일 = [31, ((년 % 4 === 0 && 년 % 100 !== 0) || 년 % 400 === 0) ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][월 - 1];
+    if (일 > 말일) 일 = 말일;
+    return 년 + '-' + ('0' + 월).slice(-2) + '-' + ('0' + 일).slice(-2);
+  }
+  function 목록지난최근(행, 오늘) {
+    var 날 = 목록날짜(행 && 행.행사일자);
+    return !!(날 && 날 > 지난기록기준일(오늘));
+  }
+  function 목록지난숨김수(행들, 오늘) {
+    return (행들 || []).filter(function (행) { return !목록지난최근(행, 오늘); }).length;
+  }
   function 남은날글(행사일, 오늘) {
     var 날 = 목록날짜(행사일);
     if (!날 || 날 < 오늘) return '';
@@ -1208,11 +1228,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 목록다른칸글(묶음, 검색, 선택, 오늘, 날짜) {
     var 글 = String(검색 || '').trim();
     var 날 = String(날짜 || '').trim();
+    var 검색중 = !!(글 || 날);
     var 조각 = [];
     var 합 = 0;
     ['미입금', '입금완료', '최종확정', '지난기록'].forEach(function (키) {
       if (키 === 선택) return;
-      var 수 = (묶음[키] || []).filter(function (행) { return 목록거름맞음(행, 글, 날); }).length;
+      var 수 = (묶음[키] || []).filter(function (행) {
+        if (!목록거름맞음(행, 글, 날)) return false;
+        return 키 !== '지난기록' || 검색중 || 목록지난최근(행, 오늘);
+      }).length;
       if (!수) return;
       합 += 수;
       조각.push(키 + ' ' + 수 + '건');
@@ -1237,6 +1261,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (!단추) return;
       var 수 = 묶음[하나.키].length;
       if (검색중) 수 = 묶음[하나.키].filter(function (행) { return 목록거름맞음(행, 검색, 날짜); }).length;
+      else if (하나.키 === '지난기록') 수 = 묶음[하나.키].filter(function (행) { return 목록지난최근(행, 오늘); }).length;
       단추.textContent = 하나.키 + ' ' + 수 + '건';
       단추.setAttribute('aria-pressed', 목록필터 === 하나.키 ? 'true' : 'false');
     });
@@ -1249,8 +1274,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       날짜안내.textContent = 날짜됨 ? '' : '월일 4자리 또는 연월일 8자리로 입력하세요';
     }
     var 대상 = 전체보기 ? 목록원본 : (묶음[목록필터] || []);
+    var 지난가림 = !검색중 && (전체보기 || 목록필터 === '지난기록');
     var 거른 = (대상 || []).filter(function (행) {
-      return 목록거름맞음(행, 검색, 날짜);
+      if (!목록거름맞음(행, 검색, 날짜)) return false;
+      return !지난가림 || 목록묶음키(행, 오늘) !== '지난기록' || 목록지난최근(행, 오늘);
     });
     var 보이는 = 전체보기 ? 목록전체정렬(거른, 오늘) : 목록정렬(거른, 목록필터);
     상자.textContent = '';
@@ -1265,6 +1292,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         안내.className = 'note';
         안내.textContent = 다른칸;
         상자.appendChild(안내);
+      }
+      var 숨김 = 지난가림 ? 목록지난숨김수(묶음.지난기록, 오늘) : 0;
+      if (숨김) {
+        var 오래 = document.createElement('p');
+        오래.className = 'note findhint';
+        오래.textContent = '오래된 지난기록 ' + 숨김 + '건은 검색으로 찾을 수 있습니다';
+        상자.appendChild(오래);
       }
       return;
     }
