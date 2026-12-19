@@ -300,6 +300,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .newmenu-row input{flex:1;width:auto;min-width:0}
 .newmenu textarea{width:100%;min-height:72px;resize:vertical}
 .newmenu button{width:100%}
+.newmenu .btns .btn{width:auto}
 .menustick{position:sticky;top:0;z-index:5;background:var(--card);display:flex;gap:8px;padding-bottom:2px}
 .menustick .btn{flex:1}
 .menufind{display:flex;gap:8px;align-items:center;min-width:0}
@@ -2390,9 +2391,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         등록전처리.placeholder = '전처리 재료';
         등록줄.appendChild(등록분류);
         등록줄.appendChild(등록이름);
+        var 등록닫기 = document.createElement('button');
+        등록닫기.type = 'button';
+        등록닫기.className = 'btn sub';
+        등록닫기.textContent = '닫기';
+        var 등록단추줄 = document.createElement('div');
+        등록단추줄.className = 'btns';
+        등록단추줄.appendChild(등록단추);
+        등록단추줄.appendChild(등록닫기);
         등록상자.appendChild(등록줄);
         등록상자.appendChild(등록전처리);
-        등록상자.appendChild(등록단추);
+        등록상자.appendChild(등록단추줄);
         var 중복알림 = document.createElement('p');
         중복알림.className = 'miss';
         중복알림.textContent = '이미 넣은 메뉴입니다';
@@ -2513,6 +2522,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           분류칸채우기();
           if (!등록이름.value) 등록이름.value = 입력.value.replace(/\s+/g, ' ').trim();
           등록이름.focus();
+        });
+        등록닫기.addEventListener('click', function () {
+          등록상자.hidden = true;
+          등록이름.value = '';
+          등록분류.value = '';
+          등록전처리.value = '';
         });
         등록단추.addEventListener('click', function () {
           var 글 = 등록이름.value.replace(/\s+/g, ' ').trim();
