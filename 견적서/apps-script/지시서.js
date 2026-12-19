@@ -321,14 +321,6 @@ var 지시서 = (function () {
     return 0;
   }
 
-  function 마지막메뉴머리(시트, 기물줄) {
-    var r;
-    for (r = 기물줄 - 1; r >= 1; r--) {
-      if (칸글(시트.getRange(r, 2).getDisplayValue()) === '전체인분') return r;
-    }
-    return 0;
-  }
-
   function 기본양식확인(시트) {
     if (칸글(시트.getRange('B4').getDisplayValue()) !== '출발시간') return false;
     if (칸글(시트.getRange('H4').getDisplayValue()) !== '도착시간') return false;
@@ -340,10 +332,9 @@ var 지시서 = (function () {
     return true;
   }
 
-  function 메뉴줄맞추기(시트, 머리줄, 필요) {
-    var 기물 = 기물줄찾기(시트, 머리줄);
+  function 메뉴줄맞추기(시트, 첫, 필요) {
+    var 기물 = 기물줄찾기(시트, 첫 - 1);
     if (!기물) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
-    var 첫 = 머리줄 + 1;
     var 지금 = 기물 - 첫;
     if (필요 > 지금) {
       var 추가 = 필요 - 지금;
@@ -364,8 +355,8 @@ var 지시서 = (function () {
     return { 첫: 첫, 기물: 기물, 줄수: 필요 };
   }
 
-  function 표채우기(시트, 머리줄, 표) {
-    var 자리 = 메뉴줄맞추기(시트, 머리줄, Math.max(표.메뉴.length, 1));
+  function 표채우기(시트, 첫, 표) {
+    var 자리 = 메뉴줄맞추기(시트, 첫, Math.max(표.메뉴.length, 1));
     칸쓰기(시트, 'B' + 자리.첫, 표.왼쪽, '@');
     시트.getRange(자리.첫, 2).setFontSize(18);
     var i;
@@ -377,15 +368,15 @@ var 지시서 = (function () {
     return 자리.기물;
   }
 
-  function 표더하기(시트, 기물줄) {
-    var 머리 = 마지막메뉴머리(시트, 기물줄);
-    if (!머리) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
-    var 첫 = 머리 + 1;
-    var 줄수 = 기물줄 - 첫;
-    시트.insertRowsBefore(기물줄, 줄수 + 1);
-    시트.getRange(머리, 1, 줄수 + 1, 13).copyTo(시트.getRange(기물줄, 1, 줄수 + 1, 13));
+  function 묶음더하기(시트, 기물줄, 줄수) {
+    var 본 = 기물줄 - 1;
+    if (본 < 1 || 줄수 < 1) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
+    시트.insertRowsBefore(기물줄, 줄수);
+    시트.getRange(본, 1, 1, 13).copyTo(시트.getRange(기물줄, 1, 줄수, 13));
     var r;
-    for (r = 0; r <= 줄수; r++) 시트.setRowHeight(기물줄 + r, 시트.getRowHeight(머리 + r));
+    for (r = 0; r < 줄수; r++) 시트.setRowHeight(기물줄 + r, 시트.getRowHeight(본));
+    시트.getRange(기물줄, 2, 줄수, 1).breakApart();
+    시트.getRange(기물줄, 2, 줄수, 1).merge();
     return 기물줄;
   }
 
@@ -399,11 +390,11 @@ var 지시서 = (function () {
     칸쓰기(시트, 'D6', 계획값.장소, '@');
     시트.setColumnWidth(2, 168);
     var 머리 = 메뉴머리찾기(시트);
-    var 기물 = 표채우기(시트, 머리, 계획값.표[0]);
+    var 기물 = 표채우기(시트, 머리 + 1, 계획값.표[0]);
     var i;
     for (i = 1; i < 계획값.표.length; i++) {
-      머리 = 표더하기(시트, 기물);
-      기물 = 표채우기(시트, 머리, 계획값.표[i]);
+      var 첫 = 묶음더하기(시트, 기물, Math.max(계획값.표[i].메뉴.length, 1));
+      기물 = 표채우기(시트, 첫, 계획값.표[i]);
     }
     기물 = 기물줄찾기(시트, 메뉴머리찾기(시트));
     if (계획값.기물) 칸쓰기(시트, 'G' + 기물, 계획값.기물, '@');
