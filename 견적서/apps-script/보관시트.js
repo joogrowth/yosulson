@@ -118,6 +118,10 @@ var 보관시트 = (function () {
     셀.setValue(칸값(탭, 칸, 값));
   }
 
+  function 행지우기(시트, 인덱스) {
+    시트.deleteRow(인덱스 + 2);
+  }
+
   function 의존() {
     var 책 = 책찾기();
     if (!책) return null;
@@ -154,6 +158,9 @@ var 보관시트 = (function () {
       },
       칸고치기: function (탭, 인덱스, 칸, 값) {
         칸고치기(책.getSheetByName(탭), 탭, 인덱스, 칸, 값);
+      },
+      행지우기: function (탭, 인덱스) {
+        행지우기(책.getSheetByName(탭), 인덱스);
       },
       지금: function () {
         return Utilities.formatDate(new Date(), 'Asia/Seoul', "yyyy-MM-dd'T'HH:mm:ssXXX");

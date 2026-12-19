@@ -36,6 +36,7 @@ function 가짜표() {
     붙이기: function (탭, 행) { (표[탭] = 표[탭] || []).push(JSON.parse(JSON.stringify(행))); },
     행고치기: function (탭, 인덱스, 행) { 표[탭][인덱스] = JSON.parse(JSON.stringify(행)); },
     칸고치기: function (탭, 인덱스, 칸, 값) { 표[탭][인덱스][칸] = 값; },
+    행지우기: function (탭, 인덱스) { 표[탭].splice(인덱스, 1); },
     지우기: function () { 지운횟수++; },
     clearContent: function () { 지운횟수++; },
     보관지금: function () { return '2026-12-16T10:00:00+09:00'; },
@@ -814,6 +815,27 @@ var 큰다시 = 큰입구.처리({ action: '견적 목록', 토큰: 큰관리.�
 확인(화면글.indexOf('.chipbtn[aria-pressed="true"]{color:#fff') < 0 && 화면글.indexOf('.chipbtn.confirmed[aria-pressed="true"]{background:#639922') < 0, '선택된 건수 단추도 연한 바탕과 진한 글자다');
 확인(화면글.indexOf('.pill.way.trip{background:#E3F4E1;color:#1E5B2A;border-color:#A9D8A5}') >= 0 && 화면글.indexOf('.pill.way.ship{background:#FDE8F1;color:#8A1F52;border-color:#F0A9CB}') >= 0 && 화면글.indexOf('.pill.way.pick{background:#E3F0FB;color:#1F4E79;border-color:#A5C8EA}') >= 0 && 화면글.indexOf("textContent = '전달 방식'") >= 0, '전달 방식 알약 색과 입력 칸이 있다');
 확인(화면글.indexOf('#newQuote{background:var(--card);color:var(--accent);border:1.5px solid var(--accent)}') >= 0, '새 견적서 단추는 투명 바탕과 진한 테두리다');
+
+var 지울저장 = 가짜표();
+var 지울보관 = 불러오기(['계산.js', '번호.js', '보관.js']);
+var 지울저장결과 = 지울보관.보관.입구({
+  종류: '저장',
+  사람이름: 'admin',
+  상태: '진행중',
+  내용: 내용('2026-12-22')
+}, 지울저장);
+var 지운번호 = 지울저장결과.견적번호;
+var 지운견적 = 지울보관.보관.입구({ 종류: '삭제', 내부번호: 지울저장결과.내부번호 }, 지울저장);
+확인(지운견적.됨 && 지울저장.표.견적서.length === 0 && 지울저장.표.이력.length === 1, '견적서를 지워도 이력은 남겨 번호를 다시 쓰지 않는다');
+var 지운뒤목록 = 지울보관.보관.입구({ 종류: '목록' }, 지울저장);
+확인(지운뒤목록.됨 && 지운뒤목록.목록.length === 0, '지운 견적서는 목록에서 빠진다');
+var 다시저장 = 지울보관.보관.입구({
+  종류: '저장',
+  사람이름: 'admin',
+  상태: '진행중',
+  내용: 내용('2026-12-22')
+}, 지울저장);
+확인(다시저장.됨 && 다시저장.견적번호 && 다시저장.견적번호 !== 지운번호, '지운 견적 번호는 다음 견적에 다시 붙지 않는다');
 
 if (실패) {
   console.error(실패 + ' failed');
