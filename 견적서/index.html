@@ -309,6 +309,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview-doc{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:13px;color:#111}
 .preview-doc select{width:auto;height:36px;min-height:36px;font-size:14px;padding:0 8px}
 .preview-warn{flex:1 0 100%;margin:0;color:#b42318;font-size:13px}
+.preview-filehint{flex:1 0 100%;margin:0;color:#5a6676;font-size:12px;text-align:right}
 .preview-stamp{position:absolute;z-index:2;pointer-events:none}
 .preview-scroll{overflow:auto;flex:1;background:#fff}
 .preview-fit{width:100%}
@@ -699,6 +700,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       금액: 값.금액 == null ? '' : 값.금액,
       방법: 값.방법 || ''
     };
+  }
+  function 진행중저장글() {
+    var 입금 = 견적편집 && 견적편집.내용 && 견적편집.내용.입금;
+    return 입금 && 입금.상태 === '입금' ? '입금완료 저장' : '미입금 저장';
   }
   function 자유줄열기(줄) {
     줄 = 줄 || {};
@@ -2421,6 +2426,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         입금.상태 = 상태;
         초안예약();
         견적머리그리기();
+        견적금액그리기();
       });
       줄.appendChild(단추);
     }
@@ -2724,14 +2730,18 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '진행중으로 저장' || 글 === '최종확정')) 버튼.disabled = true;
+      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정')) 버튼.disabled = true;
       버튼.addEventListener('click', 일);
       동작.appendChild(버튼);
     }
     단추('견적서 보기', 'btn sub', 견적서창열기);
     if (!견적편집.읽기전용) {
-      단추('진행중으로 저장', 'btn sub', function () { 견적저장('진행중'); });
-      단추('최종확정', 'btn', 확정묻기);
+      if (견적편집.상태 === '최종확정') {
+        단추('저장', 'btn', function () { 견적저장('최종확정', true); });
+      } else {
+        단추(진행중저장글(), 'btn sub', function () { 견적저장('진행중'); });
+        단추('최종확정', 'btn', 확정묻기);
+      }
     }
   }
 
@@ -3119,6 +3129,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 시트열기 = 파일단추('구글시트 열기', 'sheet');
     var pdf = 파일단추('PDF 저장', 'pdf');
     var 파일들 = [시트열기, pdf];
+    var 파일안내 = document.createElement('p');
+    파일안내.className = 'preview-filehint';
+    파일안내.textContent = 견적편집.상태 === '최종확정'
+      ? '누르면 지금 내용을 최종확정 상태로 저장하고 파일을 엽니다'
+      : '누르면 지금 내용을 저장하고 파일을 엽니다';
     var 닫기 = document.createElement('button');
     닫기.type = 'button';
     닫기.className = 'btn sub';
@@ -3143,6 +3158,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     막대.appendChild(제페그);
     막대.appendChild(시트열기);
     막대.appendChild(pdf);
+    막대.appendChild(파일안내);
     막대.appendChild(닫기);
     var 스크롤 = document.createElement('div');
     스크롤.className = 'preview-scroll';
