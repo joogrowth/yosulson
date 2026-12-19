@@ -295,9 +295,15 @@ body:has(.wrap.quote){background:#f6f2ec}
 .newmenu-row input{flex:1;width:auto;min-width:0}
 .newmenu textarea{width:100%;min-height:72px;resize:vertical}
 .newmenu button{width:100%}
-.menulist{display:flex;flex-direction:column;gap:10px;margin:12px 0}
-.menurow{border:1px solid #e7d7cc;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
-.menurow .who{margin:0}
+.menustick{position:sticky;top:0;z-index:5;background:var(--card);display:flex;gap:8px;padding-bottom:2px}
+.menustick .btn{flex:1}
+.menufind{display:flex;gap:8px;align-items:center;min-width:0}
+.menufind[hidden],.menulist[hidden],.newmenu[hidden]{display:none}
+.menufind select{flex:0 0 7.6rem;width:7.6rem}
+.menufind input{flex:1;width:auto;min-width:0}
+.menulist{display:flex;flex-direction:column;gap:8px;margin:0}
+.menurow{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.menurow .who{margin:0;font-size:16px}
 .menurow .btns{display:flex;gap:8px}
 .menurow .btns .btn{width:auto;flex:1}
 .menuadd{align-self:flex-start}
@@ -3712,10 +3718,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     자정예약();
     app.className = 'wrap wide';
     app.innerHTML = '<section class="card">' + 머리('메뉴 관리') +
-      '<p class="note">이름, 분류, 전처리를 고칩니다. 전처리를 고치면 그 메뉴가 있는 작업지시서에도 바뀐 재료가 보입니다.</p>' +
-      '<div class="newmenu" id="menuAdd"></div>' +
-      '<p class="err" id="menuErr" role="alert"></p><div class="menulist" id="menuList"></div>' +
-      '<button class="btn sub" id="menuBack" type="button">메인으로</button></section>';
+      '<div class="menustick"><button class="btn sub" id="menuBack" type="button">메인으로</button>' +
+      '<button class="btn" id="menuAddOpen" type="button">새메뉴 추가</button></div>' +
+      '<div class="menufind"><select id="menuKind" aria-label="분류"></select>' +
+      '<input id="menuFind" type="text" placeholder="메뉴 이름" autocomplete="off"></div>' +
+      '<p class="who" id="menuAddTitle" hidden>새 메뉴</p>' +
+      '<div class="newmenu" id="menuAdd" hidden></div>' +
+      '<p class="note" id="menuHint">메뉴 이름을 검색하거나 분류를 고르세요.</p>' +
+      '<p class="err" id="menuErr" role="alert"></p><div class="menulist" id="menuList"></div></section>';
     document.getElementById('menuBack').addEventListener('click', function () {
       불러오는중('메인');
       요청('메인').then(메인그리기).catch(function (e2) {
@@ -3737,34 +3747,71 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     전처리.placeholder = '전처리 재료';
     var 넣기 = document.createElement('button');
     넣기.type = 'button';
-    넣기.className = 'btn sub';
-    넣기.textContent = '메뉴 추가';
+    넣기.className = 'btn';
+    넣기.textContent = '저장';
+    var 추가취소 = document.createElement('button');
+    추가취소.type = 'button';
+    추가취소.className = 'btn sub';
+    추가취소.textContent = '취소';
+    var 추가단추 = document.createElement('div');
+    추가단추.className = 'btns';
+    추가단추.appendChild(넣기);
+    추가단추.appendChild(추가취소);
     추가.appendChild(줄);
     추가.appendChild(전처리);
-    추가.appendChild(넣기);
-    function 분류채우기(분류줄) {
-      분류.textContent = '';
+    추가.appendChild(추가단추);
+    var 찾기분류 = document.getElementById('menuKind');
+    var 찾기이름 = document.getElementById('menuFind');
+    function 분류칸채우기(칸, 분류줄, 빈글) {
+      var 고른값 = 칸.value;
+      칸.textContent = '';
       var 빈칸 = document.createElement('option');
       빈칸.value = '';
-      빈칸.textContent = '분류';
-      분류.appendChild(빈칸);
+      빈칸.textContent = 빈글;
+      칸.appendChild(빈칸);
       (분류줄 || []).forEach(function (항목) {
         if (!항목 || 항목 === '스프레드') return;
         var 항 = document.createElement('option');
         항.value = 항목;
         항.textContent = 항목;
-        분류.appendChild(항);
+        칸.appendChild(항);
       });
+      칸.value = 고른값;
+      if (칸.value !== 고른값) 칸.value = '';
     }
     var 메뉴저장 = [];
     var 분류줄저장 = [];
+    function 찾은메뉴() {
+      var 찾을이름 = String(찾기이름.value || '').trim();
+      var 찾을분류 = String(찾기분류.value || '');
+      if (!찾을이름 && !찾을분류) return null;
+      return (메뉴저장 || []).filter(function (메뉴) {
+        if (찾을분류 && 메뉴.분류 !== 찾을분류) return false;
+        if (찾을이름 && String(메뉴.이름 || '').indexOf(찾을이름) < 0) return false;
+        return true;
+      });
+    }
     function 목록그리기(메뉴들, 분류줄) {
-      메뉴저장 = 메뉴들 || [];
-      분류줄저장 = 분류줄 || [];
-      분류채우기(분류줄);
+      if (메뉴들) 메뉴저장 = 메뉴들;
+      if (분류줄) 분류줄저장 = 분류줄;
+      분류칸채우기(분류, 분류줄저장, '분류');
+      분류칸채우기(찾기분류, 분류줄저장, '분류');
       var 상자 = document.getElementById('menuList');
+      var 안내 = document.getElementById('menuHint');
       상자.textContent = '';
-      (메뉴들 || []).forEach(function (메뉴) {
+      var 보일메뉴 = 찾은메뉴();
+      if (!보일메뉴) {
+        안내.hidden = false;
+        안내.textContent = '메뉴 이름을 검색하거나 분류를 고르세요.';
+        return;
+      }
+      if (!보일메뉴.length) {
+        안내.hidden = false;
+        안내.textContent = '찾는 메뉴가 없습니다.';
+        return;
+      }
+      안내.hidden = true;
+      보일메뉴.forEach(function (메뉴) {
         var 카드 = document.createElement('div');
         카드.className = 'menurow';
         var 제목 = document.createElement('p');
@@ -3775,15 +3822,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         재료.textContent = 메뉴.전처리 || '전처리 없음';
         var 단추줄 = document.createElement('div');
         단추줄.className = 'btns';
-        var 고치기 = document.createElement('button');
-        고치기.type = 'button';
-        고치기.className = 'btn sub';
-        고치기.textContent = '고치기';
-        var 지우기 = document.createElement('button');
-        지우기.type = 'button';
-        지우기.className = 'btn sub';
-        지우기.textContent = '지우기';
-        고치기.addEventListener('click', function () {
+        var 수정 = document.createElement('button');
+        수정.type = 'button';
+        수정.className = 'btn sub';
+        수정.textContent = '수정';
+        var 삭제 = document.createElement('button');
+        삭제.type = 'button';
+        삭제.className = 'btn sub';
+        삭제.textContent = '삭제';
+        수정.addEventListener('click', function () {
           카드.textContent = '';
           var 고칠줄 = document.createElement('div');
           고칠줄.className = 'newmenu-row';
@@ -3821,21 +3868,22 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           카드.appendChild(고칠줄);
           카드.appendChild(고칠전처리);
           카드.appendChild(고칠단추);
-          취소.addEventListener('click', function () { 목록그리기(메뉴저장, 분류줄저장); });
+          취소.addEventListener('click', function () { 목록그리기(); });
           저장.addEventListener('click', function () {
             요청('로우 메뉴 고치기', { 이전이름: 메뉴.이름, 이름: 고칠이름.value, 분류: 고칠분류.value, 전처리: 고칠전처리.value }).then(function (res) {
+              if (찾기이름.value.trim() === 메뉴.이름) 찾기이름.value = 고칠이름.value;
               목록그리기(res.메뉴, res.분류줄);
             }).catch(메뉴오류);
           });
         });
-        지우기.addEventListener('click', function () {
-          if (!window.confirm(메뉴.이름 + ' 메뉴를 지울까요? 작업지시서는 이 이름으로 전처리를 찾습니다.')) return;
+        삭제.addEventListener('click', function () {
+          if (!window.confirm(메뉴.이름 + ' 메뉴를 삭제할까요? 작업지시서는 이 이름으로 전처리를 찾습니다.')) return;
           요청('로우 메뉴 지우기', { 이름: 메뉴.이름 }).then(function (res) {
             목록그리기(res.메뉴, res.분류줄);
           }).catch(메뉴오류);
         });
-        단추줄.appendChild(고치기);
-        단추줄.appendChild(지우기);
+        단추줄.appendChild(수정);
+        단추줄.appendChild(삭제);
         카드.appendChild(제목);
         카드.appendChild(재료);
         카드.appendChild(단추줄);
@@ -3847,11 +3895,38 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 곳 = document.getElementById('menuErr');
       if (곳) 곳.textContent = (e2 && e2.message) || '메뉴를 바꾸지 못했습니다.';
     }
+    function 추가칸보이기(보임) {
+      추가.hidden = !보임;
+      document.getElementById('menuAddTitle').hidden = !보임;
+      document.querySelector('.menufind').hidden = 보임;
+      document.getElementById('menuHint').hidden = 보임 || document.getElementById('menuHint').hidden;
+      document.getElementById('menuList').hidden = 보임;
+      if (!보임) 목록그리기();
+    }
+    document.getElementById('menuAddOpen').addEventListener('click', function () {
+      추가칸보이기(true);
+      이름.focus();
+    });
+    추가취소.addEventListener('click', function () {
+      이름.value = '';
+      전처리.value = '';
+      분류.value = '';
+      추가칸보이기(false);
+    });
+    찾기이름.addEventListener('input', function () { 목록그리기(); });
+    찾기분류.addEventListener('change', function () { 목록그리기(); });
     넣기.addEventListener('click', function () {
+      var 새이름 = String(이름.value || '').trim();
       요청('로우 메뉴 추가', { 이름: 이름.value, 분류: 분류.value, 전처리: 전처리.value }).then(function (res) {
         이름.value = '';
         전처리.value = '';
-        목록그리기(res.메뉴, res.분류줄);
+        분류.value = '';
+        추가.hidden = true;
+        찾기분류.value = '';
+        찾기이름.value = 새이름;
+        메뉴저장 = res.메뉴 || [];
+        분류줄저장 = res.분류줄 || [];
+        추가칸보이기(false);
       }).catch(메뉴오류);
     });
     요청('로우 메뉴').then(function (res) {
