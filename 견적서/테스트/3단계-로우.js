@@ -435,7 +435,8 @@ var 같은메뉴 = 화면.로우읽기.입구({ 종류: '추가', 이름: '시�
 확인(같은메뉴.됨 === false && 같은메뉴.이유 === '같은 이름의 메뉴가 있습니다.', '같은 이름은 로우에 다시 넣지 않는다');
 var 빈분류 = 화면.로우읽기.입구({ 종류: '추가', 이름: '다른메뉴', 분류: '' }, { 시트: 가짜시트, 잠금없음: true });
 확인(빈분류.됨 === false && 빈분류.이유 === '분류를 골라 주세요.', '분류가 없으면 넣지 않는다');
-확인(입력글.indexOf("요청('로우 메뉴 추가'") >= 0 && 입력글.indexOf('분류 고르기') >= 0 && 입력글.indexOf("이름 !== '스프레드'") >= 0 && 입력글.indexOf("등록열기.textContent = '새 메뉴 등록'") >= 0 && 입력글.indexOf('등록상자.hidden = 없음알림.hidden') < 0, '견적서에서 분류를 고르고 새 메뉴를 등록한다');
+확인(입력글.indexOf("요청('로우 메뉴 추가'") >= 0 && 입력글.indexOf("빈칸.textContent = '분류'") >= 0 && 입력글.indexOf('분류 고르기') < 0 && 입력글.indexOf("이름 !== '스프레드'") >= 0 && 입력글.indexOf("등록열기.textContent = '새 메뉴 등록'") >= 0 && 입력글.indexOf('등록상자.hidden = 없음알림.hidden') < 0 && 입력글.indexOf('등록줄.appendChild(등록분류)') >= 0 && 입력글.indexOf('.newmenu-row select{flex:0 0 7.6rem') >= 0, '견적서에서 분류를 고르고 새 메뉴를 등록한다');
+확인(입력글.indexOf('left:50%;right:auto;width:min(720px, calc(100% - 32px))') >= 0 && 입력글.indexOf('.dock-actions{display:flex;gap:8px;min-width:0}') >= 0 && 입력글.indexOf('1fr 1.15fr 1fr 0.8fr') < 0, 'PC에서 견적서 보기와 최종확정 줄은 카드와 같은 너비로 가운데에 둔다');
 
 if (실패) {
   console.error('실패 ' + 실패);
