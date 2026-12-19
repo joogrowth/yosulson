@@ -363,7 +363,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview-head .preview-pair span{font-size:13px;font-weight:400;line-height:1.35;white-space:pre-line}
 .preview-pair b.gray{background:#ededed;padding:6px 4px}
 .preview-biz .preview-pair b,.preview-biz .preview-pair span{text-align:center;min-width:0;overflow-wrap:break-word}
-.preview-pair span.center{text-align:center}
+.preview-pair span.center{text-align:left}
 .preview-memo{margin:8px 0 0;min-height:1.2em}
 .preview-note{margin:18px 0 10px;font-weight:700}
 .preview-table{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -3040,11 +3040,40 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     부모.appendChild(줄);
     return 줄;
   }
+  function 글시작(칸) {
+    var 범위 = document.createRange();
+    범위.selectNodeContents(칸);
+    var 상자 = 범위.getBoundingClientRect();
+    if (상자.width || 상자.height) return 상자.left;
+    return 칸.getBoundingClientRect().left;
+  }
+  function 고객명사이맞춤() {
+    var 머리 = document.querySelector('#quotePreview .preview-head');
+    if (!머리) return;
+    var 고객 = null;
+    var 대표 = null;
+    Array.prototype.forEach.call(머리.querySelectorAll('.preview-pair'), function (줄) {
+      var 라벨 = 줄.querySelector('b');
+      if (!라벨) return;
+      if (라벨.textContent === '고객명') 고객 = 줄;
+      if (라벨.textContent === '대표자') 대표 = 줄;
+    });
+    if (!고객 || !대표) return;
+    var 고객값 = 고객.querySelector('span');
+    var 대표값 = 대표.querySelector('span');
+    if (!고객값 || !대표값) return;
+    고객값.style.textAlign = 'left';
+    고객값.style.paddingLeft = '0px';
+    var 대표간격 = 글시작(대표값) - 대표.querySelector('b').getBoundingClientRect().right;
+    var 고객간격 = 고객값.getBoundingClientRect().left - 고객.querySelector('b').getBoundingClientRect().right;
+    고객값.style.paddingLeft = Math.max(0, Math.round(대표간격 - 고객간격)) + 'px';
+  }
   function 견적서맞춤() {
     var 종이 = document.querySelector('#quotePreview .preview-paper');
     var 틀 = document.querySelector('#quotePreview .preview-fit');
     if (!종이 || !틀) return;
     종이.style.transform = 'none';
+    고객명사이맞춤();
     var 배율 = Math.min(1, 틀.clientWidth / 종이.offsetWidth);
     종이.style.transform = 'scale(' + 배율 + ')';
     틀.style.height = Math.ceil(종이.offsetHeight * 배율) + 'px';
