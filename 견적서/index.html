@@ -94,7 +94,8 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 #quoteFind{height:48px;min-height:48px;flex:1;min-width:0}
 .findrow{display:flex;gap:8px;align-items:center;min-width:0}
 .findday{display:flex;gap:6px;align-items:center;flex:0 0 auto}
-#quoteDay{height:48px;min-height:48px;width:11.5rem}
+#quoteDay{height:48px;min-height:48px;width:12.5rem}
+.findhint{margin:4px 0 0;font-size:12px;color:var(--muted)}
 #quoteDayClear{min-height:48px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font-size:13px}
 @media (max-width:480px){
   .findrow{flex-direction:column;align-items:stretch}
@@ -1138,10 +1139,46 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (글 === '출장' || 글 === '배송' || 글 === '픽업') return 목록전달방식(행) === 글;
     return false;
   }
+  function 목록월일됨(월, 일) {
+    if (월 < 1 || 월 > 12 || 일 < 1) return false;
+    return 일 <= [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][월 - 1];
+  }
+  function 목록윤년(년) {
+    return (년 % 4 === 0 && 년 % 100 !== 0) || 년 % 400 === 0;
+  }
+  function 목록날짜판정(값) {
+    var 숫자 = 목록숫자(값);
+    if (!숫자) return { 됨: true, 빈: true };
+    if (숫자.length >= 5 && 숫자.length <= 7) return { 됨: false };
+    if (숫자.length === 8) {
+      var 년 = Number(숫자.slice(0, 4));
+      var 월 = Number(숫자.slice(4, 6));
+      var 일 = Number(숫자.slice(6, 8));
+      if (!목록월일됨(월, 일) || (월 === 2 && 일 === 29 && !목록윤년(년))) return { 됨: false };
+      return { 됨: true, 년: 년, 월: 월, 일: 일 };
+    }
+    if (숫자.length === 4 || 숫자.length === 3) {
+      var 월일 = 숫자.length === 4 ? [Number(숫자.slice(0, 2)), Number(숫자.slice(2))] : [Number(숫자.slice(0, 1)), Number(숫자.slice(1))];
+      if (!목록월일됨(월일[0], 월일[1])) return { 됨: false };
+      return { 됨: true, 월: 월일[0], 일: 월일[1] };
+    }
+    if (숫자.length <= 2) {
+      var 달 = Number(숫자);
+      if (달 < 1 || 달 > 12) return { 됨: false };
+      return { 됨: true, 월: 달 };
+    }
+    return { 됨: false };
+  }
   function 목록날짜칸맞음(행, 날짜) {
-    var 날 = String(날짜 || '').trim();
-    if (!날) return true;
-    return 목록날짜(행 && 행.행사일자) === 날;
+    var 판정 = 목록날짜판정(날짜);
+    if (판정.빈) return true;
+    if (!판정.됨) return false;
+    var 날 = 목록날짜(행 && 행.행사일자);
+    if (!날) return false;
+    if (판정.년 && 날 !== 판정.년 + '-' + ('0' + 판정.월).slice(-2) + '-' + ('0' + 판정.일).slice(-2)) return false;
+    if (Number(날.slice(5, 7)) !== 판정.월) return false;
+    if (판정.일 && Number(날.slice(8, 10)) !== 판정.일) return false;
+    return true;
   }
   function 목록거름맞음(행, 검색, 날짜) {
     return 목록날짜칸맞음(행, 날짜) && 목록검색맞음(행, 검색);
@@ -1189,6 +1226,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 날짜칸 = document.getElementById('quoteDay');
     var 검색 = 검색칸 ? 검색칸.value : '';
     var 날짜 = 날짜칸 ? 날짜칸.value : '';
+    var 날짜안내 = document.getElementById('quoteDayHint');
+    if (날짜안내) {
+      var 날짜됨 = 목록날짜판정(날짜).됨;
+      날짜안내.hidden = 날짜됨;
+      날짜안내.textContent = 날짜됨 ? '' : '월일 4자리 또는 연월일 8자리로 입력하세요';
+    }
     var 보이는 = 목록정렬(묶음[목록필터].filter(function (행) {
       return 목록거름맞음(행, 검색, 날짜);
     }), 목록필터);
@@ -1258,7 +1301,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<div class="listtools"><button class="btn" id="newQuote" type="button">+ 새 견적서</button>' +
       '<button class="btn sub" id="reloadQuotes" type="button">새로고침</button></div>' +
       '<div class="findrow"><input id="quoteFind" type="search" placeholder="이름·전화번호로 검색" autocomplete="off">' +
-      '<div class="findday"><input id="quoteDay" type="date" aria-label="행사일"><button class="btn sub" id="quoteDayClear" type="button">지우기</button></div></div>' +
+      '<div class="findday"><input id="quoteDay" type="text" inputmode="numeric" placeholder="행사일 예 1224" aria-label="행사일" autocomplete="off"><button class="btn sub" id="quoteDayClear" type="button">지우기</button></div></div>' +
+      '<p class="note findhint" id="quoteDayHint" hidden></p>' +
       '<p class="err" id="listErr" role="alert"></p><div id="quoteList"></div>' +
       '<button class="btn sub" id="listBack" type="button">메인으로</button></section>';
     var 칸 = document.getElementById('quoteCounts');
@@ -1281,7 +1325,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     document.getElementById('newQuote').addEventListener('click', function () { 견적화면(빈견적()); });
     document.getElementById('quoteFind').addEventListener('input', 목록채우기);
     document.getElementById('quoteDay').addEventListener('input', 목록채우기);
-    document.getElementById('quoteDay').addEventListener('change', 목록채우기);
     document.getElementById('quoteDayClear').addEventListener('click', function () {
       document.getElementById('quoteDay').value = '';
       목록채우기();
