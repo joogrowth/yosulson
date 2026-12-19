@@ -55,8 +55,8 @@ var 막힘 = 화면.로우읽기.입구({ 종류: '읽기' }, {
 확인(막힘.됨 === false && 막힘.이유 === '시험 권한으로 열 수 없습니다', '읽기 실패 이유를 비우지 않고 돌려준다');
 
 var 글 = fs.readFileSync(path.join(스크립트, '로우읽기.js'), 'utf8');
-확인(글.indexOf('getDisplayValues') >= 0 && 글.indexOf("getRange('B2:K2')") >= 0 && 글.indexOf("getRange('B6:C277')") >= 0, '종류와 분류 범위만 읽는다');
-확인(글.indexOf('setValue') < 0 && 글.indexOf('appendRow') < 0 && 글.indexOf('clear(') < 0, '로우 시트에 쓰는 호출이 없다');
+확인(글.indexOf('getDisplayValues') >= 0 && 글.indexOf("getRange('B2:K2')") >= 0 && 글.indexOf('getLastRow') >= 0 && 글.indexOf('getRange(6, 2') >= 0, '종류와 메뉴 줄은 마지막 줄까지 읽는다');
+확인(글.indexOf('setValues') >= 0 && 글.indexOf('insertRowsBefore') >= 0 && 글.indexOf('clear(') < 0 && 글.indexOf('getSheetByName(요청') < 0, '새 메뉴만 *로우에 넣고 다른 탭은 열지 않는다');
 확인(글.indexOf('getSheetByName') >= 0 && 글.indexOf("'*로우'") >= 0 && 글.indexOf("'로우'") >= 0, '*로우를 먼저 찾고 없으면 로우를 찾는다');
 function 가짜책(있는) {
   var 부른 = [];
@@ -93,9 +93,9 @@ var 메뉴정리 = 화면.로우읽기.입구({
 확인(메뉴정리.메뉴.length === 3 && 메뉴정리.메뉴[0].이름 === '시험메뉴 하나' && 메뉴정리.메뉴[0].분류 === '빵', '메뉴는 분류와 이름만 읽고 줄바꿈은 공백이다');
 확인(메뉴정리.분류줄.indexOf('핑거푸드') === 5 && 메뉴정리.분류줄[메뉴정리.분류줄.length - 1] === '스프레드', '순서에 없는 분류는 맨 끝이다');
 var 입구글 = fs.readFileSync(path.join(스크립트, '입구.js'), 'utf8');
-확인(입구글.indexOf("action === '로우 메뉴'") >= 0 && 입구글.indexOf("화면: '금액이 있는 견적서 화면'") >= 0, '메뉴 읽기는 금액 화면 권한이 있어야 한다');
+확인(입구글.indexOf("action === '로우 메뉴'") >= 0 && 입구글.indexOf("action === '로우 메뉴 추가'") >= 0 && 입구글.indexOf("화면: '금액이 있는 견적서 화면'") >= 0, '메뉴 읽기와 추가는 금액 화면 권한이 있어야 한다');
 var 입력글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
-확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('케이터링 종류') >= 0 && 입력글.indexOf('+ 유형 추가') < 0, '종류와 없는 메뉴 표시가 있고 행사유형 추가 단추는 없다');
+확인(입력글.indexOf('개별다과박스') >= 0 && 입력글.indexOf('로우에 없음') >= 0 && 입력글.indexOf('새 메뉴로 등록') >= 0 && 입력글.indexOf('케이터링 종류') >= 0 && 입력글.indexOf('+ 유형 추가') < 0, '종류와 없는 메뉴 표시와 새 메뉴 등록이 있고 행사유형 추가 단추는 없다');
 var 날짜규칙 = 입력글.slice(입력글.indexOf('input[type=date]'), 입력글.indexOf('input[type=date]') + 280);
 확인(입력글.indexOf('padding-right:32px') >= 0 && 입력글.indexOf("stroke='%236b7280'") >= 0 && 입력글.indexOf('select:disabled{opacity:.55') >= 0 && 날짜규칙.indexOf('background-image') < 0 && 입력글.indexOf('.timerow select{padding:0 28px 0 8px') >= 0, '고르는 칸에만 화살표와 오른쪽 여백이 있다');
 확인(입력글.indexOf('@supports (-webkit-touch-callout: none)') >= 0 && 입력글.indexOf('input[type=date]::-webkit-date-and-time-value{display:flex;align-items:center;height:48px') >= 0, '아이폰 날짜 칸은 세로 가운데다');
@@ -384,6 +384,58 @@ var 같은세션 = 재시도함수(2, 2, true, false);
 확인(창함수.indexOf('도착시간') < 0 && 창함수.indexOf('행사유형') < 0 && 창함수.indexOf('전달방식') < 0 && 창함수.indexOf('예약금') < 0 && 창함수.indexOf('입금') < 0, '도착시간·행사유형·전달방식·예약금은 견적서에 없다');
 var 동작 = 입력글.slice(입력글.indexOf("단추('견적서 보기'"), 입력글.indexOf('function 견적서돈'));
 확인(동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") >= 0 && 동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
+
+var 자리빵 = 화면.로우읽기.입구({
+  종류: '자리',
+  분류: '빵',
+  분류행: [['빵', '시험빵'], ['빵', '시험빵둘'], ['밥', '시험밥']]
+});
+확인(자리빵.자리 === 8, '새 빵 메뉴는 빵 묶음 바로 다음에 넣는다');
+var 자리새분류 = 화면.로우읽기.입구({
+  종류: '자리',
+  분류: '국',
+  분류행: [['빵', '시험빵'], ['밥', '시험밥']]
+});
+확인(자리새분류.자리 === 8, '없는 분류는 메뉴 맨 아래에 넣는다');
+
+var 가짜줄 = [['빵', '시험빵'], ['밥', '시험밥']];
+var 가짜시트 = {
+  넣은: [],
+  getLastRow: function () { return 5 + 가짜줄.length; },
+  getRange: function (행, 열, 행수, 열수) {
+    var 시트 = this;
+    if (행 === 'B2:K2' || (행 === 2 && 열 == null)) {
+      return { getDisplayValues: function () { return [['시험종류']]; } };
+    }
+    if (typeof 행 === 'string') {
+      return { getDisplayValues: function () { return [['시험종류']]; } };
+    }
+    return {
+      getDisplayValues: function () {
+        var 결과 = [];
+        for (var i = 0; i < 행수; i++) {
+          var 줄 = 가짜줄[행 - 6 + i] || ['', ''];
+          결과.push(열수 === 2 ? [줄[0], 줄[1]] : [줄[0], 줄[1], 줄[0]]);
+        }
+        return 결과;
+      },
+      setValues: function (값) {
+        시트.넣은.push({ 자리: 행, 값: 값[0] });
+        가짜줄.splice(행 - 6, 0, [값[0][0], 값[0][1]]);
+      }
+    };
+  },
+  insertRowsBefore: function () {},
+  insertRowsAfter: function () {}
+};
+var 추가됨 = 화면.로우읽기.입구({ 종류: '추가', 이름: '새시험빵', 분류: '빵' }, { 시트: 가짜시트, 잠금없음: true });
+확인(추가됨.됨 && 추가됨.이름 === '새시험빵' && 가짜시트.넣은[0].자리 === 7 && 가짜시트.넣은[0].값.join('|') === '빵|새시험빵|빵', '새 메뉴는 같은 분류 묶음 끝에 분류와 이름을 넣는다');
+확인(추가됨.메뉴.some(function (메뉴) { return 메뉴.이름 === '새시험빵' && 메뉴.분류 === '빵'; }), '넣은 메뉴는 다시 읽은 목록에 있다');
+var 같은메뉴 = 화면.로우읽기.입구({ 종류: '추가', 이름: '시험밥', 분류: '밥' }, { 시트: 가짜시트, 잠금없음: true });
+확인(같은메뉴.됨 === false && 같은메뉴.이유 === '같은 이름의 메뉴가 있습니다.', '같은 이름은 로우에 다시 넣지 않는다');
+var 빈분류 = 화면.로우읽기.입구({ 종류: '추가', 이름: '다른메뉴', 분류: '' }, { 시트: 가짜시트, 잠금없음: true });
+확인(빈분류.됨 === false && 빈분류.이유 === '분류를 골라 주세요.', '분류가 없으면 넣지 않는다');
+확인(입력글.indexOf("요청('로우 메뉴 추가'") >= 0 && 입력글.indexOf('분류 고르기') >= 0 && 입력글.indexOf("이름 !== '스프레드'") >= 0, '견적서에서 분류를 고르고 새 메뉴를 등록한다');
 
 if (실패) {
   console.error('실패 ' + 실패);
