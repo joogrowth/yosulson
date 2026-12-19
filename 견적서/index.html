@@ -1095,6 +1095,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (날 && 날 < 오늘) return '지난기록';
       return '최종확정';
     }
+    if (행 && 행.입금상태 === '입금') return '입금완료';
     return '미입금';
   }
   var 지난기록개월 = 3;
@@ -1417,6 +1418,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 오류칸 = document.getElementById('listErr');
       if (오류칸) 오류칸.textContent = '';
       return 요청('견적 목록').then(function (res) {
+        if (res && res.시간) console.info('목록 시간', res.시간);
         목록원본 = res.목록 || [];
         최신확인끄기();
         목록채우기();
