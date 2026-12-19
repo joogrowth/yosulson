@@ -1356,7 +1356,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       단추.addEventListener('click', function () {
         불러오는중('견적서');
         요청('견적 열기', { 내부번호: 행.내부번호 }).then(function (연) {
-          견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 빈견적().내용 });
+          견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 지시서번호: 연.지시서번호 || '', 내용: 연.내용 || 빈견적().내용 });
         }).catch(function (e2) {
           if (세션풀림(e2)) return;
           var 곳 = document.getElementById('listErr');
@@ -2811,7 +2811,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정')) 버튼.disabled = true;
+      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정' || 글 === '지시서 만들기')) 버튼.disabled = true;
       버튼.addEventListener('click', 일);
       동작.appendChild(버튼);
     }
@@ -2819,6 +2819,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!견적편집.읽기전용) {
       if (견적편집.상태 === '최종확정') {
         단추('저장', 'btn', function () { 견적저장('최종확정', true); });
+        단추('지시서 만들기', 'btn sub', 지시서묻기);
       } else {
         단추(진행중저장글(), 'btn sub', function () { 견적저장('진행중'); });
         단추('최종확정', 'btn', 확정묻기);
@@ -3382,6 +3383,107 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       저장들.forEach(function (하나) { 하나.disabled = false; });
     });
   }
+  function 지시서알림(글, 주소) {
+    var 있던 = document.getElementById('savedNote');
+    if (있던) 있던.remove();
+    var 상자 = document.createElement('p');
+    상자.id = 'savedNote';
+    상자.textContent = 글;
+    if (주소) {
+      상자.appendChild(document.createTextNode(' '));
+      var 링크 = document.createElement('a');
+      링크.href = 주소;
+      링크.target = '_blank';
+      링크.rel = 'noopener';
+      링크.textContent = '작업지시서 열기';
+      상자.appendChild(링크);
+    }
+    화면안붙이기(상자);
+  }
+  function 지시서만들기(확인함) {
+    if (저장중 || !견적편집 || !견적편집.내부번호) return;
+    저장중 = true;
+    견적금액그리기();
+    요청('지시서 만들기', { 내부번호: 견적편집.내부번호, 확인함: !!확인함 }).then(function (res) {
+      저장중 = false;
+      견적금액그리기();
+      if (res.확인필요) {
+        지시서확인(res.빈재료 || []);
+        return;
+      }
+      견적편집.지시서번호 = res.시트번호 || 견적편집.지시서번호 || '';
+      지시서알림(res.이미 ? '이미 만든 지시서가 있습니다.' : '지시서를 만들었습니다.', res.주소 || '');
+    }).catch(function (e2) {
+      저장중 = false;
+      견적금액그리기();
+      if (세션풀림(e2)) return;
+      var 곳 = document.getElementById('quoteErr');
+      if (곳) 곳.textContent = (e2 && e2.message) || '지시서를 만들지 못했습니다.';
+    });
+  }
+  function 지시서확인(빈재료) {
+    if (document.getElementById('confirmCard')) return;
+    var 카드 = document.createElement('section');
+    카드.id = 'confirmCard';
+    var 문장 = document.createElement('p');
+    문장.textContent = '재료가 비어 있는 메뉴가 있습니다: ' + 빈재료.join(', ') + '. 그래도 만들까요?';
+    var 줄 = document.createElement('div');
+    줄.className = 'btns';
+    var 만들기 = document.createElement('button');
+    만들기.type = 'button';
+    만들기.className = 'btn';
+    만들기.textContent = '만들기';
+    만들기.addEventListener('click', function () {
+      카드.remove();
+      지시서만들기(true);
+    });
+    var 취소 = document.createElement('button');
+    취소.type = 'button';
+    취소.className = 'btn sub';
+    취소.textContent = '취소';
+    취소.addEventListener('click', function () { 카드.remove(); });
+    줄.appendChild(만들기);
+    줄.appendChild(취소);
+    카드.appendChild(문장);
+    카드.appendChild(줄);
+    화면안붙이기(카드);
+  }
+  function 지시서묻기() {
+    if (저장중 || document.getElementById('confirmCard')) return;
+    if (견적편집 && 견적편집.지시서번호) {
+      지시서만들기(false);
+      return;
+    }
+    var 카드 = document.createElement('section');
+    카드.id = 'confirmCard';
+    var 문장 = document.createElement('p');
+    문장.textContent = '기본양식을 복사해 작업지시서 탭을 만듭니다. 인원 스케줄과 출발시간은 비워 둡니다. 만들까요?';
+    var 줄 = document.createElement('div');
+    줄.className = 'btns';
+    var 만들기 = document.createElement('button');
+    만들기.type = 'button';
+    만들기.className = 'btn';
+    만들기.textContent = '만들기';
+    만들기.addEventListener('click', function () {
+      문장.textContent = '지시서를 만드는 중입니다. 이 창을 닫지 말고 기다려 주세요.';
+      줄.remove();
+      견적저장('최종확정', false).then(function (저장) {
+        if (카드.parentNode) 카드.remove();
+        if (!저장 || 저장.실패) return;
+        지시서만들기(false);
+      });
+    });
+    var 취소 = document.createElement('button');
+    취소.type = 'button';
+    취소.className = 'btn sub';
+    취소.textContent = '취소';
+    취소.addEventListener('click', function () { 카드.remove(); });
+    줄.appendChild(만들기);
+    줄.appendChild(취소);
+    카드.appendChild(문장);
+    카드.appendChild(줄);
+    화면안붙이기(카드);
+  }
   function 확정묻기() {
     if (저장중 || document.getElementById('confirmCard')) return;
     var 카드 = document.createElement('section');
@@ -3487,7 +3589,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       견적편집.상태 = res.상태;
       견적편집.읽기전용 = false;
       return 요청('견적 열기', { 내부번호: res.내부번호 }).then(function (연) {
-        견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호 || res.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 내용: 연.내용 || 견적편집.내용 }, true);
+        견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호 || res.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 지시서번호: 연.지시서번호 || '', 내용: 연.내용 || 견적편집.내용 }, true);
         if (확정동작) 확정알림(res);
         else 저장알림(res.견적번호 || 연.견적번호);
         return res;

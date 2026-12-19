@@ -1,0 +1,437 @@
+/**
+ * 작업지시서 탭 만들기 블록
+ *
+ * 입구는 지시서.입구 하나다.
+ * 기본양식만 복사하고, 인원 스케줄과 출발시간은 읽지도 쓰지도 않는다.
+ * 다른 주문 탭은 고치지 않는다.
+ */
+var 지시서 = (function () {
+  var 파일번호 = '1Ttv3dcO4qNnFIQ952MTY4aYlL0PoydX8B43eMBkiMyM';
+  var 기본이름 = '기본양식';
+  var 시트주소 = 'https://docs.google.com/spreadsheets/d/' + 파일번호 + '/edit';
+  var 요일 = ['일', '월', '화', '수', '목', '금', '토'];
+  var 분류순서 = ['빵', '밥', '국', '죽', '요리', '핑거', '안주', '샐러드', '사이드', '디저트', '과일', '음료', '서비스'];
+  var 메뉴표 = [
+    ['빵', '햄치즈 CW', '햄치즈 크로와상 샌드위치'],
+    ['빵', '에그마요 CW', '에그마요 크로와상 샌드위치'],
+    ['빵', '새우스크램블 CW', '새우스크램블 크로와상 샌드위치'],
+    ['빵', '게살마요 CW', '게살마요 크로와상 샌드위치'],
+    ['빵', '치킨 CW', '치킨 크로와상 샌드위치'],
+    ['빵', '잠봉 cw', '잠봉 크로와상 샌드위치'],
+    ['빵', '베이컨 에그 CW', '베이컨 에그 크로와상 샌드위치'],
+    ['빵', '양파 새우 사워도우 SW', '양파 새우 사워도우 샌드위치'],
+    ['빵', '에그마요 SW', '에그마요 샌드위치'],
+    ['빵', '당근클럽 SW', '당근클럽 샌드위치'],
+    ['빵', '당근 라즈베리 SW', '당근 라즈베리 샌드위치'],
+    ['빵', '닭가슴 클럽 SW', '닭가슴 클럽 샌드위치'],
+    ['빵', '치킨 클럽 SW', '치킨 클럽 샌드위치'],
+    ['빵', '오픈 클럽 SW', '오픈 클럽 샌드위치'],
+    ['빵', '치아바타 오픈 SW', '치아바타 오픈 샌드위치'],
+    ['샐러드', '해물숙주 SL', '해물숙주 샐러드'],
+    ['샐러드', '감자 라즈베리 SL', '감자 라즈베리 샐러드'],
+    ['샐러드', '콥 SL', '콥 샐러드'],
+    ['샐러드', '치킨 SL', '치킨 샐러드'],
+    ['샐러드', '시트러스 SL', '시트러스 샐러드'],
+    ['샐러드', '칙피콩 SL', '칙피콩 샐러드'],
+    ['샐러드', '훈제연어 SL', '훈제연어 샐러드'],
+    ['샐러드', '카프레제 SL', '카프레제 샐러드'],
+    ['샐러드', '참나물 불고기 SL', '참나물 불고기 샐러드'],
+    ['샐러드', '해물냉우동 SL', '해물냉우동 샐러드'],
+    ['샐러드', '닭가슴살 SL', '닭가슴살 샐러드'],
+    ['샐러드', '아보카도 닭가슴살 SL', '아보카도 닭가슴살 샐러드'],
+    ['샐러드', '포테이토 SL', '포테이토 샐러드'],
+    ['샐러드', '두부버섯 SL', '두부버섯 샐러드'],
+    ['샐러드', '그릴새우 SL', '그릴새우 샐러드']
+  ];
+  var 종류표 = [
+    ['원형도시락', '원형우드'],
+    ['원형우드도시락', '원형우드']
+  ];
+
+  function 글(값) {
+    return 값 == null ? '' : String(값);
+  }
+
+  function 칸글(값) {
+    return 글(값).replace(/[\r\n]+/g, ' ').replace(/ +/g, ' ').trim();
+  }
+
+  function 날짜조각(행사일) {
+    var 값 = 글(행사일).trim();
+    var 해 = 값.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (해) return { 해: Number(해[1]), 월: Number(해[2]), 일: Number(해[3]) };
+    var 점 = 값.match(/^(\d{2})\.(\d{1,2})\.(\d{1,2})$/);
+    if (점) return { 해: 2000 + Number(점[1]), 월: Number(점[2]), 일: Number(점[3]) };
+    return null;
+  }
+
+  function 날짜글(행사일) {
+    var 조각 = 날짜조각(행사일);
+    if (!조각) return '';
+    var 때 = new Date(Date.UTC(조각.해, 조각.월 - 1, 조각.일));
+    if (때.getUTCFullYear() !== 조각.해 || 때.getUTCMonth() !== 조각.월 - 1 || 때.getUTCDate() !== 조각.일) return '';
+    var 두자리 = function (n) { return (n < 10 ? '0' : '') + n; };
+    return String(조각.해).slice(-2) + '.' + 두자리(조각.월) + '.' + 두자리(조각.일) + '(' + 요일[때.getUTCDay()] + ')';
+  }
+
+  function 탭이름(행사일, 고객) {
+    var 앞 = 날짜글(행사일);
+    var 이름 = 글(고객).replace(/[\\/?*\[\]:]/g, '').replace(/\s+/g, ' ').trim();
+    if (!앞 || !이름) return '';
+    return (앞 + 이름).slice(0, 100);
+  }
+
+  function 시간글(값) {
+    var 글값 = 글(값).trim();
+    var 맞음 = 글값.match(/^(\d{1,2}):(\d{2})$/);
+    if (!맞음) return 글값;
+    var 시 = Number(맞음[1]);
+    var 분 = Number(맞음[2]);
+    if (시 > 23 || 분 > 59) return 글값;
+    return (시 < 10 ? '0' : '') + 시 + ':' + 맞음[2];
+  }
+
+  function 행사시간글(머리) {
+    var 시작 = 시간글(머리 && 머리.행사시간시작);
+    var 끝 = 시간글(머리 && 머리.행사시간끝);
+    if (시작 && 끝) return 시작 + ' ~ ' + 끝;
+    return 시작 || 끝 || '';
+  }
+
+  function 분류키(분류) {
+    var 값 = 칸글(분류);
+    if (값 === '핑거푸드' || 값 === '핑거') return '핑거';
+    if (값 === '스프레드') return '사이드';
+    if (값 === '이유식') return '서비스';
+    return 값;
+  }
+
+  function 분류자리(분류) {
+    var 자리 = 분류순서.indexOf(분류키(분류));
+    return 자리 < 0 ? 분류순서.length : 자리;
+  }
+
+  function 로우이름(분류, 이름) {
+    var 찾는 = 칸글(이름);
+    var 분류값 = 칸글(분류);
+    var i;
+    for (i = 0; i < 메뉴표.length; i++) {
+      if (메뉴표[i][0] !== 분류값) continue;
+      if (메뉴표[i][1].toLowerCase() === 찾는.toLowerCase() || 메뉴표[i][2] === 찾는) return 메뉴표[i][1];
+    }
+    return 찾는;
+  }
+
+  function 종류이름(종류, 종류행) {
+    var 값 = 칸글(종류);
+    var i;
+    for (i = 0; i < 종류표.length; i++) {
+      if (종류표[i][0] === 값) 값 = 종류표[i][1];
+    }
+    var 행 = 종류행 || [];
+    for (i = 0; i < 행.length; i++) {
+      if (칸글(행[i]) === 값) return 글(행[i]);
+    }
+    return 값;
+  }
+
+  function 왼쪽글(품목) {
+    var 줄 = [];
+    var 종류 = 칸글(품목 && 품목.종류);
+    var 부연 = 글(품목 && 품목.부연).trim();
+    var 수량 = 칸글(품목 && 품목.수량);
+    if (종류) 줄.push(종류);
+    if (부연) 줄.push(부연);
+    if (수량) 줄.push(수량);
+    return 줄.join('\n');
+  }
+
+  function 메뉴모으기(품목) {
+    var 목록 = [];
+    (품목 && 품목.제품구성 || []).forEach(function (메뉴, 순서) {
+      if (!메뉴 || !칸글(메뉴.이름)) return;
+      목록.push({
+        분류: 칸글(메뉴.분류),
+        이름: 로우이름(메뉴.분류, 메뉴.이름),
+        보이는이름: 칸글(메뉴.이름),
+        개수: 칸글(메뉴.개수),
+        순서: 순서
+      });
+    });
+    목록.sort(function (가, 나) {
+      var 차 = 분류자리(가.분류) - 분류자리(나.분류);
+      if (차) return 차;
+      return 가.순서 - 나.순서;
+    });
+    return 목록;
+  }
+
+  function 계획(내용, 종류행) {
+    var 머리 = (내용 && 내용.머리) || {};
+    var 날짜 = 날짜글(머리.행사일자);
+    var 고객 = 칸글(머리.고객명);
+    var 이름 = 탭이름(머리.행사일자, 고객);
+    if (!날짜) return { 됨: false, 이유: '행사일이 없어 지시서를 만들 수 없습니다.' };
+    if (!고객) return { 됨: false, 이유: '고객명이 없어 지시서를 만들 수 없습니다.' };
+    var 품목 = 내용.품목 || [];
+    var 표 = [];
+    var 빠진 = [];
+    var i;
+    for (i = 0; i < 품목.length; i++) {
+      var 메뉴 = 메뉴모으기(품목[i]);
+      if (!메뉴.length && !칸글(품목[i] && 품목[i].종류) && !칸글(품목[i] && 품목[i].수량)) continue;
+      표.push({ 왼쪽: 왼쪽글(품목[i]), 메뉴: 메뉴 });
+    }
+    if (!표.length) return { 됨: false, 이유: '메뉴가 없어 지시서를 만들 수 없습니다.' };
+    var 첫종류 = '';
+    for (i = 0; i < 품목.length; i++) {
+      if (칸글(품목[i] && 품목[i].종류)) {
+        첫종류 = 품목[i].종류;
+        break;
+      }
+    }
+    if (!첫종류) 첫종류 = 머리.행사유형;
+    return {
+      됨: true,
+      탭이름: 이름,
+      날짜: 날짜,
+      고객: 고객,
+      종류: 종류이름(첫종류, 종류행),
+      도착시간: 시간글(머리.도착시간),
+      행사시간: 행사시간글(머리),
+      장소: 글(머리.행사장소).trim(),
+      연락처: 칸글(머리.연락처),
+      기물: 글(내용.아래글).trim(),
+      표: 표,
+      빠진: 빠진
+    };
+  }
+
+  function 주소(시트번호) {
+    return 시트주소 + '#gid=' + 시트번호;
+  }
+
+  function 책열기(의존) {
+    if (의존 && 의존.책) return 의존.책;
+    return SpreadsheetApp.openById(파일번호);
+  }
+
+  function 로우탭(책) {
+    return 책.getSheetByName('*로우') || 책.getSheetByName('로우');
+  }
+
+  function 로우읽기값(책) {
+    var 시트 = 로우탭(책);
+    if (!시트) throw new Error('로우 시트를 찾지 못했습니다.');
+    var 끝 = Math.max(시트.getLastRow(), 6);
+    var 행 = 끝 < 6 ? [] : 시트.getRange(6, 2, 끝 - 5, 5).getDisplayValues();
+    var 메뉴 = [];
+    var i;
+    for (i = 0; i < 행.length; i++) {
+      var 이름 = 칸글(행[i][1]);
+      if (!이름) continue;
+      메뉴.push({
+        분류: 칸글(행[i][0]),
+        이름: 이름,
+        전처리: 칸글(행[i][3]),
+        제작: 칸글(행[i][4])
+      });
+    }
+    return {
+      종류행: 시트.getRange(2, 2, 1, 10).getValues()[0],
+      메뉴: 메뉴
+    };
+  }
+
+  function 메뉴찾기(목록, 이름) {
+    var i;
+    for (i = 0; i < 목록.length; i++) {
+      if (목록[i].이름 === 이름 || 목록[i].이름.toLowerCase() === String(이름).toLowerCase()) return 목록[i];
+    }
+    return null;
+  }
+
+  function 검사(계획값, 로우) {
+    var 없음 = [];
+    var 빈재료 = [];
+    var 본없음 = {};
+    var 본빈 = {};
+    계획값.표.forEach(function (표) {
+      표.메뉴.forEach(function (메뉴) {
+        var 찾음 = 메뉴찾기(로우.메뉴, 메뉴.이름);
+        if (!찾음) {
+          if (!본없음[메뉴.보이는이름]) {
+            본없음[메뉴.보이는이름] = true;
+            없음.push(메뉴.보이는이름);
+          }
+          return;
+        }
+        메뉴.이름 = 찾음.이름;
+        if (!찾음.전처리 && !찾음.제작 && !본빈[찾음.이름]) {
+          본빈[찾음.이름] = true;
+          빈재료.push(찾음.이름);
+        }
+      });
+    });
+    return { 없음: 없음, 빈재료: 빈재료 };
+  }
+
+  function 시트번호로찾기(책, 번호) {
+    var 찾을 = String(번호 || '');
+    if (!찾을) return null;
+    var 시트들 = 책.getSheets();
+    var i;
+    for (i = 0; i < 시트들.length; i++) {
+      if (String(시트들[i].getSheetId()) === 찾을) return 시트들[i];
+    }
+    return null;
+  }
+
+  function 칸쓰기(시트, 주소글, 값, 서식) {
+    var 칸 = 시트.getRange(주소글);
+    if (서식) 칸.setNumberFormat(서식);
+    칸.setValue(값 == null ? '' : 값);
+  }
+
+  function 메뉴머리찾기(시트) {
+    var 끝 = Math.min(시트.getLastRow(), 40);
+    var r;
+    for (r = 1; r <= 끝; r++) {
+      if (칸글(시트.getRange(r, 2).getDisplayValue()) === '전체인분') return r;
+    }
+    return 0;
+  }
+
+  function 기물줄찾기(시트, 머리줄) {
+    var 끝 = Math.min(시트.getLastRow(), 머리줄 + 40);
+    var r;
+    for (r = 머리줄 + 1; r <= 끝; r++) {
+      var 수식 = 글(시트.getRange(r, 2).getFormula());
+      if (수식.indexOf('HLOOKUP') >= 0) return r;
+    }
+    return 0;
+  }
+
+  function 기본양식확인(시트) {
+    if (칸글(시트.getRange('B4').getDisplayValue()) !== '출발시간') return false;
+    if (칸글(시트.getRange('H4').getDisplayValue()) !== '도착시간') return false;
+    if (칸글(시트.getRange('B5').getDisplayValue()) !== '연락처') return false;
+    if (칸글(시트.getRange('H5').getDisplayValue()) !== '행사시간') return false;
+    if (칸글(시트.getRange('B6').getDisplayValue()) !== '행사장소') return false;
+    if (메뉴머리찾기(시트) < 1) return false;
+    if (칸글(시트.getRange('B2').getDisplayValue()) || 칸글(시트.getRange('E2').getDisplayValue())) return false;
+    return true;
+  }
+
+  function 메뉴줄맞추기(시트, 머리줄, 필요) {
+    var 기물 = 기물줄찾기(시트, 머리줄);
+    if (!기물) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
+    var 첫 = 머리줄 + 1;
+    var 지금 = 기물 - 첫;
+    if (필요 > 지금) {
+      var 추가 = 필요 - 지금;
+      var 본 = 첫 + 지금 - 1;
+      시트.insertRowsAfter(본, 추가);
+      시트.getRange(본, 3, 1, 11).copyTo(시트.getRange(본 + 1, 3, 추가, 11));
+      var r;
+      for (r = 1; r <= 추가; r++) 시트.setRowHeight(본 + r, 시트.getRowHeight(본));
+      시트.getRange(첫, 2, 지금, 1).breakApart();
+      시트.getRange(첫, 2, 필요, 1).merge();
+      기물 += 추가;
+    }
+    return { 첫: 첫, 기물: 기물, 줄수: Math.max(지금, 필요) };
+  }
+
+  function 표채우기(시트, 머리줄, 표) {
+    var 자리 = 메뉴줄맞추기(시트, 머리줄, Math.max(표.메뉴.length, 1));
+    칸쓰기(시트, 'B' + 자리.첫, 표.왼쪽, '@');
+    var i;
+    for (i = 0; i < 자리.줄수; i++) {
+      var 메뉴 = 표.메뉴[i];
+      칸쓰기(시트, 'C' + (자리.첫 + i), 메뉴 ? 메뉴.개수 : '', '@');
+      칸쓰기(시트, 'E' + (자리.첫 + i), 메뉴 ? 메뉴.이름 : '', '@');
+    }
+    return 자리.기물;
+  }
+
+  function 표더하기(시트, 기물줄) {
+    var 머리 = 메뉴머리찾기(시트);
+    var 첫 = 머리 + 1;
+    var 줄수 = 기물줄 - 첫;
+    시트.insertRowsBefore(기물줄, 줄수 + 1);
+    시트.getRange(머리, 1, 줄수 + 1, 13).copyTo(시트.getRange(기물줄, 1, 줄수 + 1, 13));
+    return 기물줄;
+  }
+
+  function 채우기(시트, 계획값) {
+    칸쓰기(시트, 'B2', 계획값.날짜, '@');
+    칸쓰기(시트, 'E2', 계획값.고객, '@');
+    if (계획값.종류) 칸쓰기(시트, 'J2', 계획값.종류, '@');
+    칸쓰기(시트, 'J4', 계획값.도착시간, 'h:mm');
+    칸쓰기(시트, 'D5', 계획값.연락처, '@');
+    칸쓰기(시트, 'J5', 계획값.행사시간, '@');
+    칸쓰기(시트, 'D6', 계획값.장소, '@');
+    var 머리 = 메뉴머리찾기(시트);
+    var 기물 = 표채우기(시트, 머리, 계획값.표[0]);
+    var i;
+    for (i = 1; i < 계획값.표.length; i++) {
+      머리 = 표더하기(시트, 기물);
+      기물 = 표채우기(시트, 머리, 계획값.표[i]);
+    }
+    기물 = 기물줄찾기(시트, 메뉴머리찾기(시트));
+    if (계획값.기물) 칸쓰기(시트, 'G' + 기물, 계획값.기물, '@');
+  }
+
+  function 만들기(요청, 의존) {
+    의존 = 의존 || {};
+    var 책 = 책열기(의존);
+    var 저장번호 = 글(요청.시트번호).trim();
+    if (저장번호) {
+      var 있는시트 = 시트번호로찾기(책, 저장번호);
+      if (있는시트) {
+        return { 됨: true, 이미: true, 시트번호: String(있는시트.getSheetId()), 탭이름: 있는시트.getName(), 주소: 주소(있는시트.getSheetId()) };
+      }
+    }
+    var 로우 = 의존.로우 || 로우읽기값(책);
+    var 계획값 = 계획(요청.내용, 로우.종류행);
+    if (!계획값.됨) return 계획값;
+    var 결과검사 = 검사(계획값, 로우);
+    if (결과검사.없음.length) {
+      return { 됨: false, 이유: '로우에 없는 메뉴가 있습니다: ' + 결과검사.없음.join(', ') };
+    }
+    if (결과검사.빈재료.length && !요청.확인함) {
+      return { 됨: true, 확인필요: true, 빈재료: 결과검사.빈재료 };
+    }
+    if (책.getSheetByName(계획값.탭이름)) {
+      return { 됨: false, 이유: '같은 이름의 작업지시서 탭이 이미 있습니다.' };
+    }
+    var 기본 = 책.getSheetByName(기본이름);
+    if (!기본) return { 됨: false, 이유: '기본양식 탭을 찾지 못했습니다.' };
+    if (!기본양식확인(기본)) return { 됨: false, 이유: '기본양식이 비어 있지 않거나 모양이 다릅니다.' };
+    var 복사 = 기본.copyTo(책);
+    try {
+      복사.setName(계획값.탭이름);
+      채우기(복사, 계획값);
+      if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.flush) SpreadsheetApp.flush();
+    } catch (오류) {
+      책.deleteSheet(복사);
+      return { 됨: false, 이유: '지시서를 만들지 못했습니다. 다시 눌러 주세요.' };
+    }
+    return {
+      됨: true,
+      시트번호: String(복사.getSheetId()),
+      탭이름: 계획값.탭이름,
+      주소: 주소(복사.getSheetId()),
+      빈재료: 결과검사.빈재료
+    };
+  }
+
+  function 입구(요청, 의존) {
+    요청 = 요청 || {};
+    if (요청.종류 === '계획') return 계획(요청.내용, 요청.종류행);
+    if (요청.종류 === '만들기') return 만들기(요청, 의존 || {});
+    return { 됨: false, 이유: '입력' };
+  }
+
+  return { 입구: 입구, 날짜글: 날짜글, 탭이름: 탭이름, 파일번호: 파일번호 };
+})();

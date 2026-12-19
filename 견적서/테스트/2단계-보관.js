@@ -679,7 +679,7 @@ var 지우기함수 = 화면글.slice(화면글.indexOf("getElementById('quoteDa
 확인(지우기함수.indexOf("getElementById('quoteFind').value = ''") >= 0 && 지우기함수.indexOf("getElementById('quoteDay').value = ''") >= 0 && 지우기함수.indexOf('목록채우기();') >= 0 && 지우기함수.indexOf('목록필터') < 0 && 지우기함수.indexOf('quoteKind') < 0, '지우기는 이름·전화번호와 행사일을 함께 비우고 목록을 다시 그린다');
 확인(화면글.indexOf('.pill.unpaid{background:#FCEBEB;color:#791F1F}') >= 0 && 화면글.indexOf('.pill.paid{background:#FAEEDA;color:#633806}') >= 0 && 화면글.indexOf('.pill.confirmed{background:#EAF3DE;color:#27500A}') >= 0, '상태 알약 색이 지정 값이다');
 확인(화면글.indexOf("console.info('목록 시간', res.시간)") >= 0, '목록 시간은 화면에 보이지 않고 기록만 남긴다');
-확인(보관기.보관.견적칸.length === 16 && 보관기.보관.견적칸[15] === '입금상태', '견적서 표는 16칸이고 마지막이 입금상태다');
+확인(보관기.보관.견적칸.length === 17 && 보관기.보관.견적칸[15] === '입금상태' && 보관기.보관.견적칸[16] === '지시서번호', '견적서 표는 17칸이고 입금상태 다음이 지시서번호다');
 
 var 입금표 = 가짜표();
 var 입금본 = 내용('2026-12-24');
