@@ -536,6 +536,9 @@ var 지난 = 목록도구.목록정렬([{ 행사일자: '2026-12-01' }, { 행사
 확인(화면글.indexOf('id="backList"') >= 0 && 화면글.indexOf("단추('목록'") < 0, '입력 화면은 위쪽 목록으로 돌아가고 아래 목록 단추는 없다');
 확인(화면글.indexOf('placeholder="이름으로 검색"') >= 0 && 화면글.indexOf('+ 새 견적서') >= 0 && 화면글.indexOf('새로고침') >= 0, '목록에 새 견적서, 새로고침, 이름 검색이 있다');
 확인(화면글.indexOf('.pill.unpaid{background:#FCEBEB;color:#791F1F}') >= 0 && 화면글.indexOf('.pill.confirmed{background:#EAF3DE;color:#27500A}') >= 0, '상태 알약 색이 지정 값이다');
+확인(화면글.indexOf('.chipbtn.unpaid{background:#FCEBEB;border-color:#F09595;color:#791F1F}') >= 0 && 화면글.indexOf('.chipbtn.past{background:#EFEFEF;border-color:#B3B3B3;color:#444444}') >= 0, '건수 단추는 선택 전에도 연한 바탕이다');
+확인(화면글.indexOf('.chipbtn.paid[aria-pressed="true"]{background:#BA7517;border-color:#BA7517}') >= 0 && 화면글.indexOf('.chipbtn[aria-pressed="true"]{color:#fff;font-weight:500}') >= 0, '선택된 건수 단추는 진한 색과 굵기 500이다');
+확인(화면글.indexOf('#newQuote{background:var(--card);color:var(--accent);border:1.5px solid var(--accent)}') >= 0, '새 견적서 단추는 투명 바탕과 진한 테두리다');
 
 if (실패) {
   console.error(실패 + ' failed');
