@@ -170,6 +170,7 @@ function 들어온사람(의존, 토큰) {
 function 처리(req, 의존) {
   req = req || {};
   의존 = 의존 || {};
+  var 받은때 = Date.now();
   관리자준비(의존);
   var action = String(req.action || '');
   if (action === '로그인') return 로그인처리(req, 의존);
@@ -218,7 +219,7 @@ function 처리(req, 의존) {
   if (action === '로우 메뉴') return 로우메뉴처리(사람기록, 의존, 입장);
   if (action === '도장') return 도장처리(사람기록, 의존, 입장);
   if (action === '견적 파일') return 견적파일처리(사람기록, req, 의존, 입장);
-  if (action.indexOf('견적 ') === 0) return 견적처리(action, req, 사람기록, 의존, 입장);
+  if (action.indexOf('견적 ') === 0) return 견적처리(action, req, 사람기록, 의존, 입장, 받은때);
   return 실패응답('bad', '알 수 없는 요청입니다.');
 }
 
@@ -315,14 +316,92 @@ function 견적파일처리(사람기록, req, 의존, 입장) {
   };
 }
 
-function 견적처리(action, req, 사람기록, 의존, 입장) {
+var 목록기억초 = 300;
+var 목록기억열쇠 = '견적서_목록';
+var 목록기억한도 = 90000;
+
+function 목록기억칸() {
+  try {
+    if (typeof CacheService === 'undefined' || !CacheService.getScriptCache) return null;
+    return CacheService.getScriptCache();
+  } catch (e) {
+    return null;
+  }
+}
+
+function 목록기억지우기() {
+  var 칸 = 목록기억칸();
+  if (!칸) return;
+  try { 칸.remove(목록기억열쇠); } catch (e) { /* 기억 지우기 실패는 다음 읽기로 넘긴다 */ }
+}
+
+function 목록기억읽기() {
+  var 칸 = 목록기억칸();
+  if (!칸) return null;
+  try {
+    var 글 = 칸.get(목록기억열쇠);
+    if (!글) return null;
+    var 값 = JSON.parse(글);
+    if (!값 || Object.prototype.toString.call(값.목록) !== '[object Array]') return null;
+    return 값.목록;
+  } catch (e) {
+    return null;
+  }
+}
+
+function 목록기억쓰기(목록) {
+  var 칸 = 목록기억칸();
+  if (!칸) return;
+  try {
+    var 글 = JSON.stringify({ 목록: 목록 || [] });
+    if (글.length > 목록기억한도) return;
+    칸.put(목록기억열쇠, 글, 목록기억초);
+  } catch (e) { /* 기억이 안 되면 다음에도 시트를 읽는다 */ }
+}
+
+function 읽기재기(저장, 기록) {
+  return {
+    잠그기: 저장.잠그기,
+    읽기: function (탭) {
+      var 때 = Date.now();
+      var 값 = 저장.읽기(탭);
+      기록.읽기ms += Date.now() - 때;
+      return 값;
+    },
+    붙이기: 저장.붙이기,
+    행고치기: 저장.행고치기,
+    칸고치기: 저장.칸고치기,
+    지금: 저장.지금,
+    새키: 저장.새키
+  };
+}
+
+function 견적처리(action, req, 사람기록, 의존, 입장, 받은때) {
+  var 시작 = 받은때 || Date.now();
   var 허용 = 권한.입구({ 종류: '화면', 사람: 사람기록, 화면: '금액이 있는 견적서 화면' });
   if (!허용.허용) return 실패응답('forbidden', '이 화면을 볼 권한이 없습니다. 관리자에게 알려 주세요.');
+  var 확인끝 = Date.now();
   if (typeof 보관 === 'undefined') return 실패응답('error', '요청을 처리하지 못했습니다.');
   var 저장 = 견적저장소(의존);
   if (!저장) return 실패응답('error', '보관함을 열지 못했습니다. 관리자에게 알려 주세요.');
   var 종류 = { '견적 목록': '목록', '견적 열기': '열기', '견적 저장': '저장', '견적 이력': '이력보기', '견적 되돌리기': '되돌리기', '견적 보냄': '보냄' }[action];
   if (!종류) return 실패응답('bad', '알 수 없는 요청입니다.');
+  if (종류 === '목록') {
+    var 읽기시작 = Date.now();
+    var 기억목록 = 목록기억읽기();
+    var 읽기끝 = Date.now();
+    if (기억목록) {
+      return {
+        ok: true,
+        됨: true,
+        목록: 기억목록,
+        시간: { 기억사용: true, 확인ms: 확인끝 - 시작, 읽기ms: 읽기끝 - 읽기시작, 정리ms: 0, 합계ms: Date.now() - 시작 },
+        토큰: 토큰다시(사람기록.이름, 의존, 입장.만료, 입장.표식)
+      };
+    }
+  }
+  var 읽기록 = { 읽기ms: 0 };
+  var 정리시작 = Date.now();
   var 결과 = 보관.입구({
     종류: 종류,
     내부번호: req.내부번호,
@@ -330,8 +409,24 @@ function 견적처리(action, req, 사람기록, 의존, 입장) {
     상태: req.상태,
     내용: req.내용,
     사람이름: 사람기록.이름
-  }, 저장);
-  if (!결과.됨) return 견적이유(결과.이유);
+  }, 종류 === '목록' ? 읽기재기(저장, 읽기록) : 저장);
+  var 정리끝 = Date.now();
+  if (!결과.됨) {
+    if (종류 === '저장' || 종류 === '되돌리기' || 종류 === '보냄' || 종류 === '목록') 목록기억지우기();
+    return 견적이유(결과.이유);
+  }
+  if (종류 === '저장' || 종류 === '되돌리기' || 종류 === '보냄') 목록기억지우기();
+  if (종류 === '목록') {
+    목록기억지우기();
+    목록기억쓰기(결과.목록);
+    결과.시간 = {
+      기억사용: false,
+      확인ms: 확인끝 - 시작,
+      읽기ms: 읽기록.읽기ms,
+      정리ms: Math.max(0, (정리끝 - 정리시작) - 읽기록.읽기ms),
+      합계ms: Date.now() - 시작
+    };
+  }
   if (typeof 견적시트 !== 'undefined') {
     var 옮김 = 견적시트.입구({
       종류: '확정',
