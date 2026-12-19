@@ -290,7 +290,10 @@ body:has(.wrap.quote){background:#f6f2ec}
 .miss{margin:0;color:#d9607c;font-size:12px;font-weight:700}
 .newmenu{display:flex;flex-direction:column;gap:8px;min-width:0}
 .newmenu[hidden]{display:none}
-.newmenu input,.newmenu select,.newmenu button{width:100%}
+.newmenu-row{display:flex;gap:8px;align-items:center;min-width:0}
+.newmenu-row select{flex:0 0 7.6rem;width:7.6rem}
+.newmenu-row input{flex:1;width:auto;min-width:0}
+.newmenu button{width:100%}
 .menuadd{align-self:flex-start}
 @media (min-width:768px){
   .catgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
@@ -302,6 +305,13 @@ body:has(.wrap.quote){background:#f6f2ec}
   position:fixed;left:0;right:0;bottom:0;width:100%;z-index:20;box-sizing:border-box;
   background:var(--card);border-top:1px solid var(--line);
   padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+}
+@media (min-width:768px){
+  .dock{
+    left:50%;right:auto;width:min(720px, calc(100% - 32px));
+    transform:translateX(-50%);
+    border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;
+  }
 }
 .dock-sum{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;gap:4px 8px;min-width:0}
 .dock-sub{margin:0;font-size:12px;line-height:1.3;color:var(--muted);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -360,11 +370,8 @@ body:has(.wrap.quote){background:#f6f2ec}
   background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
   display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(27,36,48,.16);
 }
-.dock-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;min-width:0}
-@media (min-width:768px){
-  .dock-actions{grid-template-columns:1fr 1.15fr 1fr 0.8fr}
-}
-.dock-actions .btn{min-width:0;white-space:nowrap;height:48px;font-size:15px;padding:0 6px}
+.dock-actions{display:flex;gap:8px;min-width:0}
+.dock-actions .btn{flex:1 1 0;min-width:0;white-space:nowrap;height:48px;font-size:15px;padding:0 6px}
 #quoteList{display:flex;flex-direction:column;gap:8px;min-width:0}
 #quoteList .btn{width:100%;height:auto;min-height:48px;white-space:normal;text-align:left;line-height:1.35}
 .quote .btns{flex-wrap:wrap;min-width:0}
@@ -2284,6 +2291,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         var 등록상자 = document.createElement('div');
         등록상자.className = 'newmenu';
         등록상자.hidden = true;
+        var 등록줄 = document.createElement('div');
+        등록줄.className = 'newmenu-row';
         var 등록이름 = document.createElement('input');
         등록이름.type = 'text';
         등록이름.setAttribute('aria-label', '새 메뉴 이름');
@@ -2294,8 +2303,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         등록단추.type = 'button';
         등록단추.className = 'btn sub';
         등록단추.textContent = '등록';
-        등록상자.appendChild(등록이름);
-        등록상자.appendChild(등록분류);
+        등록줄.appendChild(등록분류);
+        등록줄.appendChild(등록이름);
+        등록상자.appendChild(등록줄);
         등록상자.appendChild(등록단추);
         var 중복알림 = document.createElement('p');
         중복알림.className = 'miss';
@@ -2401,7 +2411,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           등록분류.textContent = '';
           var 빈칸 = document.createElement('option');
           빈칸.value = '';
-          빈칸.textContent = '분류 고르기';
+          빈칸.textContent = '분류';
           등록분류.appendChild(빈칸);
           등록분류줄().forEach(function (이름) {
             var 항 = document.createElement('option');
