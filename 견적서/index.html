@@ -78,16 +78,16 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .btn:disabled{opacity:.55;cursor:default}
 .btn.sub{background:transparent;color:var(--fg);border:1px solid var(--line)}
 .countgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.chipbtn{font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);min-height:44px;font-weight:400}
+.chipbtn{font-size:14px;padding:6px 12px;border-radius:999px;border:2.5px solid var(--line);background:var(--card);min-height:44px;font-weight:400;box-sizing:border-box}
 .chipbtn.unpaid{background:#FCEBEB;border-color:#F09595;color:#791F1F}
 .chipbtn.paid{background:#FAEEDA;border-color:#EF9F27;color:#633806}
 .chipbtn.confirmed{background:#EAF3DE;border-color:#97C459;color:#27500A}
 .chipbtn.past{background:#EFEFEF;border-color:#B3B3B3;color:#444444}
-.chipbtn[aria-pressed="true"]{color:#fff;font-weight:500}
-.chipbtn.unpaid[aria-pressed="true"]{background:#E24B4A;border-color:#E24B4A}
-.chipbtn.paid[aria-pressed="true"]{background:#BA7517;border-color:#BA7517}
-.chipbtn.confirmed[aria-pressed="true"]{background:#639922;border-color:#639922}
-.chipbtn.past[aria-pressed="true"]{background:#5E5E5E;border-color:#5E5E5E}
+.chipbtn[aria-pressed="true"]{font-weight:500}
+.chipbtn.unpaid[aria-pressed="true"]{border-color:#E24B4A}
+.chipbtn.paid[aria-pressed="true"]{border-color:#BA7517}
+.chipbtn.confirmed[aria-pressed="true"]{border-color:#639922}
+.chipbtn.past[aria-pressed="true"]{border-color:#5E5E5E}
 .listtools{display:flex;gap:8px}
 .listtools .btn{flex:1}
 #newQuote{background:var(--card);color:var(--accent);border:1.5px solid var(--accent)}
