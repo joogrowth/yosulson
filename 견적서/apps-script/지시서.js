@@ -312,11 +312,19 @@ var 지시서 = (function () {
   }
 
   function 기물줄찾기(시트, 머리줄) {
-    var 끝 = Math.min(시트.getLastRow(), 머리줄 + 40);
+    var 끝 = 시트.getLastRow();
     var r;
     for (r = 머리줄 + 1; r <= 끝; r++) {
       var 수식 = 글(시트.getRange(r, 2).getFormula());
       if (수식.indexOf('HLOOKUP') >= 0) return r;
+    }
+    return 0;
+  }
+
+  function 마지막메뉴머리(시트, 기물줄) {
+    var r;
+    for (r = 기물줄 - 1; r >= 1; r--) {
+      if (칸글(시트.getRange(r, 2).getDisplayValue()) === '전체인분') return r;
     }
     return 0;
   }
@@ -339,21 +347,27 @@ var 지시서 = (function () {
     var 지금 = 기물 - 첫;
     if (필요 > 지금) {
       var 추가 = 필요 - 지금;
-      var 본 = 첫 + 지금 - 1;
+      var 본 = 첫 + Math.max(지금, 1) - 1;
       시트.insertRowsAfter(본, 추가);
       시트.getRange(본, 3, 1, 11).copyTo(시트.getRange(본 + 1, 3, 추가, 11));
       var r;
       for (r = 1; r <= 추가; r++) 시트.setRowHeight(본 + r, 시트.getRowHeight(본));
-      시트.getRange(첫, 2, 지금, 1).breakApart();
+      if (지금 > 0) 시트.getRange(첫, 2, 지금, 1).breakApart();
       시트.getRange(첫, 2, 필요, 1).merge();
       기물 += 추가;
+    } else if (필요 < 지금) {
+      시트.getRange(첫, 2, 지금, 1).breakApart();
+      시트.deleteRows(첫 + 필요, 지금 - 필요);
+      시트.getRange(첫, 2, 필요, 1).merge();
+      기물 -= 지금 - 필요;
     }
-    return { 첫: 첫, 기물: 기물, 줄수: Math.max(지금, 필요) };
+    return { 첫: 첫, 기물: 기물, 줄수: 필요 };
   }
 
   function 표채우기(시트, 머리줄, 표) {
     var 자리 = 메뉴줄맞추기(시트, 머리줄, Math.max(표.메뉴.length, 1));
     칸쓰기(시트, 'B' + 자리.첫, 표.왼쪽, '@');
+    시트.getRange(자리.첫, 2).setFontSize(18);
     var i;
     for (i = 0; i < 자리.줄수; i++) {
       var 메뉴 = 표.메뉴[i];
@@ -364,11 +378,14 @@ var 지시서 = (function () {
   }
 
   function 표더하기(시트, 기물줄) {
-    var 머리 = 메뉴머리찾기(시트);
+    var 머리 = 마지막메뉴머리(시트, 기물줄);
+    if (!머리) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
     var 첫 = 머리 + 1;
     var 줄수 = 기물줄 - 첫;
     시트.insertRowsBefore(기물줄, 줄수 + 1);
     시트.getRange(머리, 1, 줄수 + 1, 13).copyTo(시트.getRange(기물줄, 1, 줄수 + 1, 13));
+    var r;
+    for (r = 0; r <= 줄수; r++) 시트.setRowHeight(기물줄 + r, 시트.getRowHeight(머리 + r));
     return 기물줄;
   }
 
@@ -380,6 +397,7 @@ var 지시서 = (function () {
     칸쓰기(시트, 'D5', 계획값.연락처, '@');
     칸쓰기(시트, 'J5', 계획값.행사시간, '@');
     칸쓰기(시트, 'D6', 계획값.장소, '@');
+    시트.setColumnWidth(2, 168);
     var 머리 = 메뉴머리찾기(시트);
     var 기물 = 표채우기(시트, 머리, 계획값.표[0]);
     var i;
