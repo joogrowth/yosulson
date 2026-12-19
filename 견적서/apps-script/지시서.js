@@ -74,8 +74,16 @@ var 지시서 = (function () {
     return String(조각.해).slice(-2) + '.' + 두자리(조각.월) + '.' + 두자리(조각.일) + '(' + 요일[때.getUTCDay()] + ')';
   }
 
-  function 탭이름(행사일, 고객) {
+  function 탭날짜글(행사일) {
+    var 조각 = 날짜조각(행사일);
     var 앞 = 날짜글(행사일);
+    if (!조각 || !앞) return '';
+    var 두자리 = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 두자리(조각.월) + '.' + 두자리(조각.일) + 앞.slice(앞.indexOf('('));
+  }
+
+  function 탭이름(행사일, 고객) {
+    var 앞 = 탭날짜글(행사일);
     var 이름 = 글(고객).replace(/[\\/?*\[\]:]/g, '').replace(/\s+/g, ' ').trim();
     if (!앞 || !이름) return '';
     return (앞 + 이름).slice(0, 100);
@@ -171,7 +179,7 @@ var 지시서 = (function () {
     var 날짜 = 날짜글(머리.행사일자);
     var 고객 = 칸글(머리.고객명);
     var 이름 = 탭이름(머리.행사일자, 고객);
-    if (!날짜) return { 됨: false, 이유: '행사일이 없어 지시서를 만들 수 없습니다.' };
+    if (!날짜 || !이름) return { 됨: false, 이유: '행사일이 없어 지시서를 만들 수 없습니다.' };
     if (!고객) return { 됨: false, 이유: '고객명이 없어 지시서를 만들 수 없습니다.' };
     var 품목 = 내용.품목 || [];
     var 표 = [];
