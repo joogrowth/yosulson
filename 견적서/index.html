@@ -1107,10 +1107,57 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (날 && 장소) return 날 + ' · ' + 장소;
     return 날 || 장소;
   }
-  function 목록이름맞음(행, 검색) {
+  function 목록숫자(값) {
+    return String(값 || '').replace(/\D/g, '');
+  }
+  function 목록날짜검색(검색) {
+    var 글 = String(검색 || '').trim();
+    var 월만 = 글.match(/^(\d{1,2})\s*월$/);
+    if (월만) return { 월: Number(월만[1]) };
+    var 붙임 = 글.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (붙임) return { 년: Number(붙임[1]), 월: Number(붙임[2]), 일: Number(붙임[3]) };
+    var 연월일 = 글.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+    if (연월일) return { 년: Number(연월일[1]), 월: Number(연월일[2]), 일: Number(연월일[3]) };
+    var 월일 = 글.match(/^(\d{1,2})\s*[\/\-.]\s*(\d{1,2})$/) || 글.match(/^(\d{1,2})\s*월\s*(\d{1,2})\s*일?$/);
+    if (월일) return { 월: Number(월일[1]), 일: Number(월일[2]) };
+    return null;
+  }
+  function 목록날짜맞음(행사일, 검색) {
+    var 날 = 목록날짜(행사일);
+    var 찾 = 목록날짜검색(검색);
+    if (!날 || !찾) return false;
+    if (찾.년 && 날 !== 찾.년 + '-' + ('0' + 찾.월).slice(-2) + '-' + ('0' + 찾.일).slice(-2)) return false;
+    if (Number(날.slice(5, 7)) !== 찾.월) return false;
+    if (찾.일 && Number(날.slice(8, 10)) !== 찾.일) return false;
+    return true;
+  }
+  function 목록검색맞음(행, 검색) {
     var 글 = String(검색 || '').trim();
     if (!글) return true;
-    return String((행 && 행.고객) || '').indexOf(글) >= 0;
+    행 = 행 || {};
+    if (String(행.고객 || '').indexOf(글) >= 0) return true;
+    var 날짜글 = /[월일\/\-.]/.test(글) || /^\d{8}$/.test(글);
+    var 숫자 = 목록숫자(글);
+    if (숫자.length >= 3 && (날짜글 || 숫자 === 글.replace(/\s/g, ''))) {
+      if (목록숫자(행.연락처).indexOf(숫자) >= 0 || 목록숫자(행.담당자연락처).indexOf(숫자) >= 0) return true;
+    }
+    if (날짜글 && 목록날짜맞음(행.행사일자, 글)) return true;
+    return false;
+  }
+  function 목록다른칸글(묶음, 검색, 선택, 오늘) {
+    var 글 = String(검색 || '').trim();
+    if (!글) return '';
+    var 조각 = [];
+    var 합 = 0;
+    ['미입금', '입금완료', '최종확정', '지난기록'].forEach(function (키) {
+      if (키 === 선택) return;
+      var 수 = (묶음[키] || []).filter(function (행) { return 목록검색맞음(행, 글); }).length;
+      if (!수) return;
+      합 += 수;
+      조각.push(키 + ' ' + 수 + '건');
+    });
+    if (!합) return '';
+    return '다른 칸에 ' + 합 + '건 있습니다 · ' + 조각.join(' · ');
   }
   function 목록채우기() {
     var 상자 = document.getElementById('quoteList');
@@ -1125,15 +1172,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       단추.setAttribute('aria-pressed', 목록필터 === 하나.키 ? 'true' : 'false');
     });
     var 검색칸 = document.getElementById('quoteFind');
+    var 검색 = 검색칸 ? 검색칸.value : '';
     var 보이는 = 목록정렬(묶음[목록필터].filter(function (행) {
-      return 목록이름맞음(행, 검색칸 ? 검색칸.value : '');
+      return 목록검색맞음(행, 검색);
     }), 목록필터);
     상자.textContent = '';
     if (!보이는.length) {
       var 없음 = document.createElement('p');
       없음.className = 'note';
-      없음.textContent = 목록원본.length ? '찾는 이름이 없습니다.' : '저장된 견적서가 없습니다.';
+      없음.textContent = 목록원본.length ? '찾는 견적이 없습니다.' : '저장된 견적서가 없습니다.';
       상자.appendChild(없음);
+      var 다른칸 = 목록다른칸글(묶음, 검색, 목록필터, 오늘);
+      if (다른칸) {
+        var 안내 = document.createElement('p');
+        안내.className = 'note';
+        안내.textContent = 다른칸;
+        상자.appendChild(안내);
+      }
       return;
     }
     var 모양 = 목록묶음이름.filter(function (하나) { return 하나.키 === 목록필터; })[0];
@@ -1178,7 +1233,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<div class="countgrid" id="quoteCounts"></div>' +
       '<div class="listtools"><button class="btn" id="newQuote" type="button">+ 새 견적서</button>' +
       '<button class="btn sub" id="reloadQuotes" type="button">새로고침</button></div>' +
-      '<input id="quoteFind" type="search" placeholder="이름으로 검색" autocomplete="off">' +
+      '<input id="quoteFind" type="search" placeholder="이름·전화번호·날짜로 검색" autocomplete="off">' +
       '<p class="err" id="listErr" role="alert"></p><div id="quoteList"></div>' +
       '<button class="btn sub" id="listBack" type="button">메인으로</button></section>';
     var 칸 = document.getElementById('quoteCounts');
