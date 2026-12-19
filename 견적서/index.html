@@ -206,7 +206,7 @@ textarea.grow{height:48px;min-height:48px;padding:12px 12px;overflow:hidden;resi
 .money{height:48px;margin:0;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .addline{width:100%;margin-top:12px}
 .mini{min-height:48px;height:48px;padding:0 10px;font-size:16px}
-.quote{padding-bottom:calc(148px + env(safe-area-inset-bottom))}
+.quote{padding-bottom:calc(236px + env(safe-area-inset-bottom))}
 .quote .card{padding:0;border:0;background:transparent;gap:18px}
 .quote .sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .quote .sheet h2,.quote .part-title{font-size:16px;margin:0}
@@ -293,7 +293,13 @@ body:has(.wrap.quote){background:#f6f2ec}
 .newmenu-row{display:flex;gap:8px;align-items:center;min-width:0}
 .newmenu-row select{flex:0 0 7.6rem;width:7.6rem}
 .newmenu-row input{flex:1;width:auto;min-width:0}
+.newmenu textarea{width:100%;min-height:72px;resize:vertical}
 .newmenu button{width:100%}
+.menulist{display:flex;flex-direction:column;gap:10px;margin:12px 0}
+.menurow{border:1px solid #e7d7cc;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.menurow .who{margin:0}
+.menurow .btns{display:flex;gap:8px}
+.menurow .btns .btn{width:auto;flex:1}
 .menuadd{align-self:flex-start}
 @media (min-width:768px){
   .catgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
@@ -370,8 +376,12 @@ body:has(.wrap.quote){background:#f6f2ec}
   background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
   display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(27,36,48,.16);
 }
-.dock-actions{display:flex;gap:8px;min-width:0}
-.dock-actions .btn{flex:1 1 0;min-width:0;white-space:nowrap;height:48px;font-size:15px;padding:0 6px}
+.dock-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.dock-actions .btn{flex:1 1 calc(50% - 8px);min-width:calc(50% - 8px);white-space:normal;height:auto;min-height:48px;font-size:15px;padding:8px 6px;line-height:1.25}
+@media (min-width:768px){
+  .quote{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
+  .dock-actions .btn{flex:1 1 auto;min-width:max-content}
+}
 #quoteList{display:flex;flex-direction:column;gap:8px;min-width:0}
 #quoteList .btn{width:100%;height:auto;min-height:48px;white-space:normal;text-align:left;line-height:1.35}
 .quote .btns{flex-wrap:wrap;min-width:0}
@@ -475,7 +485,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
-  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true, '도장': true };
+  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true, '지시서 확인': true, '도장': true };
   /* 서버로 나가는 입구는 이 함수 하나다. */
   var 세션 = { 값: 1 };
   function 응답판단(보낸세션, 지금세션, res) {
@@ -1983,10 +1993,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 등록분류줄() {
     return (로우캐시.분류줄 || []).filter(function (이름) { return 이름 && 이름 !== '스프레드'; });
   }
-  function 새메뉴넣기(이름, 분류, 품목, index) {
+  function 새메뉴넣기(이름, 분류, 품목, index, 전처리) {
     var 글 = String(이름 || '').replace(/\s+/g, ' ').trim();
     if (!글 || !분류) return Promise.reject(오류('bad', '메뉴 이름과 분류를 골라 주세요.'));
-    return 요청('로우 메뉴 추가', { 이름: 글, 분류: 분류 }).then(function (res) {
+    return 요청('로우 메뉴 추가', { 이름: 글, 분류: 분류, 전처리: String(전처리 || '').trim() }).then(function (res) {
       로우캐시 = { 종류: res.종류 || 로우캐시.종류 || [], 메뉴: res.메뉴 || [], 분류줄: res.분류줄 || 로우캐시.분류줄 || [] };
       로우불러옴 = true;
       if (품목 && !메뉴이미있음(품목.제품구성, { 분류: 분류, 이름: 글 })) {
@@ -2303,9 +2313,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         등록단추.type = 'button';
         등록단추.className = 'btn sub';
         등록단추.textContent = '등록';
+        var 등록전처리 = document.createElement('textarea');
+        등록전처리.setAttribute('aria-label', '새 메뉴 전처리');
+        등록전처리.placeholder = '전처리 재료';
         등록줄.appendChild(등록분류);
         등록줄.appendChild(등록이름);
         등록상자.appendChild(등록줄);
+        등록상자.appendChild(등록전처리);
         등록상자.appendChild(등록단추);
         var 중복알림 = document.createElement('p');
         중복알림.className = 'miss';
@@ -2431,7 +2445,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         등록단추.addEventListener('click', function () {
           var 글 = 등록이름.value.replace(/\s+/g, ' ').trim();
           등록단추.disabled = true;
-          새메뉴넣기(글, 등록분류.value, 품목, index).catch(function (e2) {
+          새메뉴넣기(글, 등록분류.value, 품목, index, 등록전처리.value).catch(function (e2) {
             등록단추.disabled = false;
             if (세션풀림(e2)) return;
             var 곳 = document.getElementById('quoteErr');
@@ -2811,7 +2825,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정' || 글 === '지시서 만들기')) 버튼.disabled = true;
+      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '견적서 삭제' || 글 === '지시서 삭제' || 글 === '견적서와 지시서 삭제')) 버튼.disabled = true;
       버튼.addEventListener('click', 일);
       동작.appendChild(버튼);
     }
@@ -2819,10 +2833,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!견적편집.읽기전용) {
       if (견적편집.상태 === '최종확정') {
         단추('저장', 'btn', function () { 견적저장('최종확정', true); });
-        단추('지시서 만들기', 'btn sub', 지시서묻기);
+        단추('지시서 생성', 'btn sub', 지시서묻기);
       } else {
         단추(진행중저장글(), 'btn sub', function () { 견적저장('진행중'); });
         단추('최종확정', 'btn', 확정묻기);
+      }
+      if (견적편집.내부번호) {
+        단추('견적서 삭제', 'btn sub', function () { 지우기묻기('견적'); });
+        if (견적편집.지시서번호) {
+          단추('지시서 삭제', 'btn sub', function () { 지우기묻기('지시서'); });
+          단추('견적서와 지시서 삭제', 'btn sub', function () { 지우기묻기('둘다'); });
+        }
       }
     }
   }
@@ -3448,6 +3469,87 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     카드.appendChild(줄);
     화면안붙이기(카드);
   }
+  function 지우기실행(종류) {
+    var 동작 = 종류 === '지시서' ? '지시서 삭제' : (종류 === '둘다' ? '견적과 지시서 삭제' : '견적 삭제');
+    저장중 = true;
+    견적금액그리기();
+    요청(동작, { 내부번호: 견적편집.내부번호 }).then(function () {
+      저장중 = false;
+      목록원본비우기();
+      if (종류 === '지시서') {
+        견적편집.지시서번호 = '';
+        견적화면(견적편집);
+        var 곳 = document.getElementById('quoteErr');
+        if (곳) 곳.textContent = '';
+        지시서알림('작업지시서를 지웠습니다.', '');
+        return;
+      }
+      견적목록그리기();
+    }).catch(function (e2) {
+      저장중 = false;
+      견적금액그리기();
+      if (세션풀림(e2)) return;
+      var 곳 = document.getElementById('quoteErr');
+      if (곳) 곳.textContent = (e2 && e2.message) || '지우지 못했습니다.';
+    });
+  }
+  function 지우기묻기(종류) {
+    if (저장중 || !견적편집 || !견적편집.내부번호 || document.getElementById('confirmCard')) return;
+    var 고객 = String((견적편집.내용.머리 && 견적편집.내용.머리.고객명) || '').trim() || '고객 없음';
+    function 창열기(글) {
+      var 카드 = document.createElement('section');
+      카드.id = 'confirmCard';
+      var 문장 = document.createElement('p');
+      문장.textContent = 글;
+      var 줄 = document.createElement('div');
+      줄.className = 'btns';
+      var 지우기 = document.createElement('button');
+      지우기.type = 'button';
+      지우기.className = 'btn';
+      지우기.textContent = '지우기';
+      지우기.addEventListener('click', function () {
+        카드.remove();
+        지우기실행(종류);
+      });
+      var 취소 = document.createElement('button');
+      취소.type = 'button';
+      취소.className = 'btn sub';
+      취소.textContent = '취소';
+      취소.addEventListener('click', function () { 카드.remove(); });
+      줄.appendChild(지우기);
+      줄.appendChild(취소);
+      카드.appendChild(문장);
+      카드.appendChild(줄);
+      화면안붙이기(카드);
+    }
+    if (종류 === '견적' && !견적편집.지시서번호) {
+      창열기(고객 + ' 견적서를 지울까요?');
+      return;
+    }
+    요청('지시서 확인', { 내부번호: 견적편집.내부번호 }).then(function (res) {
+      if (res.탭없음 || res.지시서없음) {
+        if (종류 === '지시서') {
+          var 없음곳 = document.getElementById('quoteErr');
+          if (없음곳) 없음곳.textContent = '연결된 작업지시서 탭을 찾지 못했습니다.';
+          return;
+        }
+        창열기(고객 + (종류 === '둘다' ? ' 견적서를 지울까요? 연결된 작업지시서 탭은 이미 없습니다.' : ' 견적서를 지울까요? 작업지시서는 남습니다.'));
+        return;
+      }
+      var 탭 = res.탭이름 || '작업지시서';
+      var 글 = 종류 === '둘다'
+        ? 고객 + ' 견적서와 작업지시서 ' + 탭 + '을 함께 지울까요?'
+        : (종류 === '지시서'
+          ? 고객 + ' 견적서의 작업지시서 ' + 탭 + '을 지울까요? 견적서는 남습니다.'
+          : 고객 + ' 견적서를 지울까요? 작업지시서 ' + 탭 + '은 남습니다.');
+      if (res.스케줄있음) 글 += ' 인원 스케줄이나 출발시간이 적혀 있습니다.';
+      창열기(글);
+    }).catch(function (e2) {
+      if (세션풀림(e2)) return;
+      var 곳 = document.getElementById('quoteErr');
+      if (곳) 곳.textContent = (e2 && e2.message) || '작업지시서를 확인하지 못했습니다.';
+    });
+  }
   function 지시서묻기() {
     if (저장중 || document.getElementById('confirmCard')) return;
     if (견적편집 && 견적편집.지시서번호) {
@@ -3605,6 +3707,158 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
   }
 
+  function 메뉴관리그리기() {
+    안내지우기();
+    자정예약();
+    app.className = 'wrap wide';
+    app.innerHTML = '<section class="card">' + 머리('메뉴 관리') +
+      '<p class="note">이름, 분류, 전처리를 고칩니다. 전처리를 고치면 그 메뉴가 있는 작업지시서에도 바뀐 재료가 보입니다.</p>' +
+      '<div class="newmenu" id="menuAdd"></div>' +
+      '<p class="err" id="menuErr" role="alert"></p><div class="menulist" id="menuList"></div>' +
+      '<button class="btn sub" id="menuBack" type="button">메인으로</button></section>';
+    document.getElementById('menuBack').addEventListener('click', function () {
+      불러오는중('메인');
+      요청('메인').then(메인그리기).catch(function (e2) {
+        if (세션풀림(e2)) return;
+        if (e2 && e2.code === 'network') 연결실패그리기();
+      });
+    });
+    var 추가 = document.getElementById('menuAdd');
+    var 줄 = document.createElement('div');
+    줄.className = 'newmenu-row';
+    var 분류 = document.createElement('select');
+    분류.setAttribute('aria-label', '새 메뉴 분류');
+    var 이름 = document.createElement('input');
+    이름.type = 'text';
+    이름.placeholder = '메뉴 이름';
+    줄.appendChild(분류);
+    줄.appendChild(이름);
+    var 전처리 = document.createElement('textarea');
+    전처리.placeholder = '전처리 재료';
+    var 넣기 = document.createElement('button');
+    넣기.type = 'button';
+    넣기.className = 'btn sub';
+    넣기.textContent = '메뉴 추가';
+    추가.appendChild(줄);
+    추가.appendChild(전처리);
+    추가.appendChild(넣기);
+    function 분류채우기(분류줄) {
+      분류.textContent = '';
+      var 빈칸 = document.createElement('option');
+      빈칸.value = '';
+      빈칸.textContent = '분류';
+      분류.appendChild(빈칸);
+      (분류줄 || []).forEach(function (항목) {
+        if (!항목 || 항목 === '스프레드') return;
+        var 항 = document.createElement('option');
+        항.value = 항목;
+        항.textContent = 항목;
+        분류.appendChild(항);
+      });
+    }
+    var 메뉴저장 = [];
+    var 분류줄저장 = [];
+    function 목록그리기(메뉴들, 분류줄) {
+      메뉴저장 = 메뉴들 || [];
+      분류줄저장 = 분류줄 || [];
+      분류채우기(분류줄);
+      var 상자 = document.getElementById('menuList');
+      상자.textContent = '';
+      (메뉴들 || []).forEach(function (메뉴) {
+        var 카드 = document.createElement('div');
+        카드.className = 'menurow';
+        var 제목 = document.createElement('p');
+        제목.className = 'who';
+        제목.textContent = 메뉴.분류 + ' · ' + 메뉴.이름;
+        var 재료 = document.createElement('p');
+        재료.className = 'note';
+        재료.textContent = 메뉴.전처리 || '전처리 없음';
+        var 단추줄 = document.createElement('div');
+        단추줄.className = 'btns';
+        var 고치기 = document.createElement('button');
+        고치기.type = 'button';
+        고치기.className = 'btn sub';
+        고치기.textContent = '고치기';
+        var 지우기 = document.createElement('button');
+        지우기.type = 'button';
+        지우기.className = 'btn sub';
+        지우기.textContent = '지우기';
+        고치기.addEventListener('click', function () {
+          카드.textContent = '';
+          var 고칠줄 = document.createElement('div');
+          고칠줄.className = 'newmenu-row';
+          var 고칠분류 = document.createElement('select');
+          고칠분류.setAttribute('aria-label', '메뉴 분류');
+          (분류줄저장 || []).forEach(function (항목) {
+            if (!항목 || 항목 === '스프레드') return;
+            var 항 = document.createElement('option');
+            항.value = 항목;
+            항.textContent = 항목;
+            if (항목 === 메뉴.분류) 항.selected = true;
+            고칠분류.appendChild(항);
+          });
+          var 고칠이름 = document.createElement('input');
+          고칠이름.type = 'text';
+          고칠이름.value = 메뉴.이름;
+          고칠이름.setAttribute('aria-label', '메뉴 이름');
+          고칠줄.appendChild(고칠분류);
+          고칠줄.appendChild(고칠이름);
+          var 고칠전처리 = document.createElement('textarea');
+          고칠전처리.value = 메뉴.전처리 || '';
+          고칠전처리.setAttribute('aria-label', '전처리');
+          var 저장 = document.createElement('button');
+          저장.type = 'button';
+          저장.className = 'btn';
+          저장.textContent = '저장';
+          var 취소 = document.createElement('button');
+          취소.type = 'button';
+          취소.className = 'btn sub';
+          취소.textContent = '취소';
+          var 고칠단추 = document.createElement('div');
+          고칠단추.className = 'btns';
+          고칠단추.appendChild(저장);
+          고칠단추.appendChild(취소);
+          카드.appendChild(고칠줄);
+          카드.appendChild(고칠전처리);
+          카드.appendChild(고칠단추);
+          취소.addEventListener('click', function () { 목록그리기(메뉴저장, 분류줄저장); });
+          저장.addEventListener('click', function () {
+            요청('로우 메뉴 고치기', { 이전이름: 메뉴.이름, 이름: 고칠이름.value, 분류: 고칠분류.value, 전처리: 고칠전처리.value }).then(function (res) {
+              목록그리기(res.메뉴, res.분류줄);
+            }).catch(메뉴오류);
+          });
+        });
+        지우기.addEventListener('click', function () {
+          if (!window.confirm(메뉴.이름 + ' 메뉴를 지울까요? 작업지시서는 이 이름으로 전처리를 찾습니다.')) return;
+          요청('로우 메뉴 지우기', { 이름: 메뉴.이름 }).then(function (res) {
+            목록그리기(res.메뉴, res.분류줄);
+          }).catch(메뉴오류);
+        });
+        단추줄.appendChild(고치기);
+        단추줄.appendChild(지우기);
+        카드.appendChild(제목);
+        카드.appendChild(재료);
+        카드.appendChild(단추줄);
+        상자.appendChild(카드);
+      });
+    }
+    function 메뉴오류(e2) {
+      if (세션풀림(e2)) return;
+      var 곳 = document.getElementById('menuErr');
+      if (곳) 곳.textContent = (e2 && e2.message) || '메뉴를 바꾸지 못했습니다.';
+    }
+    넣기.addEventListener('click', function () {
+      요청('로우 메뉴 추가', { 이름: 이름.value, 분류: 분류.value, 전처리: 전처리.value }).then(function (res) {
+        이름.value = '';
+        전처리.value = '';
+        목록그리기(res.메뉴, res.분류줄);
+      }).catch(메뉴오류);
+    });
+    요청('로우 메뉴').then(function (res) {
+      목록그리기(res.메뉴, res.분류줄);
+    }).catch(메뉴오류);
+  }
+
   function 메인그리기(res) {
     안내지우기();
     var 화면 = (res && res.화면) || [];
@@ -3620,6 +3874,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         목록 +
         대기 +
         (화면.indexOf('금액이 있는 견적서 화면') >= 0 ? '<button class="btn" id="quoteBtn" type="button">견적서</button>' : '') +
+        (화면.indexOf('금액이 있는 견적서 화면') >= 0 || 화면.indexOf('메뉴 관리') >= 0 ? '<button class="btn sub" id="menuBtn" type="button">메뉴 관리</button>' : '') +
         (res && res.관리자 ? '<button class="btn" id="approveBtn" type="button">승인 화면</button>' : '') +
         (res && res.관리자 ? '<button class="btn sub" id="rawBtn" type="button">로우 읽기 시험</button>' : '') +
         '<button class="btn sub" id="logoutBtn" type="button">로그아웃</button>' +
@@ -3640,6 +3895,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
     if (화면.indexOf('금액이 있는 견적서 화면') >= 0) {
       document.getElementById('quoteBtn').addEventListener('click', 견적목록그리기);
+    }
+    if (document.getElementById('menuBtn')) {
+      document.getElementById('menuBtn').addEventListener('click', 메뉴관리그리기);
     }
     if (res && res.관리자) {
       document.getElementById('approveBtn').addEventListener('click', function () { 승인그리기(); });
