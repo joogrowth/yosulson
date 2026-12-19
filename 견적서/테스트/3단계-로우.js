@@ -382,7 +382,7 @@ var 같은세션 = 재시도함수(2, 2, true, false);
 확인(창함수.indexOf("빈.colSpan = 2") >= 0 && 창함수.indexOf("className = 'blank'") >= 0 && 입력글.indexOf('.preview-final .label{background:#ffff00}') >= 0 && 입력글.indexOf('.preview-sum td.blank{border-top:none;border-right:none;border-bottom:none') >= 0, '합계 왼쪽은 안쪽 선이 없고 노란색은 최종금액 라벨만이다');
 확인(입력글.indexOf('function 로그인그리기') >= 0 && 입력글.slice(입력글.indexOf('function 로그인그리기'), 입력글.indexOf('function 로그인그리기') + 220).indexOf('도장세션비우기()') >= 0, '로그인 화면으로 돌아가면 도장 세션을 비운다');
 확인(창함수.indexOf('도착시간') < 0 && 창함수.indexOf('행사유형') < 0 && 창함수.indexOf('예약금') < 0 && 창함수.indexOf('입금') < 0, '도착시간·행사유형·예약금은 견적서에 없다');
-var 동작 = 입력글.slice(입력글.indexOf("단추('목록'"), 입력글.indexOf('function 견적서돈'));
+var 동작 = 입력글.slice(입력글.indexOf("단추('견적서 보기'"), 입력글.indexOf('function 견적서돈'));
 확인(동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") >= 0 && 동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
 
 if (실패) {
