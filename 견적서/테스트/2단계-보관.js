@@ -292,7 +292,7 @@ var 읽기묶음 = 화면글.slice(화면글.indexOf('var 읽기요청'), 화면
 확인(화면글.indexOf("문장.textContent = '작성 중이던 내용이 있습니다. 이어서 쓸까요?'") >= 0, '이어쓰기 카드 문장이 있다');
 확인(화면글.indexOf("이어.textContent = '이어서 쓰기'") >= 0 && 화면글.indexOf("지움.textContent = '지우고 시작'") >= 0, '이어서 쓰기와 지우고 시작 단추가 있다');
 확인(화면글.indexOf('if (초안대기 || 저장중 || !견적편집 || 견적편집.읽기전용) return;') >= 0, '선택 전과 저장 중에는 초안을 덮어쓰지 않는다');
-var 저장함수 = 화면글.slice(화면글.indexOf('function 견적저장'), 화면글.indexOf('function 견적이력그리기'));
+var 저장함수 = 화면글.slice(화면글.indexOf('function 견적저장'), 화면글.indexOf('function 메인그리기'));
 확인(저장함수.indexOf('초안하나지우기(이전번호)') >= 0 && 저장함수.indexOf('초안하나지우기(res.내부번호)') > 저장함수.indexOf(".then(function (res)"), '저장이 성공한 뒤에만 초안을 지운다');
 확인(저장함수.indexOf('초안하나지우기') < 저장함수.indexOf('.catch'), '저장 실패 처리보다 앞에서만 초안을 지운다');
 var 토큰함수 = 화면글.slice(화면글.indexOf('function 토큰저장'), 화면글.indexOf('var 만료문구'));
@@ -306,6 +306,7 @@ var 토큰함수 = 화면글.slice(화면글.indexOf('function 토큰저장'), �
   var 머리부분 = 화면글.slice(시작, 시작 + 180);
   확인(머리부분.indexOf('안내지우기()') >= 0, 이름 + '을 그릴 때 안내 카드를 지운다');
 });
+확인(화면글.indexOf('id="quoteHistory"') < 0 && 화면글.indexOf('function 견적이력그리기') < 0 && 화면글.indexOf("요청('견적 이력'") < 0 && 화면글.indexOf("요청('견적 보냄'") < 0 && 화면글.indexOf("요청('견적 되돌리기'") < 0 && 화면글.indexOf("textContent = '보냄'") < 0 && 화면글.indexOf("textContent = '되돌리기'") < 0, '견적서 화면에 저장 이력 줄과 보기·보냄·되돌리기 단추가 없다');
 확인(화면글.indexOf("단추('최종확정', 'btn', 확정묻기)") >= 0, '최종확정 단추는 확인 카드를 연다');
 확인(화면글.indexOf("문장.textContent = '최종확정하면 이 견적서가 확정됩니다. 확정할까요?'") >= 0, '최종확정 확인 문장이 있다');
 var 확정함수 = 화면글.slice(화면글.indexOf('function 확정묻기'), 화면글.indexOf('function 저장알림'));
@@ -361,7 +362,7 @@ var 저장편집 = {
 function 저장내용복사() { return JSON.parse(JSON.stringify(저장편집.내용)); }
 var 견적저장시험 = new Function(
   'document', '견적편집', '저장중', '숫자막힘', '금액미리보기', '할인율판정', '숫자판정', '전달방식값', '저장표만들기', '요청', '초안하나지우기', '견적금액그리기', '견적화면', '저장알림', '확정알림', '세션풀림',
-  화면글.slice(화면글.indexOf('function 견적저장'), 화면글.indexOf('function 견적이력그리기')) + '\nreturn { 견적저장: 견적저장, 저장중값: function () { return 저장중; } };'
+  화면글.slice(화면글.indexOf('function 견적저장'), 화면글.indexOf('function 메인그리기')) + '\nreturn { 견적저장: 견적저장, 저장중값: function () { return 저장중; } };'
 )(
   { getElementById: function () { return { textContent: '' }; } },
   저장편집,
@@ -409,7 +410,7 @@ var 입금원래 = 저장내용복사();
 견적저장시험.견적저장('진행중');
 var 입금요청들 = 저장요청들.filter(function (하나) { return 하나.이름 === '견적 저장'; });
 확인(입금요청들.length === 2 && 저장전체맞음(입금요청들[1].값, 입금원래) && 입금요청들[1].값.내용.머리.고객명 === 미입금요청.값.내용.머리.고객명 && 입금요청들[1].값.내용.품목[0].내용 === 미입금요청.값.내용.품목[0].내용, '입금완료 저장도 미입금 저장과 같이 내용 전체를 보낸다');
-확인(화면글.slice(화면글.indexOf('function 견적저장'), 화면글.indexOf('function 견적이력그리기')).indexOf("요청('견적 저장', { 내부번호: 견적편집.내부번호, 상태: 상태, 내용: 견적편집.내용, 저장확인표: 견적편집.내용.저장확인표 || '' })") >= 0, '저장 요청은 입금 칸만이 아니라 견적 내용 전체를 담는다');
+확인(화면글.slice(화면글.indexOf('function 견적저장'), 화면글.indexOf('function 메인그리기')).indexOf("요청('견적 저장', { 내부번호: 견적편집.내부번호, 상태: 상태, 내용: 견적편집.내용, 저장확인표: 견적편집.내용.저장확인표 || '' })") >= 0, '저장 요청은 입금 칸만이 아니라 견적 내용 전체를 담는다');
 저장편집.내부번호 = '시험번호';
 저장편집.상태 = '최종확정';
 var 확정원래 = 저장내용복사();
