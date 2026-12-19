@@ -365,7 +365,8 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview-biz .preview-pair b,.preview-biz .preview-pair span{text-align:center;min-width:0;overflow-wrap:break-word}
 .preview-pair span.center{text-align:left}
 .preview-memo{margin:8px 0 0;min-height:1.2em}
-.preview-note{margin:36px 0 10px;font-weight:700}
+.preview-memo[hidden]{display:none}
+.preview-note{margin:18px 0 10px;font-weight:700}
 .preview-table{width:100%;border-collapse:collapse;table-layout:fixed}
 .preview-table tr{height:44px}
 .preview-table th,.preview-table td{border:1px solid #404040;padding:12px 14px;vertical-align:middle;text-align:center;white-space:pre-line}
@@ -3447,6 +3448,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 메모 = document.createElement('p');
     메모.className = 'preview-memo';
     메모.textContent = 양식.머리.메모 || '';
+    if (!메모.textContent) 메모.hidden = true;
     왼쪽.appendChild(메모);
     var 대표자줄 = 견적서칸(오른쪽, '대표자', 견적서업체.대표자, 'gray');
     대표자줄.className += ' stamp-row';

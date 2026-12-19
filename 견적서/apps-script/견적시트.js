@@ -8,7 +8,7 @@ var 견적시트 = (function () {
   var 도장아이디 = '1ZpxdFVrissqB1dpxpo0g6guddjrVtELW';
   var 메타키 = '견적내부번호';
   var 해시키 = '견적내용해시';
-  var 양식버전 = '22';
+  var 양식버전 = '23';
 
   function 글(값) {
     return 값 == null ? '' : String(값);
@@ -233,7 +233,7 @@ var 견적시트 = (function () {
       if (시트.setColumnWidth) 시트.setColumnWidth(i + 1, 픽셀(px));
     });
     if (시트.setHiddenGridlines) 시트.setHiddenGridlines(true);
-    var 줄높이 = { 1: 59, 2: 275, 3: 66, 4: 70, 5: 104, 6: 79, 7: 100, 8: 74, 9: 64, 10: 38, 11: 57, 12: 44, 13: 46 };
+    var 줄높이 = { 1: 59, 2: 275, 3: 66, 4: 70, 5: 104, 6: 79, 7: 100, 8: 74, 9: 64, 10: 38, 11: 39, 12: 88, 13: 46 };
     Object.keys(줄높이).forEach(function (행) {
       if (시트.setRowHeight) 시트.setRowHeight(Number(행), 픽셀(줄높이[행]));
     });
@@ -268,7 +268,7 @@ var 견적시트 = (function () {
       if (곳.setWrapStrategy && typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.WrapStrategy) 곳.setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
     });
     합치기(시트, 'B12:F12');
-    글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left'), 10, true);
+    글꼴(범위(시트, 'B12').setValue('상기 주문에 관한 거래내역 아래와 같습니다.').setHorizontalAlignment('left').setVerticalAlignment('bottom'), 10, true);
     ['내용', '제품구성', '수량', '단가', '금액'].forEach(function (이름, i) {
       var 칸 = 글꼴(범위(시트, 'BCDEF'.charAt(i) + '13').setValue(이름).setBackground('#fef7ed').setHorizontalAlignment('center').setVerticalAlignment('middle'), 10, true);
       테두리(칸, true, true, true, true);
