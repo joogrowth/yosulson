@@ -1367,7 +1367,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       단추.setAttribute('data-filter', 하나.키);
       단추.textContent = 하나.키 + ' 0건';
       단추.addEventListener('click', function () {
-        목록필터 = 목록필터 === 하나.키 ? '전체' : 하나.키;
+        if (목록필터 === 하나.키) return;
+        목록필터 = 하나.키;
         목록채우기();
       });
       칸.appendChild(단추);
