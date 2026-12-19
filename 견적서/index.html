@@ -436,6 +436,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!토큰() || !자정지남(토큰())) return;
     자정해제();
     토큰저장('');
+    목록원본비우기();
     로그인그리기(만료문구);
   }
   function 자정예약() {
@@ -1071,6 +1072,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
 
   var 목록필터 = '미입금';
   var 목록원본 = [];
+  function 목록원본비우기() {
+    목록원본 = [];
+  }
   var 목록묶음이름 = [
     { 키: '미입금', 클래스: 'unpaid' },
     { 키: '입금완료', 클래스: 'paid' },
@@ -1353,6 +1357,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<div class="countgrid" id="quoteCounts"></div>' +
       '<div class="listtools"><button class="btn" id="newQuote" type="button">+ 새 견적서</button>' +
       '<button class="btn sub" id="reloadQuotes" type="button">새로고침</button></div>' +
+      '<p class="note findhint" id="quoteFreshHint" hidden>최신 목록 확인 중…</p>' +
       '<div class="findrow"><div class="findmain"><select id="quoteKind" aria-label="분류"><option value="전체">전체</option><option value="미입금">미입금</option><option value="입금완료">입금완료</option><option value="최종확정">최종확정</option><option value="지난기록">지난기록</option></select>' +
       '<input id="quoteFind" type="text" placeholder="이름·전화번호로 검색" autocomplete="off"></div>' +
       '<div class="findday"><input id="quoteDay" type="text" inputmode="numeric" placeholder="행사일 예 1224" aria-label="행사일" autocomplete="off"><button class="btn sub" id="quoteDayClear" type="button">지우기</button></div></div>' +
@@ -1365,7 +1370,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       단추.type = 'button';
       단추.className = 'chipbtn ' + 하나.클래스;
       단추.setAttribute('data-filter', 하나.키);
-      단추.textContent = 하나.키 + ' 0건';
+      단추.textContent = 목록원본.length ? 하나.키 + ' 0건' : 하나.키 + ' …';
       단추.addEventListener('click', function () {
         if (목록필터 === 하나.키) return;
         목록필터 = 하나.키;
@@ -1373,10 +1378,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       });
       칸.appendChild(단추);
     });
-    var 기다리는글 = document.createElement('p');
-    기다리는글.className = 'note';
-    기다리는글.textContent = '불러오는 중…';
-    document.getElementById('quoteList').appendChild(기다리는글);
+    if (목록원본.length) {
+      목록채우기();
+    } else {
+      var 기다리는글 = document.createElement('p');
+      기다리는글.className = 'note';
+      기다리는글.textContent = '불러오는 중…';
+      document.getElementById('quoteList').appendChild(기다리는글);
+    }
     document.getElementById('newQuote').addEventListener('click', function () { 견적화면(빈견적()); });
     document.getElementById('quoteKind').value = 목록필터;
     document.getElementById('quoteKind').addEventListener('change', function () {
@@ -1397,14 +1406,33 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         if (e2 && e2.code === 'network') 연결실패그리기();
       });
     });
+    function 최신확인끄기() {
+      var 확인글 = document.getElementById('quoteFreshHint');
+      if (확인글) 확인글.hidden = true;
+    }
     function 불러오기() {
+      var 지난있음 = 목록원본.length > 0;
+      var 확인글 = document.getElementById('quoteFreshHint');
+      if (지난있음 && 확인글) 확인글.hidden = false;
+      var 오류칸 = document.getElementById('listErr');
+      if (오류칸) 오류칸.textContent = '';
       return 요청('견적 목록').then(function (res) {
         목록원본 = res.목록 || [];
+        최신확인끄기();
         목록채우기();
       }).catch(function (e2) {
+        최신확인끄기();
         if (세션풀림(e2)) return;
         var 곳 = document.getElementById('listErr');
-        if (곳) 곳.textContent = (e2 && e2.message) || '목록을 불러오지 못했습니다.';
+        if (!곳) return;
+        if (지난있음) 곳.textContent = '최신 목록을 불러오지 못했습니다. 지금 보이는 목록은 이전에 불러온 것입니다.';
+        else {
+          곳.textContent = (e2 && e2.message) || '목록을 불러오지 못했습니다.';
+          목록묶음이름.forEach(function (하나) {
+            var 단추 = document.querySelector('[data-filter="' + 하나.키 + '"]');
+            if (단추) 단추.textContent = 하나.키 + ' 0건';
+          });
+        }
       });
     }
     document.getElementById('reloadQuotes').addEventListener('click', 불러오기);
@@ -3462,6 +3490,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     화면.forEach(function (이름, i) { if (items[i]) items[i].textContent = 이름; });
     document.getElementById('logoutBtn').addEventListener('click', function () {
       토큰저장('');
+      목록원본비우기();
       로그인그리기('');
     });
     if (화면.indexOf('금액이 있는 견적서 화면') >= 0) {
@@ -3635,6 +3664,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (e && e.code === 'stale') return true;
     if (!e || (e.code !== 'expired' && e.code !== 'auth')) return false;
     토큰저장('');
+    목록원본비우기();
     로그인그리기(e.code === 'expired' ? (e.message || 만료문구) : (e.message || '다시 로그인해 주세요.'));
     return true;
   }
@@ -3659,6 +3689,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 저장된토큰 = 토큰();
   if (저장된토큰 && 자정지남(저장된토큰)) {
     토큰저장('');
+    목록원본비우기();
     로그인그리기(만료문구);
   } else if (API_URL && 저장된토큰) {
     불러오는중('메인');
