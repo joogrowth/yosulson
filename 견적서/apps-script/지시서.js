@@ -223,6 +223,12 @@ var 지시서 = (function () {
     return 목록;
   }
 
+  function 전달방식값(머리) {
+    var 값 = 글(머리 && 머리.전달방식);
+    if (값 === '출장' || 값 === '배송' || 값 === '픽업') return 값;
+    return 글(머리 && 머리.행사유형) === '출장케이터링' ? '출장' : '배송';
+  }
+
   function 계획(내용, 종류행) {
     var 머리 = (내용 && 내용.머리) || {};
     var 날짜 = 날짜글(머리.행사일자);
@@ -256,7 +262,7 @@ var 지시서 = (function () {
       종류: 종류이름(첫종류, 종류행),
       도착시간: 시간글(머리.도착시간),
       행사시간: 행사시간글(머리),
-      장소: 글(머리.행사장소).trim(),
+      장소: 전달방식값(머리) === '픽업' ? '픽업' : 글(머리.행사장소).trim(),
       연락처: 칸글(머리.연락처),
       기물: 글(내용.아래글).trim(),
       표: 표,
@@ -388,7 +394,7 @@ var 지시서 = (function () {
       var 추가 = 필요 - 지금;
       var 본 = 첫 + Math.max(지금, 1) - 1;
       시트.insertRowsAfter(본, 추가);
-      시트.getRange(본, 3, 1, 11).copyTo(시트.getRange(본 + 1, 3, 추가, 11));
+      시트.getRange(첫, 3, 1, 11).copyTo(시트.getRange(본 + 1, 3, 추가, 11));
       var r;
       for (r = 1; r <= 추가; r++) 시트.setRowHeight(본 + r, 시트.getRowHeight(본));
       if (지금 > 0) 시트.getRange(첫, 2, 지금, 1).breakApart();
@@ -424,19 +430,20 @@ var 지시서 = (function () {
     칸.setBorder(true, null, null, null, null, null, '#000000', 굵게);
   }
 
-  function 묶음더하기(시트, 기물줄, 줄수, 메뉴높이) {
-    var 본 = 기물줄 - 1;
-    if (본 < 1 || 줄수 < 1) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
-    시트.insertRowsBefore(기물줄, 줄수);
-    시트.getRange(본, 1, 1, 13).copyTo(시트.getRange(기물줄, 1, 줄수, 13));
+  function 묶음더하기(시트, 기본, 기물줄, 메뉴높이) {
+    var 원머리 = 메뉴머리찾기(기본);
+    var 원첫 = 원머리 + 1;
+    var 원기물 = 기물줄찾기(기본, 원머리);
+    var 원줄 = 원기물 - 원첫;
+    if (원머리 < 1 || 원줄 < 1 || 기물줄 < 1) throw new Error('기본양식의 메뉴 줄을 찾지 못했습니다.');
+    시트.insertRowsBefore(기물줄, 원줄);
+    기본.getRange(원첫, 1, 원줄, 13).copyTo(시트.getRange(기물줄, 1, 원줄, 13));
     var r;
-    for (r = 0; r < 줄수; r++) 시트.setRowHeight(기물줄 + r, 메뉴높이 || 시트.getRowHeight(본));
-    시트.getRange(기물줄, 2, 줄수, 1).breakApart();
-    시트.getRange(기물줄, 2, 줄수, 1).merge();
+    for (r = 0; r < 원줄; r++) 시트.setRowHeight(기물줄 + r, 메뉴높이 || 기본.getRowHeight(원첫));
     return 기물줄;
   }
 
-  function 채우기(시트, 계획값) {
+  function 채우기(시트, 계획값, 기본) {
     칸쓰기(시트, 'B2', 계획값.날짜, '@');
     칸쓰기(시트, 'E2', 계획값.고객, '@');
     if (계획값.종류) 칸쓰기(시트, 'J2', 계획값.종류, '@');
@@ -450,7 +457,7 @@ var 지시서 = (function () {
     var 기물 = 표채우기(시트, 머리 + 1, 계획값.표[0]);
     var i;
     for (i = 1; i < 계획값.표.length; i++) {
-      var 첫 = 묶음더하기(시트, 기물, Math.max(계획값.표[i].메뉴.length, 1), 메뉴높이);
+      var 첫 = 묶음더하기(시트, 기본, 기물, 메뉴높이);
       기물 = 표채우기(시트, 첫, 계획값.표[i]);
       묶음선(시트, 첫);
     }
@@ -487,7 +494,7 @@ var 지시서 = (function () {
     var 복사 = 기본.copyTo(책);
     try {
       복사.setName(계획값.탭이름);
-      채우기(복사, 계획값);
+      채우기(복사, 계획값, 기본);
       if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.flush) SpreadsheetApp.flush();
     } catch (오류) {
       책.deleteSheet(복사);
