@@ -700,6 +700,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       방법: 값.방법 || ''
     };
   }
+  function 진행중저장글() {
+    var 입금 = 견적편집 && 견적편집.내용 && 견적편집.내용.입금;
+    return 입금 && 입금.상태 === '입금' ? '입금완료 저장' : '미입금 저장';
+  }
   function 자유줄열기(줄) {
     줄 = 줄 || {};
     if (줄.종류 === '할인') return { 종류: '할인', 이름: 줄.이름 || '할인', 할인율: 줄.할인율 == null ? '' : 줄.할인율, 금액: 줄.금액 == null ? '' : 줄.금액 };
@@ -2421,6 +2425,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         입금.상태 = 상태;
         초안예약();
         견적머리그리기();
+        견적금액그리기();
       });
       줄.appendChild(단추);
     }
@@ -2724,13 +2729,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '진행중으로 저장' || 글 === '최종확정')) 버튼.disabled = true;
+      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '최종확정')) 버튼.disabled = true;
       버튼.addEventListener('click', 일);
       동작.appendChild(버튼);
     }
     단추('견적서 보기', 'btn sub', 견적서창열기);
     if (!견적편집.읽기전용) {
-      단추('진행중으로 저장', 'btn sub', function () { 견적저장('진행중'); });
+      단추(진행중저장글(), 'btn sub', function () { 견적저장('진행중'); });
       단추('최종확정', 'btn', 확정묻기);
     }
   }
