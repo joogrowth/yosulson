@@ -582,4 +582,5 @@ if (실패) {
   console.error(실패 + ' failed');
   process.exit(1);
 }
+require('child_process').execFileSync(process.execPath, [path.join(__dirname, '2단계-오래된목록.js')], { stdio: 'inherit' });
 console.log('모두 통과');

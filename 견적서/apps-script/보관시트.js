@@ -15,7 +15,11 @@ var 보관시트 = (function () {
     function 탭(이름, 칸) {
       var 시트 = 책.getSheetByName(이름);
       if (!시트) 시트 = 책.insertSheet(이름);
-      if (String(시트.getRange(1, 1).getValue()) !== 칸[0]) 시트.getRange(1, 1, 1, 칸.length).setValues([칸]);
+      var 너비 = Math.max(시트.getLastColumn(), 칸.length);
+      var 머리 = 시트.getRange(1, 1, 1, 너비).getValues()[0];
+      var 다름 = false;
+      for (var i = 0; i < 칸.length; i++) if (String(머리[i] || '') !== 칸[i]) 다름 = true;
+      if (다름) 시트.getRange(1, 1, 1, 칸.length).setValues([칸]);
       return 시트;
     }
     탭('견적서', 보관.견적칸);
