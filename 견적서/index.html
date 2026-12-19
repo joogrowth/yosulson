@@ -109,7 +109,7 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 #quoteList .listpages .btn{width:auto;min-width:44px;min-height:44px;height:44px;padding:0 10px;text-align:center;background:#fff;border:1px solid var(--line);color:var(--fg)}
 #quoteList .listpages .btn.on{border-color:#1b2430;font-weight:700}
 .quotecard{
-  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:start;
+  display:flex;flex-direction:column;gap:6px;align-items:stretch;
   width:100%;min-height:48px;padding:12px 12px 12px 14px;text-align:left;font:inherit;color:var(--fg);
   background:var(--card);border:1px solid var(--line);border-left-width:4px;border-radius:14px;cursor:pointer;
 }
@@ -117,11 +117,13 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .quotecard.paid{border-left-color:#EF9F27}
 .quotecard.confirmed{border-left-color:#639922}
 .quotecard.past{border-left-color:var(--muted)}
-.quotecard .who{grid-column:1;grid-row:1;margin:0;font-size:17px;font-weight:700;line-height:1.3}
-.quotecard .day{grid-column:1;grid-row:2;margin:0;font-size:13px;color:var(--muted)}
-.quotecard .marks{grid-column:2;grid-row:1;display:flex;flex-direction:row;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
-.quotecard .pill{box-sizing:border-box;border:1px solid transparent}
-.quotecard .dday{grid-column:2;grid-row:2;margin:0;font-size:12px;color:var(--muted);justify-self:end}
+.quotecard .who{display:flex;align-items:center;gap:8px;min-width:0;margin:0}
+.quotecard .who .name{flex:1;min-width:0;font-size:17px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+.quotecard .sub{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.quotecard .day{flex:1;min-width:0;margin:0;font-size:13px;color:var(--muted)}
+.quotecard .money{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.quotecard .pill{box-sizing:border-box;border:1px solid transparent;flex:0 0 auto}
+.quotecard .dday{margin:0;font-size:12px;color:var(--muted);flex:0 0 auto}
 .pill.unpaid{background:#FCEBEB;color:#791F1F}
 .pill.paid{background:#FAEEDA;color:#633806}
 .pill.confirmed{background:#EAF3DE;color:#27500A}
@@ -129,9 +131,6 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .pill.way.trip{background:#E3F4E1;color:#1E5B2A;border-color:#A9D8A5}
 .pill.way.ship{background:#FDE8F1;color:#8A1F52;border-color:#F0A9CB}
 .pill.way.pick{background:#E3F0FB;color:#1F4E79;border-color:#A5C8EA}
-@media (max-width:480px){
-  .quotecard .marks{flex-direction:column;align-items:flex-end}
-}
 .link{
   display:flex;align-items:center;justify-content:center;min-height:48px;
   color:var(--accent);font-weight:700;text-decoration:underline;
@@ -1139,6 +1138,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (행 && 행.입금상태 === '입금') return '입금완료';
     return '미입금';
   }
+  function 목록칸이름(키) {
+    return 키 === '입금완료' ? '입금' : 키;
+  }
   var 지난기록개월 = 3;
   function 지난기록기준일(오늘) {
     var 년 = Number(String(오늘 || '').slice(0, 4));
@@ -1299,7 +1301,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }).length;
       if (!수) return;
       합 += 수;
-      조각.push(키 + ' ' + 수 + '건');
+      조각.push(목록칸이름(키) + ' ' + 수 + '건');
     });
     if (!합) return '';
     return '다른 칸에 ' + 합 + '건 있습니다 · ' + 조각.join(' · ');
@@ -1322,7 +1324,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 수 = 묶음[하나.키].length;
       if (검색중) 수 = 묶음[하나.키].filter(function (행) { return 목록거름맞음(행, 검색, 날짜); }).length;
       else if (하나.키 === '지난기록') 수 = 묶음[하나.키].filter(function (행) { return 목록지난최근(행, 오늘); }).length;
-      단추.textContent = 하나.키 + ' ' + 수 + '건';
+      단추.textContent = 목록칸이름(하나.키) + ' ' + 수 + '건';
       단추.setAttribute('aria-pressed', 목록필터 === 하나.키 ? 'true' : 'false');
     });
     var 분류칸 = document.getElementById('quoteKind');
@@ -1370,36 +1372,45 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 단추 = document.createElement('button');
       단추.type = 'button';
       단추.className = 'quotecard ' + 모양.클래스;
-      var 이름 = document.createElement('p');
-      이름.className = 'who';
-      이름.textContent = 행.고객 || '고객 없음';
-      var 날 = document.createElement('p');
-      날.className = 'day';
-      날.textContent = 목록줄글(행);
-      var 표시 = document.createElement('div');
-      표시.className = 'marks';
-      var 상태 = document.createElement('span');
-      상태.className = 'pill ' + 모양.클래스;
-      상태.textContent = 칸키;
+      var 윗줄 = document.createElement('div');
+      윗줄.className = 'who';
       var 전달 = 목록전달방식(행);
       var 방식 = document.createElement('span');
       방식.className = 'pill way ' + 목록전달클래스(전달);
       방식.textContent = 전달;
-      표시.appendChild(상태);
-      표시.appendChild(방식);
-      목록돈표시(행, 칸키).forEach(function (글) {
-        var 돈 = document.createElement('span');
-        돈.className = 'pill ' + (글 === '입금' || 글 === '전체 입금' ? 'paid' : 'unpaid');
-        돈.textContent = 글;
-        표시.appendChild(돈);
-      });
+      var 이름 = document.createElement('span');
+      이름.className = 'name';
+      이름.textContent = 행.고객 || '고객 없음';
+      var 상태 = document.createElement('span');
+      상태.className = 'pill ' + 모양.클래스;
+      상태.textContent = 목록칸이름(칸키);
+      윗줄.appendChild(방식);
+      윗줄.appendChild(이름);
+      윗줄.appendChild(상태);
+      var 아랫줄 = document.createElement('div');
+      아랫줄.className = 'sub';
+      var 날 = document.createElement('p');
+      날.className = 'day';
+      날.textContent = 목록줄글(행);
+      아랫줄.appendChild(날);
+      var 돈글 = 목록돈표시(행, 칸키);
+      if (돈글.length) {
+        var 돈줄 = document.createElement('div');
+        돈줄.className = 'money';
+        돈글.forEach(function (글) {
+          var 돈 = document.createElement('span');
+          돈.className = 'pill ' + (글 === '입금' || 글 === '전체 입금' ? 'paid' : 'unpaid');
+          돈.textContent = 글;
+          돈줄.appendChild(돈);
+        });
+        아랫줄.appendChild(돈줄);
+      }
       var 남음 = document.createElement('p');
       남음.className = 'dday';
       남음.textContent = 남은날글(행.행사일자, 오늘);
-      단추.appendChild(이름);
-      단추.appendChild(표시);
-      단추.appendChild(날);
-      단추.appendChild(남음);
+      아랫줄.appendChild(남음);
+      단추.appendChild(윗줄);
+      단추.appendChild(아랫줄);
       단추.addEventListener('click', function () {
         불러오는중('견적서');
         요청('견적 열기', { 내부번호: 행.내부번호 }).then(function (연) {
@@ -1441,7 +1452,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<div class="listtools"><button class="btn" id="newQuote" type="button">+ 새 견적서</button>' +
       '<button class="btn sub" id="reloadQuotes" type="button">새로고침</button></div>' +
       '<p class="note findhint" id="quoteFreshHint" hidden>최신 목록 확인 중…</p>' +
-      '<div class="findrow"><div class="findmain"><select id="quoteKind" aria-label="분류"><option value="전체">전체</option><option value="미입금">미입금</option><option value="입금완료">입금완료</option><option value="최종확정">최종확정</option><option value="지난기록">지난기록</option></select>' +
+      '<div class="findrow"><div class="findmain"><select id="quoteKind" aria-label="분류"><option value="전체">전체</option><option value="미입금">미입금</option><option value="입금완료">입금</option><option value="최종확정">최종확정</option><option value="지난기록">지난기록</option></select>' +
       '<input id="quoteFind" type="text" placeholder="이름·전화번호로 검색" autocomplete="off"></div>' +
       '<div class="findday"><input id="quoteDay" type="text" inputmode="numeric" placeholder="행사일 예 1224" aria-label="행사일" autocomplete="off"><button class="btn sub" id="quoteDayClear" type="button">지우기</button></div></div>' +
       '<p class="note findhint" id="quoteDayHint" hidden></p>' +
@@ -1453,7 +1464,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       단추.type = 'button';
       단추.className = 'chipbtn ' + 하나.클래스;
       단추.setAttribute('data-filter', 하나.키);
-      단추.textContent = 목록원본.length ? 하나.키 + ' 0건' : 하나.키 + ' …';
+      단추.textContent = 목록원본.length ? 목록칸이름(하나.키) + ' 0건' : 목록칸이름(하나.키) + ' …';
       단추.addEventListener('click', function () {
         if (목록필터 === 하나.키) return;
         목록필터 = 하나.키;
@@ -1517,7 +1528,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           곳.textContent = (e2 && e2.message) || '목록을 불러오지 못했습니다.';
           목록묶음이름.forEach(function (하나) {
             var 단추 = document.querySelector('[data-filter="' + 하나.키 + '"]');
-            if (단추) 단추.textContent = 하나.키 + ' 0건';
+            if (단추) 단추.textContent = 목록칸이름(하나.키) + ' 0건';
           });
         }
       });
