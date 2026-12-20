@@ -455,13 +455,42 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     var r = routeAddresses(place);
     return '<div class="field" id="routeRead">' +
       '<span class="lbl">출발지</span><div class="muted" id="originRead">' + esc(r.originName + ' · ' + r.origin) + '</div>' +
-      '<span class="lbl">도착지</span><div id="destRead">' + esc(r.destination || '장소가 비어 있습니다') + '</div></div>';
+      '<span class="lbl">도착지</span><div id="destRead">' + esc(r.destination || '장소가 비어 있습니다') + '</div>' +
+      '<div class="muted" id="coordRead">좌표는 아직 없습니다.</div>' +
+      '<button class="btn sub" id="geocodeBtn" type="button">좌표로 바꾸기</button></div>';
+  }
+  function coordText(label, hit) {
+    if (!hit) return label + ': 좌표 없음';
+    if (!hit.ok) return label + ': ' + (hit.message || '좌표로 바꾸지 못했습니다');
+    return label + ': ' + hit.x + ', ' + hit.y + (hit.roadAddress ? ' · ' + hit.roadAddress : '') + (hit.demo ? ' · 미리보기' : '');
+  }
+  function showCoords(res) {
+    var el = $('#coordRead');
+    if (!el) return;
+    el.textContent = coordText('출발지 좌표', res && res.origin) + ' / ' + coordText('도착지 좌표', res && res.destination);
+  }
+  function bindGeocode() {
+    var btn = $('#geocodeBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var place = $('#place') ? $('#place').value : '';
+      busy(btn, true, '변환 중…');
+      api('geocode', { place: place }).then(function (res) {
+        showCoords(res);
+        S.coords = { origin: res.origin, destination: res.destination };
+        S.coordsPlace = destinationAddress(place);
+      }).catch(function (e) {
+        showCoords({ destination: { ok: false, message: e.message || '좌표로 바꾸지 못했습니다' } });
+      }).then(function () { busy(btn, false); });
+    });
   }
   function syncRouteRead(place) {
     var el = $('#destRead');
     if (!el) return routeAddresses(place);
     var r = routeAddresses(place);
     el.textContent = r.destination || '장소가 비어 있습니다';
+    var coord = $('#coordRead');
+    if (coord && S.coordsPlace !== r.destination) coord.textContent = '좌표는 아직 없습니다.';
     return r;
   }
   function calcPayload(c) {
@@ -736,6 +765,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       out.fee = feeRow.fee;
       out.row = demoView(feeRow);
       out.시트반영 = true;
+      return out;
+    }
+    if (b.action === 'geocode') {
+      var dest = destinationAddress(b.place);
+      out.origin = { ok: true, query: ORIGIN_ADDRESS, roadAddress: ORIGIN_ADDRESS, x: '126.0000000', y: '37.0000000', totalCount: 1, demo: true };
+      out.destination = dest
+        ? { ok: true, query: dest, roadAddress: dest, x: '126.9000000', y: '37.5000000', totalCount: 1, demo: true }
+        : { ok: false, query: '', message: '주소가 비어 있습니다.' };
       return out;
     }
     if (b.action === 'naverCalendar') {
@@ -1168,6 +1205,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       (row ? '<div class="btns"><button class="btn sub" id="delDraft" type="button">삭제</button></div>' : '') +
       '<div id="delDraftBox"></div></div>');
     bindTop();
+    bindGeocode();
     // 종류가 픽업이면 주 버튼은 항상 견적완료. 문의로 되돌린 뒤에도 같다.
     function syncPrimaryBtn() {
       var btn = $('#savePrimary');
@@ -1484,6 +1522,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           naverCalBtn(true)) +
       '</div>');
     bindTop();
+    bindGeocode();
     initDur('go', row.goMin || 0);
     initDur('back', row.backMin || 0);
     function syncCostFields() {

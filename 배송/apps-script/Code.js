@@ -18,6 +18,7 @@
  *   일정은 요술손일정(26년)에만 넣는다. 캘린더 번호는 스크립트 속성 NAVER_CALENDAR_ID. 없거나 내 캘린더 값이면 넣지 않는다.
  *   관리자 비밀번호를 잊었을 때: 프로젝트 설정 > 스크립트 속성에서 ADMIN_HASH, ADMIN_SALT 를 지우면 등록 화면이 다시 나온다.
  *   견적서 연결: 배송_견적서연결비밀, 배송_견적서웹앱. 값은 스크립트 속성에만 둔다.
+ *   지도 지오코딩: NAVER_MAP_CLIENT_ID, NAVER_MAP_CLIENT_SECRET. 로그인·캘린더 키와 다른 이름으로 스크립트 속성에만 둔다.
  *
  * 시트 구조
  *   연도 탭 '2026', '2027' …  한 탭에 그 해에 받은 주문 전부 (1행 묶음 이름, 2행 칸 이름, 3행부터 데이터)
@@ -91,6 +92,9 @@ var SPEC_KEYS = ['depart', 'km', 'fuel', 'toll', 'park', 'goMin', 'backMin'];
 // 1단계: 출발지는 요술손 케이터링 고정. 도착지는 견적문의 장소(place)에서 읽는다. 출발 칸은 시각이다.
 var ORIGIN_NAME = '요술손 케이터링';
 var ORIGIN_ADDRESS = '경기도 고양시 덕양구 중앙로 472번길 65 1층 (행신동)';
+var GEOCODE_URL = 'https://maps.apigw.ntruss.com/map-geocode/v2/geocode';
+var MAP_KEY_ID_PROP = 'NAVER_MAP_CLIENT_ID';
+var MAP_KEY_PROP = 'NAVER_MAP_CLIENT_SECRET';
 var CALC_KEYS = ['labor11', 'labor12', 'labor13', 'vehicle', 'fuelCost', 'tollTotal', 'upkeep', 'total11', 'total12', 'total13'];
 
 // ───────────────────────── 요청 입구 ─────────────────────────
@@ -529,6 +533,7 @@ function handle_(req) {
   else if (action === 'finalize') out = finalize_(req);
   else if (action === 'setStatus') out = setStatus_(req);
   else if (action === 'naverCalendar') out = naverCalendar_(req);
+  else if (action === 'geocode') out = geocodeRoute_(req);
   else if (action === 'quoteFeeCheck') {
     requireAdmin_(role, '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
     out = quoteFeeCheck_(req);
@@ -1113,6 +1118,65 @@ function withLock_(fn) {
 
 function destinationAddress_(place) {
   return String(place == null ? '' : place).replace(/\r\n?/g, '\n').trim();
+}
+
+function geocodeQuery_(address) {
+  return String(address || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) {
+    return line.replace(/\s+/g, ' ').trim();
+  }).filter(Boolean).join(' ');
+}
+
+function mapKeys_() {
+  var props = props_();
+  var id = String(props.getProperty(MAP_KEY_ID_PROP) || '');
+  var secret = String(props.getProperty(MAP_KEY_PROP) || '');
+  if (!id || !secret) fail_('config', '지도 키가 스크립트 속성에 없습니다.');
+  return { id: id, secret: secret };
+}
+
+function geocodeAddress_(address) {
+  var query = geocodeQuery_(address);
+  if (!query) return { ok: false, query: '', message: '주소가 비어 있습니다.' };
+  var keys = mapKeys_();
+  var res = UrlFetchApp.fetch(GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=5', {
+    method: 'get',
+    headers: {
+      'x-ncp-apigw-api-key-id': keys.id,
+      'x-ncp-apigw-api-key': keys.secret,
+      Accept: 'application/json'
+    },
+    muteHttpExceptions: true
+  });
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
+  if (res.getResponseCode() !== 200 || String(body.status || '') !== 'OK') {
+    return { ok: false, query: query, message: '주소를 좌표로 바꾸지 못했습니다.' };
+  }
+  var list = body.addresses || [];
+  var total = body.meta && body.meta.totalCount != null ? Number(body.meta.totalCount) : list.length;
+  if (!list.length || total < 1) return { ok: false, query: query, totalCount: 0, message: '맞는 주소를 찾지 못했습니다.' };
+  if (total > 1) return { ok: false, query: query, totalCount: total, message: '맞는 주소가 여러 곳입니다.' };
+  var hit = list[0] || {};
+  var x = String(hit.x || '');
+  var y = String(hit.y || '');
+  if (!x || !y) return { ok: false, query: query, message: '좌표가 없습니다.' };
+  return {
+    ok: true,
+    query: query,
+    roadAddress: String(hit.roadAddress || ''),
+    jibunAddress: String(hit.jibunAddress || ''),
+    x: x,
+    y: y,
+    totalCount: 1
+  };
+}
+
+function geocodeRoute_(req) {
+  var destination = destinationAddress_(req && req.place);
+  return {
+    origin: geocodeAddress_(ORIGIN_ADDRESS),
+    destination: destination ? geocodeAddress_(destination) : { ok: false, query: '', message: '주소가 비어 있습니다.' }
+  };
 }
 
 function routeAddresses_(place) {
