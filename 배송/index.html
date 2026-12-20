@@ -600,6 +600,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (i < 0) return esc(text);
     return esc(text.slice(0, i)) + '<u>' + esc(text.slice(i, i + query.length)) + '</u>' + esc(text.slice(i + query.length));
   }
+  function koreanPart(s) {
+    s = String(s || '').trim();
+    if (!s || /[A-Za-z]{2,}/.test(s)) return '';
+    return s;
+  }
   function isKoreanAddress(s) {
     s = String(s || '').trim();
     return /[가-힣]/.test(s) && !/[A-Za-z]{2,}/.test(s);
@@ -753,10 +758,10 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           if (String(props.countrycode || '').toUpperCase() && String(props.countrycode || '').toUpperCase() !== 'KR') return null;
           var loc = feat.geometry && feat.geometry.coordinates || [];
           return {
-            name: String(props.name || '').trim(),
+            name: koreanPart(props.name) || String(props.name || '').trim(),
             category: props.osm_value === 'school' ? '학교' : (props.osm_key === 'amenity' ? '장소' : ''),
-            roadAddress: [props.city || '', props.district || '', props.street || '', props.housenumber || ''].filter(Boolean).join(' '),
-            jibunAddress: [props.city || '', props.district || ''].filter(Boolean).join(' '),
+            roadAddress: [koreanPart(props.city), koreanPart(props.district), koreanPart(props.street), koreanPart(props.housenumber)].filter(Boolean).join(' '),
+            jibunAddress: [koreanPart(props.city), koreanPart(props.district)].filter(Boolean).join(' '),
             x: loc[0] != null ? String(loc[0]) : '',
             y: loc[1] != null ? String(loc[1]) : ''
           };

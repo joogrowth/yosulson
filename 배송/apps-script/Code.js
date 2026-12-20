@@ -1475,8 +1475,14 @@ function roadFromPlace_(hit) {
     .filter(Boolean).join(' ');
 }
 
+function koreanPart_(s) {
+  s = String(s || '').trim();
+  if (!s || /[A-Za-z]{2,}/.test(s)) return '';
+  return s;
+}
+
 function photonAddress_(props) {
-  return [props.city || '', props.district || '', props.street || '', props.housenumber || '']
+  return [koreanPart_(props.city), koreanPart_(props.district), koreanPart_(props.street), koreanPart_(props.housenumber)]
     .filter(Boolean).join(' ');
 }
 
@@ -1632,10 +1638,10 @@ function placeHitsFromPhoton_(query) {
     if (String(props.countrycode || '') && String(props.countrycode || '').toUpperCase() !== 'KR') return null;
     var loc = feat.geometry && feat.geometry.coordinates || [];
     return {
-      name: String(props.name || '').trim(),
-      category: categoryOf_(props),
+      name: koreanPart_(props.name) || String(props.name || '').trim(),
+      category: /[A-Za-z]{2,}/.test(String(categoryOf_(props) || '')) ? '' : categoryOf_(props),
       roadAddress: photonAddress_(props),
-      jibunAddress: [props.city || '', props.district || ''].filter(Boolean).join(' '),
+      jibunAddress: [koreanPart_(props.city), koreanPart_(props.district)].filter(Boolean).join(' '),
       x: loc[0] != null ? String(loc[0]) : '',
       y: loc[1] != null ? String(loc[1]) : '',
       hasNumber: !!props.housenumber
