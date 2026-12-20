@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<!-- place-ko-only-20261221c -->
+<!-- place-search-fast-20261221 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>배송견적</title>
@@ -118,9 +118,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
 .past .p div{min-width:0;overflow-wrap:anywhere}
 .past .p small{display:block;color:var(--muted);font-size:12px}
 .place-wrap{position:relative}
-#place{min-height:42px}
+#place{min-height:42px;padding-left:38px;padding-right:38px}
+.place-ico,.place-spin{position:absolute;top:50%;width:18px;height:18px;margin-top:-9px;pointer-events:none;z-index:1}
+.place-ico{left:11px;color:var(--muted)}
+.place-spin{display:none;right:11px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:placeSpin .7s linear infinite}
+.place-wrap.searching .place-spin{display:block}
+.place-wrap.searching #place{border-color:var(--accent)}
+@keyframes placeSpin{to{transform:rotate(360deg)}}
 .suggest{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;display:flex;flex-direction:column;width:100%;max-width:100%;max-height:min(70vh,560px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 8px 20px rgba(0,0,0,.12);box-sizing:border-box}
 .suggest:empty{display:none}
+.suggest .suggest-busy{padding:10px 12px;color:var(--muted);font-size:13px}
 .suggest button{display:flex;align-items:flex-start;gap:8px;width:100%;flex:0 0 auto;text-align:left;background:var(--card);border:0;border-top:1px solid var(--line);border-radius:0;padding:8px 10px;min-height:0;height:auto;font-size:14px;line-height:1.35}
 .suggest button .pin{flex:0 0 18px;color:#03c75a;font-size:16px;line-height:1.4}
 .suggest button .body{flex:1;min-width:0}
@@ -627,10 +634,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       y: hit.y || ''
     };
   }
+  function setPlaceSearching(on) {
+    var wrap = document.querySelector('.place-wrap');
+    if (wrap) wrap.classList.toggle('searching', !!on);
+  }
   function drawPlaceSuggest(list, message) {
     var box = $('#placeSuggest');
     var note = $('#placeSuggestNote');
     if (!box) return;
+    setPlaceSearching(false);
     list = (list || []).map(koreanPlaceHit).filter(Boolean);
     if (!list || !list.length) {
       box.innerHTML = '';
@@ -674,11 +686,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       }
       S.placeConfirmed = '';
       clearRouteDisplay();
-      if (!address) { drawPlaceSuggest([], '상호, 건물, 도로명을 입력하면 후보가 나옵니다.'); return; }
+      if (!address) {
+        setPlaceSearching(false);
+        drawPlaceSuggest([], '상호, 건물, 도로명을 입력하면 후보가 나옵니다.');
+        return;
+      }
       var note = $('#placeSuggestNote');
       var box = $('#placeSuggest');
-      if (note) note.textContent = '';
-      if (box) box.innerHTML = '';
+      setPlaceSearching(true);
+      if (note) note.textContent = '찾는 중…';
+      if (box) box.innerHTML = '<div class="suggest-busy">찾는 중…</div>';
       timer = setTimeout(function () {
         var mine = (S.suggestSeq || 0) + 1;
         S.suggestSeq = mine;
@@ -692,7 +709,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         }).catch(function (e) {
           paint([], e.message || '후보 주소를 불러오지 못했습니다.');
         });
-      }, 300);
+      }, 120);
     }
     input.addEventListener('compositionstart', function () { composing = true; });
     input.addEventListener('compositionend', function () { composing = false; searchPlace(); });
@@ -1603,7 +1620,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><label for="date">날짜 <span id="wd" class="muted"></span></label><input id="date" type="date" value="' + esc(d.date) + '"><span class="muted">아직 정해지지 않았으면 비워 두세요.</span></div>' +
       '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], '도착 두 번째') + '</div></div>' +
       '<div class="field"><span class="lbl">행사시간 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('e1', e[0], '행사시간') + '<span>~</span>' + timeInputHTML('e2', e[1], '행사시간 두 번째') + '</div></div>' +
-      '<div class="field"><label for="place">장소</label><div class="place-wrap"><input id="place" type="text" autocomplete="off" placeholder="상호, 건물, 도로명" value="' + esc(d.place) + '">' +
+      '<div class="field"><label for="place">장소</label><div class="place-wrap"><span class="place-ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span><input id="place" type="search" enterkeyhint="search" autocomplete="off" placeholder="장소 검색 (상호, 건물, 도로명)" value="' + esc(d.place) + '"><span class="place-spin" aria-hidden="true"></span>' +
       '<div class="suggest" id="placeSuggest" role="listbox"></div></div>' +
       '<p class="muted" id="placeSuggestNote">상호, 건물, 도로명을 입력하면 후보가 나옵니다. 고르면 그 주소가 장소 칸에 들어갑니다.</p></div>' +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +

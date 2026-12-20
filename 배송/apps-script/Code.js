@@ -1282,9 +1282,8 @@ function ncpLimitMessage_(code) {
   return '';
 }
 
-function geocodeHits_(query, keys) {
-  var coord = originCoordinate_(keys);
-  var first = geocodeFetch_(query, keys, GEOCODE_COUNT, 1, coord);
+function geocodeHits_(query, keys, count) {
+  var first = geocodeFetch_(query, keys, count || 10, 1, '');
   if (first.code === 401 || first.code === 403 || first.code === 429) {
     return { auth: true, code: first.code, hits: [] };
   }
@@ -1310,16 +1309,15 @@ function geocodeSuggest_(req) {
   var query = geocodeQuery_(req && req.address);
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
-  var places = placeSuggest_(query, keys);
   if (looksLikePlaceName_(query) || isShopQuery_(query)) {
+    var places = placeSuggest_(query, keys);
     return { suggestions: places, message: places.length ? '' : '후보 주소가 없습니다.' };
   }
-  var geo = geocodeHits_(query, keys);
-  if (geo.auth && !places.length) {
+  var geo = geocodeHits_(query, keys, 10);
+  if (geo.auth) {
     return { suggestions: [], message: ncpLimitMessage_(geo.code) || '지도 키 인증에 실패했습니다.' };
   }
-  var list = mergeSuggest_(geo.hits, places);
-  list = (list || []).map(koreanPlaceHit_).filter(Boolean);
+  var list = (geo.hits || []).map(koreanPlaceHit_).filter(Boolean);
   return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
 }
 
@@ -1537,41 +1535,38 @@ function localSearchHeaders_(id, secret, naverStyle) {
 }
 
 function placeHitsFromNaverList_(queries, keys) {
+  var query = '';
+  var i;
+  for (i = 0; i < (queries || []).length; i++) {
+    if (queries[i]) { query = queries[i]; break; }
+  }
+  if (!query) return [];
   var search = searchKeys_(keys);
-  var reqs = [];
-  var seen = {};
-  function addReq(url, headers) {
-    var key = url + '|' + (headers['X-Naver-Client-Id'] || headers['X-NCP-APIGW-API-KEY-ID'] || '');
-    if (seen[key]) return;
-    seen[key] = true;
-    reqs.push({ url: url, method: 'get', headers: headers, muteHttpExceptions: true });
+  var req;
+  if (search.id && search.secret) {
+    req = {
+      url: 'https://openapi.naver.com/v1/search/local.json?display=10&start=1&sort=random&query=' + encodeURIComponent(query),
+      method: 'get',
+      headers: localSearchHeaders_(search.id, search.secret, true),
+      muteHttpExceptions: true
+    };
+  } else {
+    req = {
+      url: 'https://naverapihub.apigw.ntruss.com/search/v1/local?display=10&start=1&sort=random&format=json&query=' + encodeURIComponent(query),
+      method: 'get',
+      headers: localSearchHeaders_(keys.id, keys.secret, false),
+      muteHttpExceptions: true
+    };
   }
-  (queries || []).forEach(function (query) {
-    if (!query) return;
-    var hub = 'https://naverapihub.apigw.ntruss.com/search/v1/local?display=5&start=1&sort=random&format=json&query=' +
-      encodeURIComponent(query);
-    var open = 'https://openapi.naver.com/v1/search/local.json?display=5&start=1&sort=random&query=' +
-      encodeURIComponent(query);
-    addReq(hub, localSearchHeaders_(keys.id, keys.secret, false));
-    if (search.id && search.secret) {
-      addReq(open, localSearchHeaders_(search.id, search.secret, true));
-      addReq(hub, localSearchHeaders_(search.id, search.secret, false));
-    }
+  var res;
+  try { res = UrlFetchApp.fetch(req.url, req); } catch (e) { return []; }
+  if (!res || res.getResponseCode() !== 200) return [];
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e2) { body = {}; }
+  var items = body.places || body.items || [];
+  return items.map(mapLocalItem_).filter(function (hit) {
+    return hit.name || hit.roadAddress || hit.jibunAddress;
   });
-  var resps = [];
-  try { resps = UrlFetchApp.fetchAll(reqs); } catch (e) { resps = []; }
-  var out = [];
-  var r;
-  for (r = 0; r < resps.length; r++) {
-    if (!resps[r] || resps[r].getResponseCode() !== 200) continue;
-    var body = {};
-    try { body = JSON.parse(resps[r].getContentText() || '{}'); } catch (e2) { body = {}; }
-    var items = body.places || body.items || [];
-    out = mergeSuggest_(out, items.map(mapLocalItem_).filter(function (hit) {
-      return hit.name || hit.roadAddress || hit.jibunAddress;
-    }));
-  }
-  return out;
 }
 
 function shopFallbackSpec_(query) {
@@ -1589,25 +1584,13 @@ function shopFallbackSpec_(query) {
 function shopNameFallback_(query, keys) {
   var spec = shopFallbackSpec_(query);
   if (!spec) return [];
-  var geo = geocodeHits_(spec.address, keys);
-  var hit = (geo.hits || [])[0];
-  if (!hit) {
-    return [{
-      name: spec.name,
-      category: spec.category,
-      roadAddress: spec.jibun ? spec.jibun + ' ' + spec.address.replace(/^서울\s+\S+\s+/, '') : spec.address,
-      jibunAddress: spec.jibun,
-      x: '',
-      y: ''
-    }];
-  }
   return [{
     name: spec.name,
     category: spec.category,
-    roadAddress: formatNaverPlaceAddr_(hit.roadAddress, hit.jibunAddress) || spec.address,
-    jibunAddress: shortSido_(hit.jibunAddress) || spec.jibun,
-    x: hit.x || '',
-    y: hit.y || ''
+    roadAddress: spec.address,
+    jibunAddress: spec.jibun,
+    x: '',
+    y: ''
   }];
 }
 
@@ -1638,8 +1621,7 @@ function koreanPlaceHit_(hit) {
 
 function placeSuggest_(query, keys) {
   var variants = placeQueryVariants_(query);
-  var naverQs = variants.slice(0, 3);
-  var raw = placeHitsFromNaverList_(naverQs, keys).filter(function (hit) {
+  var raw = placeHitsFromNaverList_([variants[0] || query], keys).filter(function (hit) {
     return naverHitUseful_(hit, variants);
   });
   if (!raw.length) raw = shopNameFallback_(query, keys);
