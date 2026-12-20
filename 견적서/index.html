@@ -33,6 +33,9 @@ h2{font-size:16px;margin:8px 0 0}
 .quote .field{gap:0}
 .field > span{font-size:13px;color:var(--muted);line-height:1.2}
 .quote .field > span{margin:0 0 var(--label)}
+.notehead{display:flex;align-items:baseline;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:0 0 var(--label)}
+.notehead > span{margin:0}
+.notehead .hint{font-size:12px;font-weight:400;color:var(--muted);line-height:1.3}
 label{font-size:13px;color:var(--muted)}
 input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],textarea,select{
   display:block;width:100%;max-width:100%;min-width:0;font:inherit;font-size:16px;color:var(--fg);background:var(--box);
@@ -1836,7 +1839,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     넣기(장소줄, '행사장소', '행사장소', 'text');
     장소줄.appendChild(전달칸);
     행사.appendChild(장소줄);
-    행사.appendChild(칸('품목·특이사항', 머리값.품목특이사항, function (값) { 머리값.품목특이사항 = 값; }, 잠금, '긴글'));
+    var 특이칸 = 칸('품목·특이사항', 머리값.품목특이사항, function (값) { 머리값.품목특이사항 = 값; }, 잠금, '긴글');
+    var 특이이름 = 특이칸.querySelector('span');
+    var 특이머리 = document.createElement('span');
+    특이머리.className = 'notehead';
+    특이칸.insertBefore(특이머리, 특이이름);
+    특이머리.appendChild(특이이름);
+    var 특이안내 = document.createElement('span');
+    특이안내.className = 'hint';
+    특이안내.textContent = '배송 견적과 네이버 캘린더에 내용은 동일하다';
+    특이머리.appendChild(특이안내);
+    행사.appendChild(특이칸);
     위.appendChild(행사);
     상자.appendChild(위);
   }
