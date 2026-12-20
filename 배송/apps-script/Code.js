@@ -1244,11 +1244,14 @@ function routeQuote_(req) {
   if (!destination.ok) fail_('bad', destination.message || '도착지 주소를 확인하지 못했습니다.');
   var go = directionLeg_(origin, destination);
   if (!go.ok) fail_('bad', '가는 경로를 찾지 못했습니다.');
+  var back = directionLeg_(destination, origin);
+  if (!back.ok) fail_('bad', '오는 경로를 찾지 못했습니다.');
   return {
     ok: true,
     origin: origin,
     destination: destination,
-    go: go
+    go: go,
+    back: back
   };
 }
 

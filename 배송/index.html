@@ -117,6 +117,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
 .past .p small{display:block;color:var(--muted);font-size:12px}
 .suggest{display:flex;flex-direction:column;gap:6px}
 .suggest button{text-align:left;background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px}
+.leg{background:var(--box);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.leg strong{display:block;margin-bottom:4px}
 .err{color:var(--danger);font-size:13px;min-height:1.2em}
 .login{margin-top:12vh}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
@@ -460,8 +462,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<span class="lbl">도착지</span><div id="destRead">' + esc(r.destination || '장소가 비어 있습니다') + '</div>' +
       '<div class="muted" id="coordRead">좌표는 아직 없습니다.</div>' +
       '<button class="btn sub" id="geocodeBtn" type="button">좌표로 바꾸기</button>' +
-      '<button class="btn" id="routeQuoteBtn" type="button">가는 경로 조회</button>' +
-      '<pre class="msg" id="routeQuoteResult">요술손에서 도착지까지의 거리와 시간이 여기에 나옵니다.</pre></div>';
+      '<button class="btn" id="routeQuoteBtn" type="button">경로 조회</button>' +
+      '<p class="muted">가는 길과 오는 길을 각각 따로 조회합니다. 소요 시간은 조회한 순간의 교통입니다.</p>' +
+      '<div class="msg" id="routeQuoteResult">가는 길과 오는 길의 거리와 시간이 여기에 나옵니다.</div></div>';
   }
   function coordText(label, hit) {
     if (!hit) return label + ': 좌표 없음';
@@ -537,24 +540,26 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function showRouteQuote(res) {
     var el = $('#routeQuoteResult');
     if (!el) return;
-    if (!res || !res.ok) {
-      el.textContent = (res && res.message) || '가는 경로를 조회하지 못했습니다.';
+    if (!res || !res.ok || !res.go || !res.back) {
+      el.textContent = (res && res.message) || '경로를 조회하지 못했습니다.';
       return;
     }
-    el.textContent = [
-      '출발지: 요술손 케이터링',
-      '도착지: ' + ((res.destination && (res.destination.roadAddress || res.destination.query)) || ''),
-      '거리: ' + res.go.km + 'km',
-      '소요 시간: ' + res.go.min + '분',
-      res.demo ? '미리보기 결과입니다. 실제 지도 결과가 아닙니다.' : '실제 지도 결과입니다.'
-    ].join('\n');
+    var dest = (res.destination && (res.destination.roadAddress || res.destination.query)) || '';
+    el.innerHTML = '<div>출발지: 요술손 케이터링</div><div>도착지: ' + esc(dest) + '</div>' +
+      '<div class="cols">' +
+      '<div class="leg" id="goLeg"><strong>가는 길</strong>거리: ' + esc(String(res.go.km)) + 'km<br>소요 시간: ' + esc(String(res.go.min)) + '분</div>' +
+      '<div class="leg" id="backLeg"><strong>오는 길</strong>거리: ' + esc(String(res.back.km)) + 'km<br>소요 시간: ' + esc(String(res.back.min)) + '분</div>' +
+      '</div><div>' + (res.demo ? '미리보기 결과입니다. 실제 지도 결과가 아닙니다.' : '실제 지도 결과입니다.') + '</div>';
   }
   function fillSpecsFromRoute(res) {
-    if (!res || !res.ok || !$('#km')) return;
+    if (!res || !res.ok || !res.go || !res.back || !$('#km')) return;
     $('#km').value = res.go.km;
     if ($('#fuel')) $('#fuel').value = res.go.fuel;
     if ($('#toll')) $('#toll').value = res.go.toll;
-    if (typeof setDur === 'function') setDur('go', res.go.min);
+    if (typeof setDur === 'function') {
+      setDur('go', res.go.min);
+      setDur('back', res.back.min);
+    }
   }
   function bindRouteQuote() {
     var btn = $('#routeQuoteBtn');
@@ -567,7 +572,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         fillSpecsFromRoute(res);
         S.routeQuote = res;
       }).catch(function (e) {
-        showRouteQuote({ ok: false, message: e.message || '가는 경로를 조회하지 못했습니다.' });
+        showRouteQuote({ ok: false, message: e.message || '경로를 조회하지 못했습니다.' });
       }).then(function () { busy(btn, false); });
     });
   }
@@ -590,7 +595,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function geocodeTestHTML() {
     return '<div class="card" id="geocodeTest"><h2>지오코딩 시험</h2>' +
-      '<p class="muted">주소를 직접 넣고 변환을 실행한 뒤, 나온 좌표를 화면에서 확인합니다. 가는 경로 조회는 견적문의 화면에서 합니다.</p>' +
+      '<p class="muted">주소를 직접 넣고 변환을 실행한 뒤, 나온 좌표를 화면에서 확인합니다. 경로 조회는 견적문의 화면에서 합니다.</p>' +
       '<div class="field"><label for="geoTestAddr">시험 주소</label><input id="geoTestAddr" autocomplete="off" placeholder="주소를 입력하면 후보가 나옵니다"></div>' +
       '<div class="suggest" id="geoSuggest"></div>' +
       '<p class="muted" id="geoSuggestNote">후보를 고르면 정확한 주소가 들어갑니다.</p>' +
@@ -974,6 +979,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       out.demo = true;
       out.destination = { ok: true, query: dest, roadAddress: dest };
       out.go = { ok: true, km: 12, min: 25, toll: 0, fuel: 1800, distanceM: 12000, durationMs: 1500000 };
+      out.back = { ok: true, km: 13, min: 28, toll: 0, fuel: 1900, distanceM: 13000, durationMs: 1680000 };
       return out;
     }
     if (b.action === 'geocode') {
