@@ -1302,25 +1302,129 @@ function geocodeHits_(query, keys) {
   };
 }
 
+function looksLikePlaceName_(query) {
+  var q = String(query || '').trim();
+  if (!q) return false;
+  if (/특별시|광역시|번길|번지|아파트|오피스텔/.test(q)) return false;
+  if (/(?:시|군|구|읍|면|동|리)\s/.test(q)) return false;
+  if (/\d+(?:길|로)\s*\d/.test(q)) return false;
+  return true;
+}
+
 function geocodeSuggest_(req) {
   var query = geocodeQuery_(req && req.address);
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
   var places = placeSuggest_(query, keys);
-  if (places.length && !/\d/.test(query)) {
-    return { suggestions: places, message: '' };
-  }
   var geo = geocodeHits_(query, keys);
   if (geo.auth && !places.length) {
     return { suggestions: [], message: ncpLimitMessage_(geo.code) || '지도 키 인증에 실패했습니다.' };
   }
-  var list = /\d/.test(query) ? mergeSuggest_(geo.hits, places) : mergeSuggest_(places, geo.hits);
+  if (!geo.auth) {
+    var extra = placeQueryVariants_(query).filter(function (v) {
+      return v !== query && /(대로|\s로\s|\s길\s|로\s\d|길\s\d)/.test(' ' + v + ' ');
+    }).slice(0, 2);
+    var i;
+    for (i = 0; i < extra.length; i++) {
+      var more = geocodeHits_(extra[i], keys);
+      if (!more.auth) geo.hits = mergeSuggest_(geo.hits, more.hits);
+    }
+  }
+  var list = looksLikePlaceName_(query) ? mergeSuggest_(places, geo.hits) : mergeSuggest_(geo.hits, places);
   return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
 }
 
 function streetName_(address) {
   var parts = String(address || '').trim().split(/\s+/);
   return parts.length ? parts[parts.length - 1] : '';
+}
+
+function compactPlaceQuery_(query) {
+  return String(query || '').replace(/\s+/g, '');
+}
+
+function placeQueryVariants_(query) {
+  var q = String(query || '').trim().replace(/\s+/g, ' ')
+    .replace(/\s*(가서|있는|쪽에|근처)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  var out = [];
+  function add(v) {
+    v = String(v || '').trim().replace(/\s+/g, ' ');
+    if (!v) return;
+    var k = v.toLowerCase();
+    if (out.some(function (x) { return x.toLowerCase() === k; })) return;
+    out.push(v);
+  }
+  add(q);
+  add(compactPlaceQuery_(q));
+  var spaced = q.replace(/([A-Za-z가-힣])(\d)/g, '$1 $2').replace(/(\d)([A-Za-z가-힣])/g, '$1 $2');
+  add(spaced);
+  add(compactPlaceQuery_(spaced));
+  if (/[A-Za-z]/.test(spaced)) {
+    add(spaced.toUpperCase());
+    add(compactPlaceQuery_(spaced).toUpperCase());
+  }
+  var hn = /^([가-힣]{2,8})\s+(\d{1,5})$/.exec(spaced);
+  if (hn) {
+    add(hn[1] + hn[2]);
+    add(hn[1] + ' ' + hn[2]);
+    add(hn[1] + '대로 ' + hn[2]);
+    add(hn[1] + '로 ' + hn[2]);
+  }
+  var region = /^(이태원|한남|강남|서초|홍대|명동|서울|영동|일산|행신|고양|용산)\s+/;
+  if (region.test(spaced)) {
+    var rest = spaced.replace(region, '');
+    if (rest && !/^\d+$/.test(rest)) add(rest);
+  }
+  var mode = /\bmode\s*(\d+)\b/i.exec(q) || /\bmode\s*(\d+)\b/i.exec(spaced);
+  if (mode) {
+    add('MODE ' + mode[1]);
+    add('모드 ' + mode[1]);
+    add('모드' + mode[1]);
+  }
+  return out.slice(0, 8);
+}
+
+function queryTokens_(query) {
+  var s = String(query || '').toLowerCase().replace(/([a-z가-힣])(\d)/g, '$1 $2').replace(/(\d)([a-z가-힣])/g, '$1 $2');
+  return s.split(/[^0-9a-z가-힣]+/).filter(function (t) { return t.length; });
+}
+
+function textHasToken_(text, token) {
+  text = String(text || '').toLowerCase();
+  token = String(token || '').toLowerCase();
+  if (!token) return true;
+  if (/^\d+$/.test(token)) return new RegExp('(?:^|\\D)' + token + '(?:\\D|$)').test(text);
+  return text.indexOf(token) >= 0;
+}
+
+function compactHay_(hit) {
+  return [hit && hit.name, hit && hit.roadAddress, hit && hit.jibunAddress].join('').replace(/\s+/g, '').toLowerCase();
+}
+
+function naverHitUseful_(hit, variants) {
+  var hay = compactHay_(hit);
+  if (!hay) return false;
+  return (variants || []).some(function (v) {
+    var tokens = queryTokens_(v);
+    if (!tokens.length) return false;
+    return tokens.some(function (t) {
+      if (/^\d+$/.test(t)) return textHasToken_(hay, t);
+      return t.length >= 2 && hay.indexOf(t) >= 0;
+    });
+  });
+}
+
+function osmHitUseful_(hit, query) {
+  var name = String(hit && hit.name || '').replace(/\s+/g, '').toLowerCase();
+  if (!name) return false;
+  var compactQ = compactPlaceQuery_(query).toLowerCase();
+  if (compactQ && name.indexOf(compactQ) >= 0) return true;
+  var tokens = queryTokens_(query);
+  var nameTokens = tokens.filter(function (t) { return !/^\d+$/.test(t) && t.length >= 2; });
+  var numTokens = tokens.filter(function (t) { return /^\d+$/.test(t); });
+  if (nameTokens.length && !nameTokens.every(function (t) { return name.indexOf(t) >= 0; })) return false;
+  if (numTokens.length && !numTokens.every(function (t) { return textHasToken_(name, t); })) return false;
+  return nameTokens.length > 0 || numTokens.length > 0;
 }
 
 function mergeSuggest_(base, extra) {
@@ -1404,9 +1508,10 @@ function safeFetch_(url, opt) {
 
 function searchKeys_(mapKeys) {
   var props = props_();
-  var id = String(props.getProperty('NAVER_SEARCH_CLIENT_ID') || props.getProperty('NAVER_CLIENT_ID') || mapKeys.id || '');
-  var secret = String(props.getProperty('NAVER_SEARCH_CLIENT_SECRET') || props.getProperty('NAVER_CLIENT_SECRET') || mapKeys.secret || '');
-  return { id: id, secret: secret };
+  var id = String(props.getProperty('NAVER_SEARCH_CLIENT_ID') || props.getProperty('NAVER_CLIENT_ID') || '');
+  var secret = String(props.getProperty('NAVER_SEARCH_CLIENT_SECRET') || props.getProperty('NAVER_CLIENT_SECRET') || '');
+  if (id && secret) return { id: id, secret: secret };
+  return { id: '', secret: '' };
 }
 
 function mapLocalItem_(hit) {
@@ -1421,39 +1526,39 @@ function mapLocalItem_(hit) {
 }
 
 function placeHitsFromNaver_(query, keys) {
-  var coord = originCoordinate_(keys);
+  return placeHitsFromNaverList_([query], keys);
+}
+
+function placeHitsFromNaverList_(queries, keys) {
   var search = searchKeys_(keys);
   var reqs = [];
-  var i;
-  for (i = 0; i < PLACE_SEARCH_URLS.length; i++) {
-    reqs.push({
-      url: PLACE_SEARCH_URLS[i] + '?query=' + encodeURIComponent(query) +
-        (coord ? '&coordinate=' + encodeURIComponent(coord) : ''),
-      method: 'get',
-      headers: {
-        'x-ncp-apigw-api-key-id': keys.id,
-        'x-ncp-apigw-api-key': keys.secret,
-        Accept: 'application/json'
-      },
-      muteHttpExceptions: true
-    });
-  }
-  var u;
-  for (u = 0; u < LOCAL_SEARCH_URLS.length; u++) {
-    var localUrl = LOCAL_SEARCH_URLS[u] + (LOCAL_SEARCH_URLS[u].indexOf('?') >= 0 ? '&' : '?') +
-      'display=5&start=1&sort=random&query=' + encodeURIComponent(query);
-    if (LOCAL_SEARCH_URLS[u].indexOf('naverapihub') >= 0) localUrl += '&format=json';
-    reqs.push({
-      url: localUrl,
-      method: 'get',
-      headers: {
-        'X-NCP-APIGW-API-KEY-ID': keys.id,
-        'X-NCP-APIGW-API-KEY': keys.secret,
-        Accept: 'application/json'
-      },
-      muteHttpExceptions: true
-    });
-    if (search.id && search.secret) {
+  var seenUrl = {};
+  (queries || []).forEach(function (query) {
+    if (!query) return;
+    var p;
+    for (p = 0; p < PLACE_SEARCH_URLS.length; p++) {
+      var placeUrl = PLACE_SEARCH_URLS[p] + '?query=' + encodeURIComponent(query);
+      if (seenUrl[placeUrl]) continue;
+      seenUrl[placeUrl] = true;
+      reqs.push({
+        url: placeUrl,
+        method: 'get',
+        headers: {
+          'x-ncp-apigw-api-key-id': keys.id,
+          'x-ncp-apigw-api-key': keys.secret,
+          Accept: 'application/json'
+        },
+        muteHttpExceptions: true
+      });
+    }
+    if (!search.id || !search.secret) return;
+    var u;
+    for (u = 0; u < LOCAL_SEARCH_URLS.length; u++) {
+      var localUrl = LOCAL_SEARCH_URLS[u] + (LOCAL_SEARCH_URLS[u].indexOf('?') >= 0 ? '&' : '?') +
+        'display=5&start=1&sort=comment&query=' + encodeURIComponent(query);
+      if (LOCAL_SEARCH_URLS[u].indexOf('naverapihub') >= 0) localUrl += '&format=json';
+      if (seenUrl[localUrl]) continue;
+      seenUrl[localUrl] = true;
       reqs.push({
         url: localUrl,
         method: 'get',
@@ -1465,7 +1570,7 @@ function placeHitsFromNaver_(query, keys) {
         muteHttpExceptions: true
       });
     }
-  }
+  });
   var resps = [];
   try { resps = UrlFetchApp.fetchAll(reqs); } catch (e) { resps = []; }
   var out = [];
@@ -1483,9 +1588,9 @@ function placeHitsFromNaver_(query, keys) {
 }
 
 function placeHitsFromPhoton_(query) {
-  var res = safeFetch_('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=10', {
+  var res = safeFetch_('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=10&lat=37.62&lon=126.83', {
     method: 'get',
-    headers: { 'User-Agent': 'yosulson-baesong/1.0 (delivery address candidates)' },
+    headers: { 'User-Agent': 'yosulson-baesong/1.0 (https://github.com/joogrowth/yosulson)' },
     muteHttpExceptions: true
   });
   if (!res || res.getResponseCode() !== 200) return [];
@@ -1534,7 +1639,25 @@ function placeHitsFromName_(query) {
 }
 
 function placeSuggest_(query, keys) {
-  var raw = mergeSuggest_(placeHitsFromName_(query), placeHitsFromNaver_(query, keys));
+  var variants = placeQueryVariants_(query);
+  var naverQs = variants.slice(0, 4);
+  var raw = placeHitsFromNaverList_(naverQs, keys).filter(function (hit) {
+    return naverHitUseful_(hit, variants);
+  });
+  var osm = [];
+  var i;
+  for (i = 0; i < Math.min(3, variants.length); i++) {
+    osm = mergeSuggest_(osm, placeHitsFromPhoton_(variants[i]));
+  }
+  osm = osm.filter(function (hit) {
+    return variants.some(function (v) { return osmHitUseful_(hit, v); });
+  });
+  raw = mergeSuggest_(raw, osm);
+  if (!raw.length && variants[0]) {
+    raw = placeHitsFromName_(variants[0]).filter(function (hit) {
+      return variants.some(function (v) { return osmHitUseful_(hit, v); });
+    });
+  }
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }
@@ -2044,7 +2167,7 @@ function quoteFeeSend_(req) {
 
 function probePlaceSearch() {
   var keys = mapKeys_();
-  return ['상산초등학교', '상탄초등학교', '스타벅스 행신', '명지병원', '일산서구청'].map(function (q) {
+  return ['mode127', 'MODE 127', '이태원 MODE 127', '상산초등학교', '상탄초등학교', '고진모 대성', '강남 77', '강남77'].map(function (q) {
     var geo = geocodeHits_(q, keys);
     var places = placeSuggest_(q, keys);
     return {

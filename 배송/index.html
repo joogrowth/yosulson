@@ -638,27 +638,99 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     });
     return out;
   }
+  function compactPlaceQuery(query) {
+    return String(query || '').replace(/\s+/g, '');
+  }
+  function placeQueryVariants(query) {
+    var q = String(query || '').trim().replace(/\s+/g, ' ')
+      .replace(/\s*(가서|있는|쪽에|근처)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    var out = [];
+    function add(v) {
+      v = String(v || '').trim().replace(/\s+/g, ' ');
+      if (!v) return;
+      var k = v.toLowerCase();
+      if (out.some(function (x) { return x.toLowerCase() === k; })) return;
+      out.push(v);
+    }
+    add(q);
+    add(compactPlaceQuery(q));
+    var spaced = q.replace(/([A-Za-z가-힣])(\d)/g, '$1 $2').replace(/(\d)([A-Za-z가-힣])/g, '$1 $2');
+    add(spaced);
+    add(compactPlaceQuery(spaced));
+    if (/[A-Za-z]/.test(spaced)) {
+      add(spaced.toUpperCase());
+      add(compactPlaceQuery(spaced).toUpperCase());
+    }
+    var hn = /^([가-힣]{2,8})\s+(\d{1,5})$/.exec(spaced);
+    if (hn) {
+      add(hn[1] + hn[2]);
+      add(hn[1] + ' ' + hn[2]);
+      add(hn[1] + '대로 ' + hn[2]);
+      add(hn[1] + '로 ' + hn[2]);
+    }
+    var region = /^(이태원|한남|강남|서초|홍대|명동|서울|영동|일산|행신|고양|용산)\s+/;
+    if (region.test(spaced)) {
+      var rest = spaced.replace(region, '');
+      if (rest && !/^\d+$/.test(rest)) add(rest);
+    }
+    var mode = /\bmode\s*(\d+)\b/i.exec(q) || /\bmode\s*(\d+)\b/i.exec(spaced);
+    if (mode) {
+      add('MODE ' + mode[1]);
+      add('모드 ' + mode[1]);
+      add('모드' + mode[1]);
+    }
+    return out.slice(0, 8);
+  }
+  function queryTokens(query) {
+    var s = String(query || '').toLowerCase().replace(/([a-z가-힣])(\d)/g, '$1 $2').replace(/(\d)([a-z가-힣])/g, '$1 $2');
+    return s.split(/[^0-9a-z가-힣]+/).filter(function (t) { return t.length; });
+  }
+  function textHasToken(text, token) {
+    text = String(text || '').toLowerCase();
+    token = String(token || '').toLowerCase();
+    if (!token) return true;
+    if (/^\d+$/.test(token)) return new RegExp('(?:^|\\D)' + token + '(?:\\D|$)').test(text);
+    return text.indexOf(token) >= 0;
+  }
+  function osmHitUseful(hit, query) {
+    var name = String(hit && hit.name || '').replace(/\s+/g, '').toLowerCase();
+    if (!name) return false;
+    var compactQ = compactPlaceQuery(query).toLowerCase();
+    if (compactQ && name.indexOf(compactQ) >= 0) return true;
+    var tokens = queryTokens(query);
+    var nameTokens = tokens.filter(function (t) { return !/^\d+$/.test(t) && t.length >= 2; });
+    var numTokens = tokens.filter(function (t) { return /^\d+$/.test(t); });
+    if (nameTokens.length && !nameTokens.every(function (t) { return name.indexOf(t) >= 0; })) return false;
+    if (numTokens.length && !numTokens.every(function (t) { return textHasToken(name, t); })) return false;
+    return nameTokens.length > 0 || numTokens.length > 0;
+  }
   function browserPlaceSuggest(query) {
-    var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(query);
-    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
-      if (!r.ok) return [];
-      return r.json();
-    }).then(function (body) {
-      return (body || []).map(function (hit) {
-        var addr = hit.address || {};
-        var road = [addr.city || addr.province || '', addr.borough || addr.county || '', addr.road || '', addr.house_number || '']
-          .filter(Boolean).join(' ');
-        var display = String(hit.display_name || '').replace(/, 대한민국$/, '');
-        return {
-          name: String(hit.name || '').trim(),
-          category: hit.type === 'school' ? '학교' : (hit.addresstype === 'amenity' ? '장소' : ''),
-          roadAddress: road || display,
-          jibunAddress: [addr.city || addr.province || '', addr.borough || '', addr.suburb || addr.quarter || ''].filter(Boolean).join(' '),
-          x: String(hit.lon || ''),
-          y: String(hit.lat || '')
-        };
-      }).filter(function (hit) { return hit.name || hit.roadAddress || hit.jibunAddress; });
-    }).catch(function () { return []; });
+    var variants = placeQueryVariants(query).slice(0, 4);
+    return Promise.all(variants.map(function (v) {
+      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(v) + '&limit=10&lat=37.56&lon=126.98';
+      return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
+        if (!r.ok) return [];
+        return r.json();
+      }).then(function (body) {
+        return (body.features || []).map(function (feat) {
+          var props = feat.properties || {};
+          if (String(props.countrycode || '').toUpperCase() && String(props.countrycode || '').toUpperCase() !== 'KR') return null;
+          var loc = feat.geometry && feat.geometry.coordinates || [];
+          return {
+            name: String(props.name || '').trim(),
+            category: props.osm_value === 'school' ? '학교' : (props.osm_key === 'amenity' ? '장소' : ''),
+            roadAddress: [props.city || '', props.district || '', props.street || '', props.housenumber || ''].filter(Boolean).join(' '),
+            jibunAddress: [props.city || '', props.district || ''].filter(Boolean).join(' '),
+            x: loc[0] != null ? String(loc[0]) : '',
+            y: loc[1] != null ? String(loc[1]) : ''
+          };
+        }).filter(function (hit) {
+          return hit && hit.name && variants.some(function (qv) { return osmHitUseful(hit, qv); });
+        });
+      }).catch(function () { return []; });
+    })).then(function (lists) {
+      return lists.reduce(function (a, b) { return mergePlaceHits(a, b); }, []);
+    });
   }
   function bindPlaceSuggest() {
     var input = $('#place');
