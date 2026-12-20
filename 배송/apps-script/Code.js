@@ -1381,6 +1381,10 @@ function placeQueryVariants_(query) {
     add('모드 ' + mode[1]);
     add('모드' + mode[1]);
   }
+  if (/고진모/.test(q)) {
+    add(q.replace(/고진모/g, '거진'));
+    add(q.replace(/고진모/g, '거진읍'));
+  }
   return out.slice(0, 8);
 }
 
