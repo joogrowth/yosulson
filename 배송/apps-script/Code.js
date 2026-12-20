@@ -88,6 +88,9 @@ var GROUP_COLORS = { '관리': '#e3e6ea', '가안': '#d6e4f7', '제원': '#d8f0d
 
 var DRAFT_KEYS = ['sang', 'type', 'name', 'org', 'date', 'arrive', 'eventTime', 'place', 'contactName', 'phone', 'notes'];
 var SPEC_KEYS = ['depart', 'km', 'fuel', 'toll', 'park', 'goMin', 'backMin'];
+// 1단계: 출발지는 요술손 케이터링 고정. 도착지는 견적문의 장소(place)에서 읽는다. 출발 칸은 시각이다.
+var ORIGIN_NAME = '요술손 케이터링';
+var ORIGIN_ADDRESS = '경기도 고양시 덕양구 중앙로 472번길 65 1층 (행신동)';
 var CALC_KEYS = ['labor11', 'labor12', 'labor13', 'vehicle', 'fuelCost', 'tollTotal', 'upkeep', 'total11', 'total12', 'total13'];
 
 // ───────────────────────── 요청 입구 ─────────────────────────
@@ -1108,9 +1111,22 @@ function withLock_(fn) {
 
 // ───────────────────────── 동작 ─────────────────────────
 
+function destinationAddress_(place) {
+  return String(place == null ? '' : place).replace(/\r\n?/g, '\n').trim();
+}
+
+function routeAddresses_(place) {
+  return {
+    originName: ORIGIN_NAME,
+    origin: ORIGIN_ADDRESS,
+    destination: destinationAddress_(place)
+  };
+}
+
 function adminView_(r) {
   var o = {};
   COLUMNS.forEach(function (c) { o[c.key] = r[c.key]; });
+  o.route = routeAddresses_(r.place);
   return o;
 }
 
@@ -1389,7 +1405,7 @@ function quoteInquiry_(req) {
         writeRow_(loc.sheet, loc.row, loc.obj);
         upsertCustomer_(d);
       }
-      return { ok: true, id: loc.obj.id, updated: loc.obj.status === STATUS_WRITING };
+      return { ok: true, id: loc.obj.id, updated: loc.obj.status === STATUS_WRITING, route: routeAddresses_(loc.obj.place) };
     }
     var sh = ensureYearSheet_(currentYear_());
     var row = Math.max(sh.getLastRow() + 1, DATA_START);
@@ -1402,7 +1418,7 @@ function quoteInquiry_(req) {
     obj.fee = '';
     writeRow_(sh, row, obj);
     upsertCustomer_(d);
-    return { ok: true, id: obj.id, updated: false };
+    return { ok: true, id: obj.id, updated: false, route: routeAddresses_(d.place) };
   });
 }
 

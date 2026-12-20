@@ -140,6 +140,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   var showSang = false; // 표시 여부는 목록 응답으로 받는다. 설정은 Code.js의 SHOW_SANG 한 곳에서 한다.
 
   var TYPES = ['배송', '배송세팅', '출장', '반출장', '픽업'];
+  var ORIGIN_NAME = '요술손 케이터링';
+  var ORIGIN_ADDRESS = '경기도 고양시 덕양구 중앙로 472번길 65 1층 (행신동)';
   var STATUS_WRITING = '견적문의';
   var STATUS_WAIT = '견적의뢰';
   var STATUS_DONE = '견적완료';
@@ -437,6 +439,30 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       arrive: r.arrive || '', eventTime: r.eventTime || '', place: r.place || '', contactName: r.contactName || '',
       phone: r.phone || '', notes: r.notes || ''
     };
+  }
+  // 1단계: 도착지는 문의 양식의 장소에서 읽고, 출발지는 고정 주소를 쓴다.
+  function destinationAddress(place) {
+    return String(place == null ? '' : place).replace(/\r\n?/g, '\n').trim();
+  }
+  function routeAddresses(place) {
+    return {
+      originName: ORIGIN_NAME,
+      origin: ORIGIN_ADDRESS,
+      destination: destinationAddress(place)
+    };
+  }
+  function routeReadHTML(place) {
+    var r = routeAddresses(place);
+    return '<div class="field" id="routeRead">' +
+      '<span class="lbl">출발지</span><div class="muted" id="originRead">' + esc(r.originName + ' · ' + r.origin) + '</div>' +
+      '<span class="lbl">도착지</span><div id="destRead">' + esc(r.destination || '장소가 비어 있습니다') + '</div></div>';
+  }
+  function syncRouteRead(place) {
+    var el = $('#destRead');
+    if (!el) return routeAddresses(place);
+    var r = routeAddresses(place);
+    el.textContent = r.destination || '장소가 비어 있습니다';
+    return r;
   }
   function calcPayload(c) {
     return {
@@ -1093,6 +1119,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], '도착 두 번째') + '</div></div>' +
       '<div class="field"><span class="lbl">행사시간 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('e1', e[0], '행사시간') + '<span>~</span>' + timeInputHTML('e2', e[1], '행사시간 두 번째') + '</div></div>' +
       '<div class="field"><label for="place">장소</label><textarea id="place" rows="3">' + esc(d.place) + '</textarea></div>' +
+      routeReadHTML(d.place) +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
       '<div class="field"><label for="phone">연락처 <span class="muted">(글도 가능)</span></label><input id="phone" autocomplete="off" value="' + esc(d.phone) + '"></div></div>' +
       '<div class="field"><label for="notes">품목·특이사항 <span class="muted">(적은 그대로 나옵니다)</span></label><textarea id="notes" rows="6">' + esc(d.notes) + '</textarea></div>';
@@ -1154,6 +1181,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var w = dateLabel(dd.date);
       $('#wd').textContent = w ? '· ' + w : '';
       $('#preview').textContent = dd.type && dd.name ? draftText(dd) : '';
+      syncRouteRead(dd.place);
       syncPrimaryBtn();
     };
     $all('input,select,textarea').forEach(function (el) { el.addEventListener('input', upd); el.addEventListener('change', upd); });
@@ -1189,6 +1217,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     function saveAs(status, btnId, msg) {
       if (saving) return;
       var dd = readDraft();
+      var route = routeAddresses(dd.place);
+      S.route = route;
       // 픽업은 문의 화면에서 견적의뢰로 보내지 않는다.
       if (status === STATUS_WAIT && isPickup(dd.type)) {
         finalizePickupFromDraft();
@@ -1471,6 +1501,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       syncCostFields();
       var sp = readSpecs();
       var dd = readDraft();
+      syncRouteRead(dd.place);
+      S.route = routeAddresses(dd.place);
       var err = draftError(dd) || specError(sp, dd.type);
       var pre = $('#finalPre');
       var w = dateLabel(dd.date);
@@ -1592,7 +1624,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
 
   /* ───────── 시작 ───────── */
-  window.__BS = { calc: calc, finalText: finalText, draftText: draftText, fmtHM: fmtHM, dateLabel: dateLabel, money: money };
+  window.__BS = { calc: calc, finalText: finalText, draftText: draftText, fmtHM: fmtHM, dateLabel: dateLabel, money: money, routeAddresses: routeAddresses, destinationAddress: destinationAddress };
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && S.token && S.view === 'list') {
