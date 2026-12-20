@@ -1335,7 +1335,10 @@ function geocodeSuggest_(req) {
   var q = primarySearchQuery_(query);
   var geo = geocodeHits_(q, keys, 10);
   var raw = (geo.hits || []).map(suggestHit_).filter(Boolean);
-  var fb = shopNameFallback_(query, keys).map(suggestHit_).filter(Boolean);
+  if (!queryAsksAdminArea_(query) && !queryAsksAdminArea_(q)) {
+    raw = raw.filter(function (hit) { return !isAdminAreaHit_(hit); });
+  }
+  var fb = shopNameFallback_(query, keys).concat(shopNameFallback_(q, keys)).map(suggestHit_).filter(Boolean);
   if (fb.length) raw = mergeSuggest_(fb, raw);
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }].map(suggestHit_).filter(Boolean);
@@ -1455,7 +1458,23 @@ function isShopQuery_(query) {
 
 function isStationQuery_(query) {
   var compact = compactPlaceQuery_(query).replace(/^지하철|^전철/, '');
-  return /^[가-힣0-9]{2,}역$/.test(compact);
+  return /^[가-힣0-9]{2,}역$/.test(compact) || /^(탄연형|탄연|탄현)$/.test(compact);
+}
+
+function queryAsksAdminArea_(query) {
+  return /(?:특별시|광역시|특별자치시|특별자치도|시|군|구|읍|면|동|리)$/.test(compactPlaceQuery_(query));
+}
+
+function isAdminAreaHit_(hit) {
+  if (!hit) return false;
+  var name = compactPlaceQuery_(hit.name);
+  if (/역|학교|유치원|센터|병원/.test(name)) return false;
+  if (/\d/.test(String(hit.roadAddress || '')) && /(?:로|길)/.test(String(hit.roadAddress || ''))) return false;
+  if (/[가-힣0-9]+(?:특별시|광역시|시|군|구|읍|면|동|리)$/.test(name)) return true;
+  var jibun = compactPlaceQuery_(hit.jibunAddress);
+  var road = compactPlaceQuery_(hit.roadAddress);
+  if (!/\d/.test(road + jibun) && /(?:읍|면|동|리)$/.test(jibun || road || name)) return true;
+  return false;
 }
 
 function primarySearchQuery_(query) {
@@ -1464,6 +1483,7 @@ function primarySearchQuery_(query) {
   if (/^[공국]립암센터$/.test(compact)) return '국립암센터';
   var school = schoolSearchQuery_(q);
   if (school) return school;
+  if (/^(탄연형|탄연역|탄연|탄현|탄현역)$/.test(compact)) return '탄현역';
   if (isStationQuery_(q)) return compact.replace(/^지하철|^전철/, '');
   return q;
 }
@@ -1727,8 +1747,11 @@ function shopFallbackSpec_(query) {
   if (/^(공립암센터|국립암센터)$/.test(compact)) {
     return { name: '국립암센터', category: '병원', address: '경기 고양시 일산동구 일산로 323', jibun: '경기 고양시 일산동구 마두동 809' };
   }
-  if (/^강남역$/.test(compact)) {
+  if (/^(강남역)$/.test(compact)) {
     return { name: '강남역', category: '지하철역', address: '서울 강남구 강남대로 396', jibun: '서울 강남구 역삼동' };
+  }
+  if (/^(탄연형|탄연역|탄연|탄현|탄현역)$/.test(compact)) {
+    return { name: '탄현역', category: '지하철역', address: '경기 고양시 일산서구 경의로 856', jibun: '경기 고양시 일산서구 덕이동' };
   }
   if (/^안산(초|초등학교)$/.test(compact)) {
     return { name: '안산초등학교', category: '학교', address: '경기 안산시 상록구 수암동', jibun: '경기 안산시 상록구 수암동' };
