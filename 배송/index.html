@@ -606,7 +606,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!box) return;
     if (!list || !list.length) {
       box.innerHTML = '';
-      if (note) note.textContent = message || '후보 주소가 없습니다.';
+      if (note) note.textContent = message || '';
       return;
     }
     if (note) note.textContent = '후보를 고르면 그 주소가 장소 칸에 들어갑니다.';
@@ -766,12 +766,17 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       clearRouteDisplay();
       if (!address) { drawPlaceSuggest([], '상호, 건물, 도로명을 입력하면 후보가 나옵니다.'); return; }
       var note = $('#placeSuggestNote');
-      if (note) note.textContent = '후보 주소를 찾는 중입니다.';
+      var box = $('#placeSuggest');
+      if (note) note.textContent = '';
+      if (box) box.innerHTML = '';
       timer = setTimeout(function () {
         var mine = (S.suggestSeq || 0) + 1;
         S.suggestSeq = mine;
         var shown = [];
-        var pending = 2;
+        var shopQuery = (/[A-Za-z]/.test(address) && /\d/.test(address)) ||
+          /모드\s*\d+/.test(address) || /^mode/i.test(address) ||
+          /^[가-힣]{2,8}\s*\d{1,5}$/.test(address);
+        var pending = shopQuery ? 1 : 2;
         function paint(list, message, done) {
           if (mine !== S.suggestSeq) return;
           if (S.placeConfirmed && destinationAddress(input.value) === S.placeConfirmed) return;
@@ -782,14 +787,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
             return;
           }
           if (pending > 0) {
-            var box = $('#placeSuggest');
             if (box) box.innerHTML = '';
-            if (note) note.textContent = '후보 주소를 찾는 중입니다.';
+            if (note) note.textContent = '';
             return;
           }
           drawPlaceSuggest([], message || '후보 주소가 없습니다.');
         }
-        browserPlaceSuggest(address).then(function (list) { paint(list, '', true); });
+        if (!shopQuery) {
+          browserPlaceSuggest(address).then(function (list) { paint(list, '', true); });
+        }
         api('geocodeSuggest', { address: address }).then(function (res) {
           paint(res.suggestions || [], res.message || '', true);
         }).catch(function (e) {
