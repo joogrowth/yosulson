@@ -115,9 +115,12 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
 .past .p:first-child{border-top:0}
 .past .p div{min-width:0;overflow-wrap:anywhere}
 .past .p small{display:block;color:var(--muted);font-size:12px}
-.suggest{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px}
-.suggest:empty{display:none;border:0;padding:0}
-.suggest button{text-align:left;background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px}
+.place-wrap{position:relative}
+#place{min-height:42px}
+.suggest{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;display:flex;flex-direction:column;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 8px 18px rgba(0,0,0,.08)}
+.suggest:empty{display:none}
+.suggest button{text-align:left;background:var(--card);border:0;border-top:1px solid var(--line);border-radius:0;padding:9px 10px;min-height:42px}
+.suggest button:first-child{border-top:0}
 .leg{background:var(--box);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
 .leg strong{display:block;margin-bottom:4px}
 .err{color:var(--danger);font-size:13px;min-height:1.2em}
@@ -484,14 +487,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function applyPlaceSuggest(label) {
     var input = $('#place');
     if (!input) return;
-    var lines = String(input.value || '').replace(/\r\n?/g, '\n').split('\n');
-    if (lines.length > 1) {
-      lines[lines.length - 1] = label;
-      input.value = lines.join('\n');
-    } else {
-      input.value = label;
-    }
-    S.placeConfirmed = destinationAddress(input.value);
+    input.value = label;
+    S.placeConfirmed = destinationAddress(label);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
   function drawPlaceSuggest(list, message) {
@@ -503,7 +500,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       if (note) note.textContent = message || '후보 주소가 없습니다.';
       return;
     }
-    if (note) note.textContent = '후보를 고르면 장소 칸에 들어갑니다.';
+    if (note) note.textContent = '후보를 고르면 그 주소가 장소 칸에 들어갑니다.';
     box.innerHTML = list.map(function (item, i) {
       var label = suggestLabel(item);
       var sub = item.jibunAddress && item.jibunAddress !== label ? item.jibunAddress : '';
@@ -1314,8 +1311,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><label for="date">날짜 <span id="wd" class="muted"></span></label><input id="date" type="date" value="' + esc(d.date) + '"><span class="muted">아직 정해지지 않았으면 비워 두세요.</span></div>' +
       '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], '도착 두 번째') + '</div></div>' +
       '<div class="field"><span class="lbl">행사시간 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('e1', e[0], '행사시간') + '<span>~</span>' + timeInputHTML('e2', e[1], '행사시간 두 번째') + '</div></div>' +
-      '<div class="field"><label for="place">장소</label><textarea id="place" rows="3" autocomplete="off">' + esc(d.place) + '</textarea>' +
-      '<div class="suggest" id="placeSuggest"></div>' +
+      '<div class="field"><label for="place">장소</label><div class="place-wrap"><input id="place" type="text" autocomplete="off" value="' + esc(d.place) + '">' +
+      '<div class="suggest" id="placeSuggest" role="listbox"></div></div>' +
       '<p class="muted" id="placeSuggestNote">주소를 입력하면 후보가 나옵니다. 후보를 고르면 장소 칸에 들어갑니다.</p></div>' +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
       '<div class="field"><label for="phone">연락처 <span class="muted">(글도 가능)</span></label><input id="phone" autocomplete="off" value="' + esc(d.phone) + '"></div></div>' +
@@ -1330,7 +1327,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       date: $('#date').value,
       arrive: rangeJoin(readTime('a1'), readTime('a2')),
       eventTime: rangeJoin(readTime('e1'), readTime('e2')),
-      place: $('#place').value,
+      place: $('#place').value.trim(),
       contactName: $('#cname').value.trim(),
       phone: $('#phone').value.trim(),
       notes: $('#notes').value
