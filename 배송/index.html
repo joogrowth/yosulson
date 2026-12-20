@@ -600,13 +600,41 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (i < 0) return esc(text);
     return esc(text.slice(0, i)) + '<u>' + esc(text.slice(i, i + query.length)) + '</u>' + esc(text.slice(i + query.length));
   }
+  function koreanPart(s) {
+    s = String(s || '').trim();
+    if (!s || /[A-Za-z]{2,}/.test(s)) return '';
+    return s;
+  }
+  function isKoreanAddress(s) {
+    s = String(s || '').trim();
+    return /[가-힣]/.test(s) && !/[A-Za-z]{2,}/.test(s);
+  }
+  function koreanPlaceHit(hit) {
+    if (!hit) return null;
+    var road = String(hit.roadAddress || '').trim();
+    var jibun = String(hit.jibunAddress || '').trim();
+    var name = String(hit.name || '').trim();
+    var addr = isKoreanAddress(road) ? road : (isKoreanAddress(jibun) ? jibun : '');
+    if (!addr) return null;
+    if (/[A-Za-z]{2,}/.test(name) && !/[가-힣]/.test(name) && !/^(MODE|mode)\s*\d+$/i.test(name)) return null;
+    var cat = String(hit.category || '').trim();
+    return {
+      name: name,
+      category: /[A-Za-z]{2,}/.test(cat) ? '' : cat,
+      roadAddress: addr,
+      jibunAddress: isKoreanAddress(jibun) ? jibun : addr,
+      x: hit.x || '',
+      y: hit.y || ''
+    };
+  }
   function drawPlaceSuggest(list, message) {
     var box = $('#placeSuggest');
     var note = $('#placeSuggestNote');
     if (!box) return;
+    list = (list || []).map(koreanPlaceHit).filter(Boolean);
     if (!list || !list.length) {
       box.innerHTML = '';
-      if (note) note.textContent = message || '후보 주소가 없습니다.';
+      if (note) note.textContent = message || '';
       return;
     }
     if (note) note.textContent = '후보를 고르면 그 주소가 장소 칸에 들어갑니다.';
@@ -731,16 +759,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           if (String(props.countrycode || '').toUpperCase() && String(props.countrycode || '').toUpperCase() !== 'KR') return null;
           var loc = feat.geometry && feat.geometry.coordinates || [];
           return {
-            name: String(props.name || '').trim(),
+            name: koreanPart(props.name) || String(props.name || '').trim(),
             category: props.osm_value === 'school' ? '학교' : (props.osm_key === 'amenity' ? '장소' : ''),
-            roadAddress: [props.city || '', props.district || '', props.street || '', props.housenumber || ''].filter(Boolean).join(' '),
-            jibunAddress: [props.city || '', props.district || ''].filter(Boolean).join(' '),
+            roadAddress: [koreanPart(props.city), koreanPart(props.district), koreanPart(props.street), koreanPart(props.housenumber)].filter(Boolean).join(' '),
+            jibunAddress: [koreanPart(props.city), koreanPart(props.district)].filter(Boolean).join(' '),
             x: loc[0] != null ? String(loc[0]) : '',
             y: loc[1] != null ? String(loc[1]) : ''
           };
         }).filter(function (hit) {
           if (!hit || !hit.name || /^\d+$/.test(hit.name) || hit.name === '0') return false;
-          if (/[A-Za-z]/.test(hit.name) && !/[가-힣]/.test(hit.name)) return false;
+          if (!koreanPlaceHit(hit)) return false;
           return variants.some(function (qv) { return osmHitUseful(hit, qv); });
         });
       }).catch(function () { return []; });
@@ -766,12 +794,17 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       clearRouteDisplay();
       if (!address) { drawPlaceSuggest([], '상호, 건물, 도로명을 입력하면 후보가 나옵니다.'); return; }
       var note = $('#placeSuggestNote');
-      if (note) note.textContent = '후보 주소를 찾는 중입니다.';
+      var box = $('#placeSuggest');
+      if (note) note.textContent = '';
+      if (box) box.innerHTML = '';
       timer = setTimeout(function () {
         var mine = (S.suggestSeq || 0) + 1;
         S.suggestSeq = mine;
         var shown = [];
-        var pending = 2;
+        var shopQuery = (/[A-Za-z]/.test(address) && /\d/.test(address)) ||
+          /모드\s*\d+/.test(address) || /^mode/i.test(address) ||
+          /^[가-힣]{2,8}\s*\d{1,5}$/.test(address);
+        var pending = shopQuery ? 1 : 2;
         function paint(list, message, done) {
           if (mine !== S.suggestSeq) return;
           if (S.placeConfirmed && destinationAddress(input.value) === S.placeConfirmed) return;
@@ -782,14 +815,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
             return;
           }
           if (pending > 0) {
-            var box = $('#placeSuggest');
             if (box) box.innerHTML = '';
-            if (note) note.textContent = '후보 주소를 찾는 중입니다.';
+            if (note) note.textContent = '';
             return;
           }
           drawPlaceSuggest([], message || '후보 주소가 없습니다.');
         }
-        browserPlaceSuggest(address).then(function (list) { paint(list, '', true); });
+        if (!shopQuery) {
+          browserPlaceSuggest(address).then(function (list) { paint(list, '', true); });
+        }
         api('geocodeSuggest', { address: address }).then(function (res) {
           paint(res.suggestions || [], res.message || '', true);
         }).catch(function (e) {

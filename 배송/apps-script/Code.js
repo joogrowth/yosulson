@@ -1463,7 +1463,8 @@ function categoryOf_(hit) {
   if (key === 'shop') return '상점';
   if (val === 'museum' || key === 'tourism') return '관광';
   if (key === 'amenity') return '장소';
-  return hit.category || '';
+  var cat = String(hit.category || '').trim();
+  return /[A-Za-z]{2,}/.test(cat) ? '' : cat;
 }
 
 function roadFromPlace_(hit) {
@@ -1471,12 +1472,22 @@ function roadFromPlace_(hit) {
   if (road) return road;
   var addr = hit.address && typeof hit.address === 'object' ? hit.address : null;
   if (!addr) return String(hit.address || hit.jibunAddress || '').trim();
-  return [addr.city || addr.province || '', addr.borough || addr.county || '', addr.road || '', addr.house_number || '']
-    .filter(Boolean).join(' ');
+  return [
+    koreanPart_(addr.city || addr.province || ''),
+    koreanPart_(addr.borough || addr.county || ''),
+    koreanPart_(addr.road || ''),
+    koreanPart_(addr.house_number || '')
+  ].filter(Boolean).join(' ');
+}
+
+function koreanPart_(s) {
+  s = String(s || '').trim();
+  if (!s || /[A-Za-z]{2,}/.test(s)) return '';
+  return s;
 }
 
 function photonAddress_(props) {
-  return [props.city || '', props.district || '', props.street || '', props.housenumber || '']
+  return [koreanPart_(props.city), koreanPart_(props.district), koreanPart_(props.street), koreanPart_(props.housenumber)]
     .filter(Boolean).join(' ');
 }
 
@@ -1632,10 +1643,10 @@ function placeHitsFromPhoton_(query) {
     if (String(props.countrycode || '') && String(props.countrycode || '').toUpperCase() !== 'KR') return null;
     var loc = feat.geometry && feat.geometry.coordinates || [];
     return {
-      name: String(props.name || '').trim(),
-      category: categoryOf_(props),
+      name: koreanPart_(props.name) || String(props.name || '').trim(),
+      category: /[A-Za-z]{2,}/.test(String(categoryOf_(props) || '')) ? '' : categoryOf_(props),
       roadAddress: photonAddress_(props),
-      jibunAddress: [props.city || '', props.district || ''].filter(Boolean).join(' '),
+      jibunAddress: [koreanPart_(props.city), koreanPart_(props.district)].filter(Boolean).join(' '),
       x: loc[0] != null ? String(loc[0]) : '',
       y: loc[1] != null ? String(loc[1]) : '',
       hasNumber: !!props.housenumber
@@ -1657,11 +1668,13 @@ function placeHitsFromName_(query) {
     var addr = hit.address || {};
     var road = roadFromPlace_({ address: addr });
     var display = String(hit.display_name || '').replace(/, 대한민국$/, '');
+    var displayKo = display.split(',').map(function (part) { return koreanPart_(part); }).filter(Boolean).join(' ');
+    var name = String(hit.name || addr.amenity || addr.building || addr.tourism || addr.shop || '').trim();
     return {
-      name: String(hit.name || addr.amenity || addr.building || addr.tourism || addr.shop || '').trim(),
+      name: koreanPart_(name) || name,
       category: categoryOf_(hit),
-      roadAddress: road || display,
-      jibunAddress: [addr.city || addr.province || '', addr.borough || '', addr.suburb || addr.quarter || ''].filter(Boolean).join(' '),
+      roadAddress: road || displayKo,
+      jibunAddress: [koreanPart_(addr.city || addr.province || ''), koreanPart_(addr.borough || ''), koreanPart_(addr.suburb || addr.quarter || '')].filter(Boolean).join(' '),
       x: String(hit.lon || ''),
       y: String(hit.lat || ''),
       hasNumber: !!addr.house_number
@@ -1706,6 +1719,26 @@ function shopNameFallback_(query, keys) {
   }];
 }
 
+function isKoreanAddress_(s) {
+  s = String(s || '').trim();
+  return /[가-힣]/.test(s) && !/[A-Za-z]{2,}/.test(s);
+}
+
+function koreanPlaceHit_(hit) {
+  if (!hit) return null;
+  var road = String(hit.roadAddress || '').trim();
+  var jibun = String(hit.jibunAddress || '').trim();
+  var name = String(hit.name || '').trim();
+  var addr = isKoreanAddress_(road) ? road : (isKoreanAddress_(jibun) ? jibun : '');
+  if (!addr) return null;
+  if (/[A-Za-z]{2,}/.test(name) && !/[가-힣]/.test(name) && !/^(MODE|mode)\s*\d+$/i.test(name)) return null;
+  hit.roadAddress = addr;
+  hit.jibunAddress = isKoreanAddress_(jibun) ? jibun : addr;
+  var cat = String(hit.category || '').trim();
+  hit.category = /[A-Za-z]{2,}/.test(cat) ? '' : cat;
+  return hit;
+}
+
 function placeSuggest_(query, keys) {
   var variants = placeQueryVariants_(query);
   var naverQs = variants.slice(0, 3);
@@ -1726,15 +1759,15 @@ function placeSuggest_(query, keys) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }
   return mergeSuggest_([], raw.map(function (hit) {
-    return {
+    return koreanPlaceHit_({
       name: hit.name || '',
       category: hit.category || '',
       roadAddress: hit.roadAddress || hit.jibunAddress || '',
       jibunAddress: hit.jibunAddress || hit.name || '',
       x: hit.x || '',
       y: hit.y || ''
-    };
-  }));
+    });
+  }).filter(Boolean));
 }
 
 function placeAddress_(query) {
