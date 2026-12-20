@@ -115,7 +115,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
 .past .p:first-child{border-top:0}
 .past .p div{min-width:0;overflow-wrap:anywhere}
 .past .p small{display:block;color:var(--muted);font-size:12px}
-.suggest{display:flex;flex-direction:column;gap:6px}
+.suggest{display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:6px}
+.suggest:empty{display:none;border:0;padding:0}
 .suggest button{text-align:left;background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px}
 .leg{background:var(--box);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
 .leg strong{display:block;margin-bottom:4px}
@@ -490,6 +491,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     } else {
       input.value = label;
     }
+    S.placeConfirmed = destinationAddress(input.value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
   function drawPlaceSuggest(list, message) {
@@ -521,10 +523,20 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!input) return;
     var timer = 0;
     var seq = 0;
-    input.addEventListener('input', function () {
+    var composing = false;
+    function searchPlace() {
       var address = placeQuery(input.value);
       clearTimeout(timer);
+      if (S.placeConfirmed && destinationAddress(input.value) === S.placeConfirmed) {
+        drawPlaceSuggest([], '선택한 주소입니다.');
+        var box = $('#placeSuggest');
+        if (box) box.innerHTML = '';
+        return;
+      }
+      S.placeConfirmed = '';
       if (!address) { drawPlaceSuggest([], '주소를 입력하면 후보가 나옵니다.'); return; }
+      var note = $('#placeSuggestNote');
+      if (note) note.textContent = '후보 주소를 찾는 중입니다.';
       timer = setTimeout(function () {
         var mine = ++seq;
         api('geocodeSuggest', { address: address }).then(function (res) {
@@ -535,6 +547,12 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           drawPlaceSuggest([], e.message || '후보 주소를 불러오지 못했습니다.');
         });
       }, 300);
+    }
+    input.addEventListener('compositionstart', function () { composing = true; });
+    input.addEventListener('compositionend', function () { composing = false; searchPlace(); });
+    input.addEventListener('input', function () {
+      if (composing) return;
+      searchPlace();
     });
   }
   function showRouteQuote(res) {

@@ -1189,7 +1189,9 @@ function geocodeSuggest_(req) {
   });
   var body = {};
   try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
-  if (res.getResponseCode() !== 200 || String(body.status || '') !== 'OK') {
+  var code = res.getResponseCode();
+  if (code === 401 || code === 403) return { suggestions: [], message: '지도 키 인증에 실패했습니다.' };
+  if (code !== 200 || String(body.status || '') !== 'OK') {
     return { suggestions: [], message: '후보 주소를 불러오지 못했습니다.' };
   }
   var list = (body.addresses || []).map(function (hit) {
