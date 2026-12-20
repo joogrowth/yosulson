@@ -94,6 +94,9 @@ var ORIGIN_NAME = '요술손 케이터링';
 var ORIGIN_ADDRESS = '경기도 고양시 덕양구 중앙로 472번길 65 1층 (행신동)';
 var GEOCODE_URL = 'https://maps.apigw.ntruss.com/map-geocode/v2/geocode';
 var DIRECTION_URL = 'https://maps.apigw.ntruss.com/map-direction/v1/driving';
+var GEOCODE_COUNT = 100;
+var SUGGEST_LIMIT = 100;
+var originCoordCache_ = null;
 var MAP_KEY_ID_PROP = 'NAVER_MAP_CLIENT_ID';
 var MAP_KEY_PROP = 'NAVER_MAP_CLIENT_SECRET';
 var CALC_KEYS = ['labor11', 'labor12', 'labor13', 'vehicle', 'fuelCost', 'tollTotal', 'upkeep', 'total11', 'total12', 'total13'];
@@ -1201,11 +1204,17 @@ function geocodeAddress_(address) {
   };
 }
 
-function geocodeSuggest_(req) {
-  var query = geocodeQuery_(req && req.address);
-  if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
-  var keys = mapKeys_();
-  var res = UrlFetchApp.fetch(GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=10', {
+function originCoordinate_(keys) {
+  if (originCoordCache_ != null) return originCoordCache_;
+  var hit = geocodeFirst_(ORIGIN_ADDRESS, keys);
+  originCoordCache_ = (hit && hit.x && hit.y) ? (hit.x + ',' + hit.y) : '';
+  return originCoordCache_;
+}
+
+function geocodeFetch_(query, keys, count, page, coordinate) {
+  var url = GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=' + count + '&page=' + (page || 1);
+  if (coordinate) url += '&coordinate=' + encodeURIComponent(coordinate);
+  var res = UrlFetchApp.fetch(url, {
     method: 'get',
     headers: {
       'x-ncp-apigw-api-key-id': keys.id,
@@ -1216,26 +1225,59 @@ function geocodeSuggest_(req) {
   });
   var body = {};
   try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
-  var code = res.getResponseCode();
-  if (code === 401 || code === 403) return { suggestions: [], message: '지도 키 인증에 실패했습니다.' };
-  var list = [];
-  if (code === 200 && String(body.status || '') === 'OK') {
-    list = (body.addresses || []).map(function (hit) {
-      return {
-        roadAddress: String(hit.roadAddress || ''),
-        jibunAddress: String(hit.jibunAddress || ''),
-        x: String(hit.x || ''),
-        y: String(hit.y || '')
-      };
-    }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
+  return {
+    code: res.getResponseCode(),
+    status: String(body.status || ''),
+    totalCount: body.meta && body.meta.totalCount != null ? Number(body.meta.totalCount) : 0,
+    addresses: body.addresses || []
+  };
+}
+
+function elementLongName_(hit, typeName) {
+  var els = hit && hit.addressElements || [];
+  var i;
+  for (i = 0; i < els.length; i++) {
+    var types = els[i].types || [];
+    if (types.indexOf(typeName) >= 0 && els[i].longName) return String(els[i].longName);
   }
-  list = list.map(function (hit) {
-    hit.name = hit.name || streetName_(hit.roadAddress || hit.jibunAddress);
-    hit.category = hit.category || (/\d/.test(hit.roadAddress || '') ? '주소' : '도로명칭');
-    return hit;
-  });
+  return '';
+}
+
+function mapGeocodeHit_(hit) {
+  var building = elementLongName_(hit, 'BUILDING_NAME');
+  var road = String(hit.roadAddress || '');
+  var jibun = String(hit.jibunAddress || '');
+  return {
+    name: building || streetName_(road || jibun),
+    category: building ? '건물' : (/\d/.test(road) ? '주소' : '도로명칭'),
+    roadAddress: road,
+    jibunAddress: jibun,
+    x: String(hit.x || ''),
+    y: String(hit.y || '')
+  };
+}
+
+function geocodeHits_(query, keys) {
+  var coord = originCoordinate_(keys);
+  var first = geocodeFetch_(query, keys, GEOCODE_COUNT, 1, coord);
+  if (first.code === 401 || first.code === 403) return { auth: true, hits: [] };
+  if (first.code !== 200 || first.status !== 'OK') return { auth: false, hits: [] };
+  return {
+    auth: false,
+    hits: (first.addresses || []).map(mapGeocodeHit_).filter(function (hit) {
+      return hit.roadAddress || hit.jibunAddress;
+    })
+  };
+}
+
+function geocodeSuggest_(req) {
+  var query = geocodeQuery_(req && req.address);
+  if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
+  var keys = mapKeys_();
+  var geo = geocodeHits_(query, keys);
+  if (geo.auth) return { suggestions: [], message: '지도 키 인증에 실패했습니다.' };
   var places = placeSuggest_(query, keys);
-  list = /\d/.test(query) ? mergeSuggest_(list, places) : mergeSuggest_(places, list);
+  var list = /\d/.test(query) ? mergeSuggest_(geo.hits, places) : mergeSuggest_(places, geo.hits);
   return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
 }
 
@@ -1253,7 +1295,7 @@ function mergeSuggest_(base, extra) {
     seen[key] = true;
     out.push(hit);
   });
-  return out.slice(0, 12);
+  return out.slice(0, SUGGEST_LIMIT);
 }
 
 function coordText_(value) {
@@ -1324,7 +1366,7 @@ function safeFetch_(url, opt) {
 }
 
 function placeHitsFromNaver_(query, keys) {
-  var res = safeFetch_('https://naverapihub.apigw.ntruss.com/search/v1/local?display=5&format=json&query=' + encodeURIComponent(query), {
+  var res = safeFetch_('https://naverapihub.apigw.ntruss.com/search/v1/local?display=100&format=json&query=' + encodeURIComponent(query), {
     method: 'get',
     headers: {
       'X-NCP-APIGW-API-KEY-ID': keys.id,
@@ -1374,7 +1416,7 @@ function placeHitsFromPhoton_(query) {
 }
 
 function placeHitsFromName_(query) {
-  var res = safeFetch_('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(query), {
+  var res = safeFetch_('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=20&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(query), {
     method: 'get',
     headers: { 'User-Agent': 'yosulson-baesong/1.0 (delivery address candidates)' },
     muteHttpExceptions: true
