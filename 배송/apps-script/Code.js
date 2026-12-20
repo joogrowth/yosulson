@@ -1325,7 +1325,7 @@ function geocodeSuggest_(req) {
 
 function streetName_(address) {
   var s = String(address || '').trim();
-  var m = s.match(/([가-힣0-9]+(?:로|길)(?:\s*\d+(?:-\d+)?)?)/);
+  var m = s.match(/([가-힣0-9]+번길(?:\s*\d+(?:-\d+)?)?)/) || s.match(/([가-힣0-9]+(?:로|길)(?:\s*\d+(?:-\d+)?)?)/);
   if (m) return m[1].replace(/\s+/g, ' ').trim();
   var parts = s.split(/\s+/).filter(function (p) { return /[가-힣]/.test(p); });
   return parts.length ? parts[parts.length - 1] : '';
