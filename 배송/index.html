@@ -511,6 +511,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       if (!res || !res.ok) {
         var err = new Error((res && res.message) || '요청을 처리하지 못했습니다.');
         err.code = res && res.error;
+        err.res = res;
         if (err.code === 'auth') { S.token = ''; lsSet(TOKEN_KEY, ''); }
         throw err;
       }
@@ -690,6 +691,25 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       rs.status = b.status;
       demoSave();
       out.row = demoView(rs);
+      return out;
+    }
+    if (b.action === 'quoteFeeCheck' || b.action === 'quoteFeeSend') {
+      if (role !== 'admin') return bad('forbidden', '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
+      var feeRow = rows.filter(function (x) { return x.id === b.id; })[0];
+      if (!feeRow) return bad('notfound', '해당 건을 찾을 수 없습니다.');
+      if (canonStatus(feeRow.status) !== STATUS_DONE) return bad('bad', '견적완료에서만 배송비를 넣을 수 있습니다.');
+      if (b.action === 'quoteFeeCheck') {
+        out.fee = feeRow.fee || '';
+        out.후보 = [];
+        return out;
+      }
+      var feeText = String(b.fee == null ? '' : b.fee).replace(/,/g, '').trim();
+      if (!/^\d+$/.test(feeText)) return bad('bad', '배송비를 숫자로 적어 주세요.');
+      feeRow.fee = Number(feeText);
+      demoSave();
+      out.fee = feeRow.fee;
+      out.row = demoView(feeRow);
+      out.시트반영 = true;
       return out;
     }
     if (b.action === 'naverCalendar') {
@@ -1267,9 +1287,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="btns"><button class="btn sub" id="toWait" type="button">견적의뢰로</button>' +
       '<button class="btn sub" id="toWriting" type="button">문의로</button></div>' +
       naverCalBtn(true) +
-      '<div id="delDraftBox"></div></div>');
+      '<div id="delDraftBox"></div></div>' +
+      (S.role === 'admin'
+        ? '<div class="card"><div class="field"><label for="quoteFee">배송비 (원)</label><input id="quoteFee" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r.fee == null ? '' : r.fee) + '"></div>' +
+          '<div class="btns"><button class="btn" id="sendFee" type="button">견적서에 배송비 넣기</button></div>' +
+          '<p class="muted" id="feeNote"></p><div id="feePick"></div></div>'
+        : ''));
     bindTop();
     $('#finalPre').textContent = displayedQuoteText(r);
+    bindQuoteFee(r);
     $('#back').addEventListener('click', viewList);
     $('#copy').addEventListener('click', function () { copyText(displayedQuoteText(r)); });
     bindKakaoShare(function () { return displayedQuoteText(r); });
@@ -1287,6 +1313,52 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     $('#toWriting').addEventListener('click', function () { revert(STATUS_WRITING, 'toWriting', '견적문의로 되돌렸습니다'); });
     $('#delDraft').addEventListener('click', function () { confirmDeleteDraft(r, $('#delDraft')); });
     bindNaverCal(function () { return r.id; });
+  }
+
+  function bindQuoteFee(r) {
+    var btn = $('#sendFee');
+    if (!btn) return;
+    function note(text) { var el = $('#feeNote'); if (el) el.textContent = text || ''; }
+    function picks(list) {
+      var box = $('#feePick');
+      if (!box) return;
+      box.innerHTML = (list || []).map(function (항, i) {
+        var 이름 = [항.견적번호 || '견적서', 항.행사일 || '', 항.상태 || ''].filter(Boolean).join(' · ');
+        return '<button class="btn sub" type="button" data-quote="' + esc(항.내부번호) + '">' + esc(이름 || ('견적서 ' + (i + 1))) + '</button>';
+      }).join('');
+      $all('[data-quote]', box).forEach(function (b) {
+        b.addEventListener('click', function () { send(b.getAttribute('data-quote'), false); });
+      });
+    }
+    function send(quoteId, confirmed) {
+      var fee = String($('#quoteFee').value || '').replace(/,/g, '').trim();
+      if (!/^\d+$/.test(fee)) { note('배송비를 숫자로 적어 주세요.'); return; }
+      busy(btn, true);
+      note('');
+      api('quoteFeeSend', { id: r.id, fee: fee, quoteId: quoteId || r.quoteId || '', confirm: !!confirmed }).then(function (res) {
+        if (res.row) upsertRow(res.row);
+        r.fee = fee;
+        if (res.내부번호) r.quoteId = res.내부번호;
+        picks([]);
+        note(res.시트반영 === false ? '견적서에 배송비를 넣었습니다. 구글시트는 다시 열어 확인해 주세요.' : '견적서에 배송비를 넣었습니다.');
+        toast('견적서에 배송비를 넣었습니다');
+      }).catch(function (e) {
+        if (e.code === 'draft') {
+          var draftId = (e.res && e.res.내부번호) || quoteId;
+          if (window.confirm('이 견적서는 가견적입니다. 최신 배송비로 바꿀까요?')) send(draftId, true);
+          else note('가견적 배송비는 바꾸지 않았습니다.');
+          return;
+        }
+        if (e.code === 'many') {
+          note(e.message || '맞는 견적서가 여러 건입니다. 한 건을 골라 주세요.');
+          picks((e.res && e.res.후보) || []);
+          return;
+        }
+        note(e.message || '견적서에 배송비를 넣지 못했습니다.');
+        fail(e);
+      }).finally(function () { busy(btn, false); });
+    }
+    btn.addEventListener('click', function () { send(r.quoteId || '', false); });
   }
 
   /* ───────── 팀장님: 제원 입력 ───────── */

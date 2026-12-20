@@ -9,6 +9,7 @@
  * 처음 요청 때 서버가 해시로 바꾸고 이 속성은 지운다.
  * 견적서_관리자해시, 견적서_관리자소금, 견적서_사람은 서버가 채운다.
  * 견적서_토큰비밀은 비밀번호가 아니다.
+ * 견적서_배송연결비밀, 견적서_배송웹앱은 배송견적 연결용이며 값은 스크립트 속성에만 둔다.
  */
 
 var 토큰속성 = '견적서_토큰비밀';
@@ -70,6 +71,16 @@ function 기본의존() {
         props.setProperty(토큰속성, 비밀);
       }
       return Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(String(본문), 비밀));
+    },
+    부르기: function (주소, 본문) {
+      var 응답 = UrlFetchApp.fetch(주소, {
+        method: 'post',
+        contentType: 'application/json',
+        payload: JSON.stringify(본문),
+        muteHttpExceptions: true,
+        followRedirects: true
+      });
+      try { return JSON.parse(응답.getContentText() || '{}'); } catch (e) { return { ok: false }; }
     },
     실패횟수: function (이름) {
       return Number(CacheService.getScriptCache().get(로그인실패키(이름)) || 0);
@@ -175,6 +186,7 @@ function 처리(req, 의존) {
   var action = String(req.action || '');
   if (action === '로그인') return 로그인처리(req, 의존);
   if (action === '가입 신청') return 가입처리(req, 의존);
+  if (action === '배송비 확인' || action === '배송비 반영') return 배송비연결처리(req, 의존);
 
   var 입장 = 들어온사람(의존, req.토큰);
   if (!입장.사람) {
@@ -365,6 +377,39 @@ function 견적저장소(의존) {
   }
   if (typeof 보관시트 === 'undefined') return null;
   return 보관시트.입구({ 종류: '의존' });
+}
+
+function 배송비연결처리(req, 의존) {
+  if (typeof 배송연결 === 'undefined') return 실패응답('error', '요청을 처리하지 못했습니다.');
+  var 저장 = 견적저장소(의존);
+  if (!저장) return 실패응답('error', '보관함을 열지 못했습니다. 관리자에게 알려 주세요.');
+  var 결과 = 배송연결.입구({
+    종류: req.action === '배송비 반영' ? '반영' : '확인',
+    비밀: req.비밀,
+    내부번호: req.내부번호,
+    연락처: req.연락처,
+    행사일: req.행사일,
+    배송비: req.배송비,
+    확인: req.확인
+  }, {
+    속성읽기: 의존.속성읽기,
+    견적저장: 저장,
+    보관입구: function (요청, 저장소) { return 보관.입구(요청, 저장소); }
+  });
+  if (결과 && 결과.ok && req.action === '배송비 반영') {
+    목록기억지우기();
+    if (typeof 견적시트 !== 'undefined' && 결과.내용) {
+      var 옮김 = 견적시트.입구({
+        종류: '확정',
+        내부번호: 결과.내부번호,
+        내용: 결과.내용,
+        상태: 결과.상태
+      }, 의존.견적시트 || {});
+      if (옮김 && !옮김.됨 && 옮김.이유 !== '건너뜀' && 옮김.이유 !== '행사일') 결과.시트반영 = false;
+    }
+    delete 결과.내용;
+  }
+  return 결과;
 }
 
 function 견적이유(이유) {
@@ -668,6 +713,14 @@ function 견적처리(action, req, 사람기록, 의존, 입장, 받은때) {
     return 견적이유(결과.이유);
   }
   if (종류 === '저장' || 종류 === '되돌리기' || 종류 === '보냄') 목록기억지우기();
+  if (종류 === '저장' && typeof 배송연결 !== 'undefined') {
+    var 문의 = 배송연결.입구({ 종류: '문의', 내부번호: 결과.내부번호, 내용: req.내용 || {} }, {
+      속성읽기: 의존.속성읽기,
+      부르기: 의존.부르기
+    });
+    if (문의 && 문의.번호) 결과.배송문의번호 = 문의.번호;
+    else if (문의 && !문의.건너뜀) 결과.배송문의실패 = true;
+  }
   if (종류 === '목록') {
     목록기억지우기();
     목록기억쓰기(결과.목록);
