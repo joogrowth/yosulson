@@ -1317,7 +1317,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><label for="place">장소</label><textarea id="place" rows="3" autocomplete="off">' + esc(d.place) + '</textarea>' +
       '<div class="suggest" id="placeSuggest"></div>' +
       '<p class="muted" id="placeSuggestNote">주소를 입력하면 후보가 나옵니다. 후보를 고르면 장소 칸에 들어갑니다.</p></div>' +
-      routeReadHTML(d.place) +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
       '<div class="field"><label for="phone">연락처 <span class="muted">(글도 가능)</span></label><input id="phone" autocomplete="off" value="' + esc(d.phone) + '"></div></div>' +
       '<div class="field"><label for="notes">품목·특이사항 <span class="muted">(적은 그대로 나옵니다)</span></label><textarea id="notes" rows="6">' + esc(d.notes) + '</textarea></div>';
@@ -1366,7 +1365,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       (row ? '<div class="btns"><button class="btn sub" id="delDraft" type="button">삭제</button></div>' : '') +
       '<div id="delDraftBox"></div></div>');
     bindTop();
-    bindGeocode();
     bindPlaceSuggest();
     // 종류가 픽업이면 주 버튼은 항상 견적완료. 문의로 되돌린 뒤에도 같다.
     function syncPrimaryBtn() {
@@ -1684,7 +1682,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           naverCalBtn(true)) +
       '</div>');
     bindTop();
-    bindGeocode();
     bindPlaceSuggest();
     initDur('go', row.goMin || 0);
     initDur('back', row.backMin || 0);
