@@ -463,13 +463,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<button class="btn" id="routeQuoteBtn" type="button">가는 경로 조회</button>' +
       '<pre class="msg" id="routeQuoteResult">요술손에서 도착지까지의 거리와 시간이 여기에 나옵니다.</pre></div>';
   }
-  function addMinutes(hm, min) {
-    var m = /^(\d{1,2}):(\d{2})$/.exec(hm || '');
-    if (!m) return '';
-    var total = Number(m[1]) * 60 + Number(m[2]) + Number(min || 0);
-    total = ((total % 1440) + 1440) % 1440;
-    return pad2(Math.floor(total / 60)) + ':' + pad2(total % 60);
-  }
   function coordText(label, hit) {
     if (!hit) return label + ': 좌표 없음';
     if (!hit.ok) return label + ': ' + (hit.message || '좌표로 바꾸지 못했습니다');
@@ -479,9 +472,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     var el = $('#coordRead');
     if (!el) return;
     el.textContent = coordText('출발지 좌표', res && res.origin) + ' / ' + coordText('도착지 좌표', res && res.destination);
-  }
-  function canStartDirections() {
-    return false;
   }
   function placeQuery(place) {
     var lines = String(place || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) { return line.trim(); }).filter(Boolean);
@@ -600,7 +590,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function geocodeTestHTML() {
     return '<div class="card" id="geocodeTest"><h2>지오코딩 시험</h2>' +
-      '<p class="muted">주소를 직접 넣고 변환을 실행한 뒤, 나온 좌표를 화면에서 확인합니다. 디렉션 5는 아직 없습니다.</p>' +
+      '<p class="muted">주소를 직접 넣고 변환을 실행한 뒤, 나온 좌표를 화면에서 확인합니다. 가는 경로 조회는 견적문의 화면에서 합니다.</p>' +
       '<div class="field"><label for="geoTestAddr">시험 주소</label><input id="geoTestAddr" autocomplete="off" placeholder="주소를 입력하면 후보가 나옵니다"></div>' +
       '<div class="suggest" id="geoSuggest"></div>' +
       '<p class="muted" id="geoSuggestNote">후보를 고르면 정확한 주소가 들어갑니다.</p>' +
@@ -1895,7 +1885,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
 
   /* ───────── 시작 ───────── */
-  window.__BS = { calc: calc, finalText: finalText, draftText: draftText, fmtHM: fmtHM, dateLabel: dateLabel, money: money, routeAddresses: routeAddresses, destinationAddress: destinationAddress, canStartDirections: canStartDirections };
+  window.__BS = { calc: calc, finalText: finalText, draftText: draftText, fmtHM: fmtHM, dateLabel: dateLabel, money: money, routeAddresses: routeAddresses, destinationAddress: destinationAddress };
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && S.token && S.view === 'list') {
