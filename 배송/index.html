@@ -334,6 +334,38 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!h.value || !m.value) return '';
     return h.value + ':' + m.value;
   }
+  function clockMinutes(hm) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(hm || '');
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+  function minutesToClock(total) {
+    var day = 24 * 60;
+    var n = ((Math.round(total) % day) + day) % day;
+    return pad2(Math.floor(n / 60)) + ':' + pad2(n % 60);
+  }
+  function bufferMinutes() {
+    var el = $('#bufferMin');
+    if (!el) return 0;
+    var raw = el.value.trim();
+    if (raw === '') return 0;
+    var n = Number(raw);
+    if (!isFinite(n) || n < 0) return 0;
+    return Math.round(n);
+  }
+  // 출발 시각 = 도착 시각 - 도착 소요 시간 - 여유 시간. 여유 시간이 비어 있으면 0분이다.
+  function plannedDepart(arrive, goMin, buffer) {
+    var start = clockMinutes(rangeSplit(arrive)[0]);
+    if (start == null || !(Number(goMin) > 0)) return '';
+    return minutesToClock(start - Number(goMin) - (Number(buffer) || 0));
+  }
+  function showDepartPlan() {
+    var el = $('#departRead');
+    if (!el) return;
+    var arrive = $('#a1_h') ? rangeJoin(readTime('a1'), readTime('a2')) : '';
+    var dep = plannedDepart(arrive, durEl('go') ? getDur('go') : 0, bufferMinutes());
+    el.textContent = dep || '도착 시각과 도착 소요 시간이 있으면 계산됩니다.';
+  }
 
   function calc(sp) {
     var total = sp.goMin + sp.backMin;
@@ -513,7 +545,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         applyPlaceSuggest(suggestLabel(item));
         box.innerHTML = '';
         if (note) note.textContent = '선택한 주소입니다.';
-        lookupRouteForPlace(suggestLabel(item), { save: true });
       });
     });
   }
@@ -577,7 +608,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       setDur('go', res.go.min);
       setDur('back', res.back.min);
     }
-    showSpecsRouteRead(res.go.min, res.go.min, res.back.min);
+    showSpecsRouteRead(res.go.min, res.back.min, res.go.km, res.go.fuel);
   }
   function routePayload(res, place) {
     return {
@@ -627,13 +658,20 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     S.routeSave = null;
     showRouteAuto('');
   }
-  function showSpecsRouteRead(departMin, arriveMin, backMin) {
+  function showSpecsRouteRead(arriveMin, backMin, km, fuel) {
     var el = $('#routeSpecsRead');
     if (!el) return;
     el.hidden = false;
-    el.innerHTML = '<div>출발 소요 시간: ' + esc(String(departMin)) + '분</div>' +
-      '<div>도착 소요 시간: ' + esc(String(arriveMin)) + '분</div>' +
-      '<div>복귀 소요 시간: ' + esc(String(backMin)) + '분</div>';
+    el.innerHTML = '<div>도착 소요 시간: ' + esc(String(arriveMin)) + '분</div>' +
+      '<div>복귀 소요 시간: ' + esc(String(backMin)) + '분</div>' +
+      (km == null || km === '' ? '' : '<div>편도 거리: ' + esc(String(km)) + 'km</div>') +
+      (fuel == null || fuel === '' ? '' : '<div>편도 연료비: ' + esc(money(fuel)) + '원</div>');
+  }
+  function showSpecsRouteError(message) {
+    var el = $('#routeSpecsRead');
+    if (!el) return;
+    el.hidden = false;
+    el.textContent = message || '경로를 조회하지 못했습니다.';
   }
   function currentDraftType() {
     return $('#type') ? $('#type').value : '';
@@ -648,18 +686,23 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     var mine = (S.routeSeq || 0) + 1;
     S.routeSeq = mine;
     S.routeBusy = true;
-    showRouteAuto(routeAutoHTML({ pending: true }));
-    var pending = api('routeQuote', { place: place }).then(function (res) {
+    if (!opts.quiet) showRouteAuto(routeAutoHTML({ pending: true }));
+    var quoteReq = { place: place };
+    if (opts.depart) quoteReq.depart = opts.depart;
+    if (opts.date) quoteReq.date = opts.date;
+    var pending = api('routeQuote', quoteReq).then(function (res) {
       if (mine !== S.routeSeq) return null;
       S.routeQuote = res;
       S.routePlace = place;
-      showRouteAuto(routeAutoHTML(res));
+      if (!opts.quiet) showRouteAuto(routeAutoHTML(res));
       if (opts.fillSpecs || $('#km')) fillSpecsFromRoute(res);
       if (!opts.save) return res;
       return saveRouteResult(res, place).then(function () { return res; });
     }).catch(function (e) {
       if (mine !== S.routeSeq) return null;
-      showRouteAuto(routeAutoHTML({ ok: false, message: e.message || '경로를 조회하지 못했습니다.' }));
+      var message = e.message || '경로를 조회하지 못했습니다.';
+      if (!opts.quiet) showRouteAuto(routeAutoHTML({ ok: false, message: message }));
+      if (opts.fillSpecs || $('#km')) showSpecsRouteError(message);
       return null;
     }).then(function (res) {
       if (mine === S.routeSeq) S.routeBusy = false;
@@ -691,16 +734,20 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function prepareDraftRoute(row) {
     S.draftId = row && row.id ? row.id : '';
-    if (!row || !row.place || isPickup(row.type)) {
-      showRouteAuto('');
-      return;
-    }
+    S.routeQuote = null;
+    S.routePlace = '';
+    showRouteAuto('');
+    if (!row || !row.place || isPickup(row.type)) return;
     S.placeConfirmed = destinationAddress(row.place);
-    if (hasRouteSpecs(row)) {
-      showRouteAuto(savedRouteHTML(row));
-      return;
-    }
-    lookupRouteForPlace(row.place, { save: !!row.id });
+  }
+  function rowWithRoute(row, quote) {
+    if (!row || !quote || !quote.ok || !quote.go || !quote.back) return row;
+    return Object.assign({}, row, {
+      km: quote.go.km,
+      fuel: quote.go.fuel,
+      goMin: quote.go.min,
+      backMin: quote.back.min
+    });
   }
   function bindRouteQuote() {
     var btn = $('#routeQuoteBtn');
@@ -1459,8 +1506,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><span class="lbl">행사시간 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('e1', e[0], '행사시간') + '<span>~</span>' + timeInputHTML('e2', e[1], '행사시간 두 번째') + '</div></div>' +
       '<div class="field"><label for="place">장소</label><div class="place-wrap"><input id="place" type="text" autocomplete="off" value="' + esc(d.place) + '">' +
       '<div class="suggest" id="placeSuggest" role="listbox"></div></div>' +
-      '<p class="muted" id="placeSuggestNote">주소를 입력하면 후보가 나옵니다. 후보를 고르면 장소 칸에 들어갑니다.</p>' +
-      '<div class="msg" id="routeAuto" hidden></div></div>' +
+      '<p class="muted" id="placeSuggestNote">주소를 입력하면 후보가 나옵니다. 후보를 고르면 장소 칸에 들어갑니다.</p></div>' +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
       '<div class="field"><label for="phone">연락처 <span class="muted">(글도 가능)</span></label><input id="phone" autocomplete="off" value="' + esc(d.phone) + '"></div></div>' +
       '<div class="field"><label for="notes">품목·특이사항 <span class="muted">(적은 그대로 나옵니다)</span></label><textarea id="notes" rows="6">' + esc(d.notes) + '</textarea></div>';
@@ -1527,9 +1573,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       syncRouteRead(dd.place);
       syncPrimaryBtn();
       if (isPickup(dd.type)) clearRouteDisplay();
-      else if (S.placeConfirmed && destinationAddress(dd.place) === S.placeConfirmed && !S.routeBusy && !S.routeQuote && !hasRouteSpecs(row)) {
-        lookupRouteForPlace(dd.place, { save: !!S.draftId });
-      }
     };
     $all('input,select,textarea').forEach(function (el) { el.addEventListener('input', upd); el.addEventListener('change', upd); });
     upd();
@@ -1582,7 +1625,21 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         row = res.row;
         S.draftId = row.id;
         upsertRow(row);
-        return ensureRouteSaved().then(function () {
+        var routeWait = Promise.resolve(null);
+        if (status === STATUS_WAIT && !isPickup(row.type) && destinationAddress(row.place)) {
+          routeWait = lookupRouteForPlace(row.place, {
+            save: true,
+            quiet: true,
+            date: row.date || '',
+            depart: ''
+          }).then(function (quote) {
+            row = rowWithRoute(findRow(row.id) || row, quote);
+            upsertRow(row);
+            if (!quote || !quote.ok) toast((quote && quote.message) || '경로를 조회하지 못했습니다.');
+            return quote;
+          });
+        }
+        return routeWait.then(function () {
           var latest = findRow(row.id) || row;
           row = latest;
           if (status === STATUS_WAIT) {
@@ -1789,9 +1846,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return v === '' ? null : Number(v);
   }
   function readSpecs() {
-    return { depart: readTime('depart'), km: numVal('km'), fuel: numVal('fuel'), toll: numVal('toll'), park: numVal('park'), goMin: getDur('go'), backMin: getDur('back') };
+    var arrive = $('#a1_h') ? rangeJoin(readTime('a1'), readTime('a2')) : '';
+    var goMin = durEl('go') ? getDur('go') : 0;
+    return { depart: plannedDepart(arrive, goMin, bufferMinutes()), km: numVal('km'), fuel: numVal('fuel'), toll: numVal('toll'), park: numVal('park'), goMin: goMin, backMin: durEl('back') ? getDur('back') : 0 };
   }
   function specError(sp, type) {
+    var bufferEl = $('#bufferMin');
+    if (bufferEl && bufferEl.value.trim() !== '') {
+      var buffer = Number(bufferEl.value);
+      if (!isFinite(buffer) || buffer < 0) return '여유 시간 값이 맞지 않습니다.';
+    }
     if (sp.toll !== null && (!isFinite(sp.toll) || sp.toll < 0)) return '편도 통행료 값이 맞지 않습니다.';
     if (sp.park !== null && (!isFinite(sp.park) || sp.park < 0)) return '주차비 값이 맞지 않습니다.';
     if (isPickup(type)) {
@@ -1817,7 +1881,12 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       draftFormHTML(d) + '</div>' +
       '<div class="card" id="specsCard"><h2>제원 입력</h2>' +
       '<div class="msg" id="routeSpecsRead" hidden></div>' +
-      '<div class="field" id="departField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="depart">출발</label>' + timeInputHTML('depart', row.depart || '', '출발') + '</div>' +
+      '<div class="field" id="departField"' + (isPickup(d.type) ? ' hidden' : '') + '><span class="lbl">출발 시각</span>' +
+      '<div class="msg" id="departRead">도착 시각과 도착 소요 시간이 있으면 계산됩니다.</div>' +
+      '<p class="muted">도착 시각에서 도착 소요 시간과 여유 시간을 뺀 값입니다.</p></div>' +
+      '<div class="field" id="bufferField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="bufferMin">여유 시간 (분)</label>' +
+      '<input id="bufferMin" type="number" min="0" step="1" inputmode="numeric" placeholder="0">' +
+      '<p class="muted">비워 두면 여유 시간 없이 계산합니다. 예를 들어 10을 넣으면 10분 더 일찍 출발합니다.</p></div>' +
       '<div class="field"><span class="muted">위 견적문의의 도착 시각을 씁니다.</span></div>' +
       '<div id="costFields">' +
       '<div class="cols"><div class="field"><label for="km">편도거리 (km)</label><input id="km" type="number" min="0" step="any" inputmode="decimal" value="' + esc(n(row.km)) + '"></div>' +
@@ -1849,11 +1918,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     initDur('back', row.backMin || 0);
     if (!isPickup(d.type) && hasRouteSpecs(row)) {
       S.placeConfirmed = destinationAddress(d.place);
-      showRouteAuto(savedRouteHTML(row));
-      showSpecsRouteRead(row.goMin, row.goMin, row.backMin);
+      showSpecsRouteRead(row.goMin, row.backMin, row.km, row.fuel);
     } else if (!isPickup(d.type) && d.place) {
       S.placeConfirmed = destinationAddress(d.place);
-      lookupRouteForPlace(d.place, { save: true, fillSpecs: true }).then(function () {
+      lookupRouteForPlace(d.place, { save: true, fillSpecs: true, quiet: true, date: d.date || '' }).then(function (quote) {
+        if (!quote || !quote.ok) showSpecsRouteError((quote && quote.message) || '경로를 조회하지 못했습니다.');
         if (typeof recompute === 'function') recompute();
       });
     }
@@ -1862,14 +1931,17 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var box = $('#costFields');
       var hint = $('#pickupCostHint');
       var dep = $('#departField');
+      var buffer = $('#bufferField');
       if (box) box.hidden = !!pickup;
       if (hint) hint.hidden = !pickup;
       if (dep) dep.hidden = !!pickup;
+      if (buffer) buffer.hidden = !!pickup;
     }
     syncCostFields();
 
     var recompute = function () {
       syncCostFields();
+      showDepartPlan();
       var sp = readSpecs();
       var dd = readDraft();
       syncRouteRead(dd.place);
