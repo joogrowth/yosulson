@@ -627,6 +627,39 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       btn.addEventListener('click', choose);
     });
   }
+  function mergePlaceHits(a, b) {
+    var seen = {};
+    var out = [];
+    (a || []).concat(b || []).forEach(function (hit) {
+      var key = [hit.name || '', hit.roadAddress || '', hit.jibunAddress || ''].join('|');
+      if (!key.replace(/\|/g, '') || seen[key]) return;
+      seen[key] = true;
+      out.push(hit);
+    });
+    return out;
+  }
+  function browserPlaceSuggest(query) {
+    var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(query);
+    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
+      if (!r.ok) return [];
+      return r.json();
+    }).then(function (body) {
+      return (body || []).map(function (hit) {
+        var addr = hit.address || {};
+        var road = [addr.city || addr.province || '', addr.borough || addr.county || '', addr.road || '', addr.house_number || '']
+          .filter(Boolean).join(' ');
+        var display = String(hit.display_name || '').replace(/, 대한민국$/, '');
+        return {
+          name: String(hit.name || '').trim(),
+          category: hit.type === 'school' ? '학교' : (hit.addresstype === 'amenity' ? '장소' : ''),
+          roadAddress: road || display,
+          jibunAddress: [addr.city || addr.province || '', addr.borough || '', addr.suburb || addr.quarter || ''].filter(Boolean).join(' '),
+          x: String(hit.lon || ''),
+          y: String(hit.lat || '')
+        };
+      }).filter(function (hit) { return hit.name || hit.roadAddress || hit.jibunAddress; });
+    }).catch(function () { return []; });
+  }
   function bindPlaceSuggest() {
     var input = $('#place');
     if (!input) return;
@@ -649,13 +682,18 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       timer = setTimeout(function () {
         var mine = (S.suggestSeq || 0) + 1;
         S.suggestSeq = mine;
-        api('geocodeSuggest', { address: address }).then(function (res) {
+        var shown = [];
+        function paint(list, message) {
           if (mine !== S.suggestSeq) return;
           if (S.placeConfirmed && destinationAddress(input.value) === S.placeConfirmed) return;
-          drawPlaceSuggest(res.suggestions || [], res.message || '');
+          shown = mergePlaceHits(shown, list);
+          drawPlaceSuggest(shown, shown.length ? '' : (message || '후보 주소가 없습니다.'));
+        }
+        browserPlaceSuggest(address).then(function (list) { paint(list, ''); });
+        api('geocodeSuggest', { address: address }).then(function (res) {
+          paint(res.suggestions || [], res.message || '');
         }).catch(function (e) {
-          if (mine !== S.suggestSeq) return;
-          drawPlaceSuggest([], e.message || '후보 주소를 불러오지 못했습니다.');
+          paint([], e.message || '후보 주소를 불러오지 못했습니다.');
         });
       }, 300);
     }

@@ -1306,8 +1306,11 @@ function geocodeSuggest_(req) {
   var query = geocodeQuery_(req && req.address);
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
-  var geo = geocodeHits_(query, keys);
   var places = placeSuggest_(query, keys);
+  if (places.length && !/\d/.test(query)) {
+    return { suggestions: places, message: '' };
+  }
+  var geo = geocodeHits_(query, keys);
   if (geo.auth && !places.length) {
     return { suggestions: [], message: ncpLimitMessage_(geo.code) || '지도 키 인증에 실패했습니다.' };
   }
@@ -1420,12 +1423,12 @@ function mapLocalItem_(hit) {
 function placeHitsFromNaver_(query, keys) {
   var coord = originCoordinate_(keys);
   var search = searchKeys_(keys);
-  var out = [];
+  var reqs = [];
   var i;
   for (i = 0; i < PLACE_SEARCH_URLS.length; i++) {
-    var placeUrl = PLACE_SEARCH_URLS[i] + '?query=' + encodeURIComponent(query) +
-      (coord ? '&coordinate=' + encodeURIComponent(coord) : '');
-    var placeRes = safeFetch_(placeUrl, {
+    reqs.push({
+      url: PLACE_SEARCH_URLS[i] + '?query=' + encodeURIComponent(query) +
+        (coord ? '&coordinate=' + encodeURIComponent(coord) : ''),
       method: 'get',
       headers: {
         'x-ncp-apigw-api-key-id': keys.id,
@@ -1434,39 +1437,47 @@ function placeHitsFromNaver_(query, keys) {
       },
       muteHttpExceptions: true
     });
-    if (placeRes && placeRes.getResponseCode() === 200) {
-      var placeBody = {};
-      try { placeBody = JSON.parse(placeRes.getContentText() || '{}'); } catch (e1) { placeBody = {}; }
-      var places = placeBody.places || placeBody.items || [];
-      out = mergeSuggest_(out, places.map(mapLocalItem_).filter(function (hit) {
-        return hit.name || hit.roadAddress || hit.jibunAddress;
-      }));
-    }
   }
-  var localHeaders = [
-    { 'X-NCP-APIGW-API-KEY-ID': keys.id, 'X-NCP-APIGW-API-KEY': keys.secret, Accept: 'application/json' },
-    { 'X-Naver-Client-Id': search.id, 'X-Naver-Client-Secret': search.secret, Accept: 'application/json' }
-  ];
   var u;
-  var h;
   for (u = 0; u < LOCAL_SEARCH_URLS.length; u++) {
-    for (h = 0; h < localHeaders.length; h++) {
-      if (!localHeaders[h]['X-Naver-Client-Id'] && LOCAL_SEARCH_URLS[u].indexOf('openapi.naver.com') >= 0) continue;
-      var localUrl = LOCAL_SEARCH_URLS[u] + (LOCAL_SEARCH_URLS[u].indexOf('?') >= 0 ? '&' : '?') +
-        'display=5&start=1&sort=random&query=' + encodeURIComponent(query);
-      if (LOCAL_SEARCH_URLS[u].indexOf('naverapihub') >= 0) localUrl += '&format=json';
-      var localRes = safeFetch_(localUrl, {
+    var localUrl = LOCAL_SEARCH_URLS[u] + (LOCAL_SEARCH_URLS[u].indexOf('?') >= 0 ? '&' : '?') +
+      'display=5&start=1&sort=random&query=' + encodeURIComponent(query);
+    if (LOCAL_SEARCH_URLS[u].indexOf('naverapihub') >= 0) localUrl += '&format=json';
+    reqs.push({
+      url: localUrl,
+      method: 'get',
+      headers: {
+        'X-NCP-APIGW-API-KEY-ID': keys.id,
+        'X-NCP-APIGW-API-KEY': keys.secret,
+        Accept: 'application/json'
+      },
+      muteHttpExceptions: true
+    });
+    if (search.id && search.secret) {
+      reqs.push({
+        url: localUrl,
         method: 'get',
-        headers: localHeaders[h],
+        headers: {
+          'X-Naver-Client-Id': search.id,
+          'X-Naver-Client-Secret': search.secret,
+          Accept: 'application/json'
+        },
         muteHttpExceptions: true
       });
-      if (!localRes || localRes.getResponseCode() !== 200) continue;
-      var localBody = {};
-      try { localBody = JSON.parse(localRes.getContentText() || '{}'); } catch (e2) { localBody = {}; }
-      out = mergeSuggest_(out, (localBody.items || []).map(mapLocalItem_).filter(function (hit) {
-        return hit.roadAddress || hit.jibunAddress || hit.name;
-      }));
     }
+  }
+  var resps = [];
+  try { resps = UrlFetchApp.fetchAll(reqs); } catch (e) { resps = []; }
+  var out = [];
+  var r;
+  for (r = 0; r < resps.length; r++) {
+    if (!resps[r] || resps[r].getResponseCode() !== 200) continue;
+    var body = {};
+    try { body = JSON.parse(resps[r].getContentText() || '{}'); } catch (e2) { body = {}; }
+    var items = body.places || body.items || [];
+    out = mergeSuggest_(out, items.map(mapLocalItem_).filter(function (hit) {
+      return hit.name || hit.roadAddress || hit.jibunAddress;
+    }));
   }
   return out;
 }
@@ -1523,25 +1534,20 @@ function placeHitsFromName_(query) {
 }
 
 function placeSuggest_(query, keys) {
-  var raw = mergeSuggest_(placeHitsFromName_(query), placeHitsFromPhoton_(query));
-  raw = mergeSuggest_(raw, placeHitsFromNaver_(query, keys));
+  var raw = mergeSuggest_(placeHitsFromName_(query), placeHitsFromNaver_(query, keys));
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }
-  var list = [];
-  raw.forEach(function (hit) {
-    var address = hit.roadAddress || hit.jibunAddress;
-    var geo = hit.hasNumber === false ? null : geocodeFirst_(address, keys);
-    list.push({
+  return mergeSuggest_([], raw.map(function (hit) {
+    return {
       name: hit.name || '',
       category: hit.category || '',
-      roadAddress: (geo && geo.roadAddress) || hit.roadAddress || hit.jibunAddress,
-      jibunAddress: (geo && geo.jibunAddress) || hit.jibunAddress || hit.name || '',
-      x: (geo && geo.x) || hit.x || '',
-      y: (geo && geo.y) || hit.y || ''
-    });
-  });
-  return mergeSuggest_([], list);
+      roadAddress: hit.roadAddress || hit.jibunAddress || '',
+      jibunAddress: hit.jibunAddress || hit.name || '',
+      x: hit.x || '',
+      y: hit.y || ''
+    };
+  }));
 }
 
 function placeAddress_(query) {
