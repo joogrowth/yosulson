@@ -344,6 +344,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     var n = ((Math.round(total) % day) + day) % day;
     return pad2(Math.floor(n / 60)) + ':' + pad2(n % 60);
   }
+  function clockLabel(hm) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(hm || '');
+    if (!m) return '';
+    return Number(m[1]) + '시 ' + m[2] + '분';
+  }
   function bufferMinutes() {
     var el = $('#bufferMin');
     if (!el) return 0;
@@ -353,7 +358,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!isFinite(n) || n < 0) return 0;
     return Math.round(n);
   }
-  // 출발 시각 = 도착 시각 - 도착 소요 시간 - 여유 시간. 여유 시간이 비어 있으면 0분이다.
+  // 출발 시각 = 입력한 도착 시각 - 도착 소요 시간 - 여유 시간. 현재 시각은 쓰지 않는다.
   function plannedDepart(arrive, goMin, buffer) {
     var start = clockMinutes(rangeSplit(arrive)[0]);
     if (start == null || !(Number(goMin) > 0)) return '';
@@ -362,9 +367,13 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function showDepartPlan() {
     var el = $('#departRead');
     if (!el) return;
+    var field = $('#departField');
+    if (field) field.hidden = false;
+    el.disabled = false;
+    el.readOnly = true;
     var arrive = $('#a1_h') ? rangeJoin(readTime('a1'), readTime('a2')) : '';
     var dep = plannedDepart(arrive, durEl('go') ? getDur('go') : 0, bufferMinutes());
-    el.textContent = dep || '도착 시각과 도착 소요 시간이 있으면 계산됩니다.';
+    el.value = clockLabel(dep);
   }
 
   function calc(sp) {
@@ -413,7 +422,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (isPickup(d.type)) {
       L.push('픽업시간: ' + (d.arrive || '미정'));
     } else {
-      L.push('출발: ' + (sp.depart || '미정'));
+      L.push('출발: ' + (clockLabel(sp.depart) || sp.depart || '미정'));
       if (d.arrive) L.push('도착: ' + d.arrive);
     }
     if (d.eventTime) L.push('행사시간: ' + d.eventTime);
@@ -520,6 +529,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function applyPlaceSuggest(label) {
     var input = $('#place');
     if (!input) return;
+    S.suggestSeq = (S.suggestSeq || 0) + 1;
     input.value = label;
     S.placeConfirmed = destinationAddress(label);
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -536,23 +546,26 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (note) note.textContent = '후보를 고르면 그 주소가 장소 칸에 들어갑니다.';
     box.innerHTML = list.map(function (item, i) {
       var label = suggestLabel(item);
-      var sub = item.jibunAddress && item.jibunAddress !== label ? item.jibunAddress : '';
-      return '<button type="button" data-place-suggest="' + i + '">' + esc(label) + (sub ? '<br><span class="muted">' + esc(sub) + '</span>' : '') + '</button>';
+      var name = item.name && item.name !== label ? item.name : '';
+      var sub = name ? label : (item.jibunAddress && item.jibunAddress !== label ? item.jibunAddress : '');
+      return '<button type="button" data-place-suggest="' + i + '">' + esc(name || label) + (sub ? '<br><span class="muted">' + esc(sub) + '</span>' : '') + '</button>';
     }).join('');
     $all('[data-place-suggest]', box).forEach(function (btn) {
-      btn.addEventListener('click', function () {
+      function choose(ev) {
+        if (ev) ev.preventDefault();
         var item = list[Number(btn.getAttribute('data-place-suggest'))];
         applyPlaceSuggest(suggestLabel(item));
         box.innerHTML = '';
         if (note) note.textContent = '선택한 주소입니다.';
-      });
+      }
+      btn.addEventListener('mousedown', function (ev) { ev.preventDefault(); });
+      btn.addEventListener('click', choose);
     });
   }
   function bindPlaceSuggest() {
     var input = $('#place');
     if (!input) return;
     var timer = 0;
-    var seq = 0;
     var composing = false;
     function searchPlace() {
       var address = placeQuery(input.value);
@@ -569,12 +582,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var note = $('#placeSuggestNote');
       if (note) note.textContent = '후보 주소를 찾는 중입니다.';
       timer = setTimeout(function () {
-        var mine = ++seq;
+        var mine = (S.suggestSeq || 0) + 1;
+        S.suggestSeq = mine;
         api('geocodeSuggest', { address: address }).then(function (res) {
-          if (mine !== seq) return;
+          if (mine !== S.suggestSeq) return;
+          if (S.placeConfirmed && destinationAddress(input.value) === S.placeConfirmed) return;
           drawPlaceSuggest(res.suggestions || [], res.message || '');
         }).catch(function (e) {
-          if (mine !== seq) return;
+          if (mine !== S.suggestSeq) return;
           drawPlaceSuggest([], e.message || '후보 주소를 불러오지 못했습니다.');
         });
       }, 300);
@@ -609,6 +624,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       setDur('back', res.back.min);
     }
     showSpecsRouteRead(res.go.min, res.back.min, res.go.km, res.go.fuel);
+    if (typeof showDepartPlan === 'function') showDepartPlan();
   }
   function routePayload(res, place) {
     return {
@@ -627,8 +643,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!res) return '';
     if (res.pending) return '소요 시간과 거리·주유비를 조회하는 중입니다.';
     if (!res.ok || !res.go || !res.back) return esc((res && res.message) || '경로를 조회하지 못했습니다.');
-    return '<div>출발 소요 시간: ' + esc(String(res.go.min)) + '분</div>' +
-      '<div>도착 소요 시간: ' + esc(String(res.go.min)) + '분</div>' +
+    return '<div>도착 소요 시간: ' + esc(String(res.go.min)) + '분</div>' +
       '<div>복귀 소요 시간: ' + esc(String(res.back.min)) + '분</div>' +
       '<div>가는 거리: ' + esc(String(res.go.km)) + 'km</div>' +
       '<div>가는 주유비: ' + esc(money(res.go.fuel)) + '원</div>' +
@@ -637,8 +652,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="muted">' + (res.demo ? '미리보기 결과입니다. 실제 지도 결과가 아닙니다.' : '조회한 순간의 교통 기준입니다.') + '</div>';
   }
   function savedRouteHTML(row) {
-    return '<div>출발 소요 시간: ' + esc(String(row.goMin)) + '분</div>' +
-      '<div>도착 소요 시간: ' + esc(String(row.goMin)) + '분</div>' +
+    return '<div>도착 소요 시간: ' + esc(String(row.goMin)) + '분</div>' +
       '<div>복귀 소요 시간: ' + esc(String(row.backMin)) + '분</div>' +
       '<div>편도거리: ' + esc(String(row.km)) + 'km</div>' +
       '<div>편도 연료비: ' + esc(money(row.fuel)) + '원</div>';
@@ -1093,9 +1107,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (b.action === 'geocodeSuggest') {
       var q = destinationAddress(b.address);
       if (!q) return bad('bad', '주소가 비어 있습니다.');
-      out.suggestions = [
-        { roadAddress: q + ' (후보 1)', jibunAddress: '미리보기 지번 1', x: '126.9000000', y: '37.5000000' },
-        { roadAddress: q + ' (후보 2)', jibunAddress: '미리보기 지번 2', x: '126.9100000', y: '37.5100000' }
+      out.suggestions = /\d/.test(q) ? [
+        { roadAddress: q, jibunAddress: q + ' 지번', x: '126.9000000', y: '37.5000000' },
+        { roadAddress: q + ' 다른 후보', jibunAddress: '미리보기 지번 2', x: '126.9100000', y: '37.5100000' }
+      ] : [
+        { name: q, roadAddress: '서울특별시 용산구 이태원로 190', jibunAddress: '서울특별시 용산구 이태원동', x: '126.9940000', y: '37.5340000' }
       ];
       out.demo = true;
       return out;
@@ -1881,8 +1897,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       draftFormHTML(d) + '</div>' +
       '<div class="card" id="specsCard"><h2>제원 입력</h2>' +
       '<div class="msg" id="routeSpecsRead" hidden></div>' +
-      '<div class="field" id="departField"' + (isPickup(d.type) ? ' hidden' : '') + '><span class="lbl">출발 시각</span>' +
-      '<div class="msg" id="departRead">도착 시각과 도착 소요 시간이 있으면 계산됩니다.</div>' +
+      '<div class="field" id="departField"><label for="departRead">출발 시각</label>' +
+      '<input id="departRead" type="text" readonly value="">' +
       '<p class="muted">도착 시각에서 도착 소요 시간과 여유 시간을 뺀 값입니다.</p></div>' +
       '<div class="field" id="bufferField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="bufferMin">여유 시간 (분)</label>' +
       '<input id="bufferMin" type="number" min="0" step="1" inputmode="numeric" placeholder="0">' +
@@ -1934,8 +1950,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var buffer = $('#bufferField');
       if (box) box.hidden = !!pickup;
       if (hint) hint.hidden = !pickup;
-      if (dep) dep.hidden = !!pickup;
+      if (dep) dep.hidden = false;
       if (buffer) buffer.hidden = !!pickup;
+      if (pickup && $('#departRead')) $('#departRead').value = '';
     }
     syncCostFields();
 

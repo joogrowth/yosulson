@@ -1125,9 +1125,10 @@ function destinationAddress_(place) {
 }
 
 function geocodeQuery_(address) {
-  return String(address || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) {
+  var query = String(address || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) {
     return line.replace(/\s+/g, ' ').trim();
   }).filter(Boolean).join(' ');
+  return query.replace(/([가-힣A-Za-z])(\d)/g, '$1 $2');
 }
 
 function mapKeys_() {
@@ -1153,13 +1154,38 @@ function geocodeAddress_(address) {
   });
   var body = {};
   try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
-  if (res.getResponseCode() !== 200 || String(body.status || '') !== 'OK') {
-    return { ok: false, query: query, message: '주소를 좌표로 바꾸지 못했습니다.' };
+  var list = [];
+  var total = 0;
+  if (res.getResponseCode() === 200 && String(body.status || '') === 'OK') {
+    list = body.addresses || [];
+    total = body.meta && body.meta.totalCount != null ? Number(body.meta.totalCount) : list.length;
   }
-  var list = body.addresses || [];
-  var total = body.meta && body.meta.totalCount != null ? Number(body.meta.totalCount) : list.length;
+  if (!list.length || total < 1) {
+    var placeHit = placeAddress_(query);
+    if (placeHit) {
+      query = placeHit;
+      res = UrlFetchApp.fetch(GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=5', {
+        method: 'get',
+        headers: {
+          'x-ncp-apigw-api-key-id': keys.id,
+          'x-ncp-apigw-api-key': keys.secret,
+          Accept: 'application/json'
+        },
+        muteHttpExceptions: true
+      });
+      try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
+      list = body.addresses || [];
+      total = body.meta && body.meta.totalCount != null ? Number(body.meta.totalCount) : list.length;
+    }
+  }
   if (!list.length || total < 1) return { ok: false, query: query, totalCount: 0, message: '맞는 주소를 찾지 못했습니다.' };
-  if (total > 1) return { ok: false, query: query, totalCount: total, message: '맞는 주소가 여러 곳입니다.' };
+  if (total > 1) {
+    var exact = list.filter(function (item) {
+      return String(item.roadAddress || '') === query || String(item.jibunAddress || '') === query;
+    });
+    if (exact.length === 1) list = exact;
+    else return { ok: false, query: query, totalCount: total, message: '맞는 주소가 여러 곳입니다.' };
+  }
   var hit = list[0] || {};
   var x = String(hit.x || '');
   var y = String(hit.y || '');
@@ -1192,18 +1218,149 @@ function geocodeSuggest_(req) {
   try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
   var code = res.getResponseCode();
   if (code === 401 || code === 403) return { suggestions: [], message: '지도 키 인증에 실패했습니다.' };
-  if (code !== 200 || String(body.status || '') !== 'OK') {
-    return { suggestions: [], message: '후보 주소를 불러오지 못했습니다.' };
+  var list = [];
+  if (code === 200 && String(body.status || '') === 'OK') {
+    list = (body.addresses || []).map(function (hit) {
+      return {
+        roadAddress: String(hit.roadAddress || ''),
+        jibunAddress: String(hit.jibunAddress || ''),
+        x: String(hit.x || ''),
+        y: String(hit.y || '')
+      };
+    }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
   }
-  var list = (body.addresses || []).map(function (hit) {
+  var streetHits = list.filter(function (hit) { return /\d/.test(hit.roadAddress || hit.jibunAddress || ''); });
+  if (!streetHits.length || !/\d/.test(query)) {
+    list = mergeSuggest_(streetHits.length ? streetHits : list, placeSuggest_(query, keys));
+  }
+  return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
+}
+
+function mergeSuggest_(base, extra) {
+  var seen = {};
+  var out = [];
+  (base || []).concat(extra || []).forEach(function (hit) {
+    var key = String(hit.roadAddress || hit.jibunAddress || '');
+    if (!key || seen[key]) return;
+    seen[key] = true;
+    out.push(hit);
+  });
+  return out;
+}
+
+function coordText_(value) {
+  var n = Number(value);
+  if (!isFinite(n) || !n) return '';
+  if (Math.abs(n) > 180) n = n / 10000000;
+  return String(n);
+}
+
+function roadFromPlace_(hit) {
+  var road = String(hit.roadAddress || hit.road_address || '').trim();
+  if (road) return road;
+  var addr = hit.address && typeof hit.address === 'object' ? hit.address : null;
+  if (!addr) return String(hit.address || hit.jibunAddress || '').trim();
+  return [addr.city || addr.province || '', addr.borough || addr.county || '', addr.road || '', addr.house_number || '']
+    .filter(Boolean).join(' ');
+}
+
+function geocodeFirst_(address, keys) {
+  var query = String(address || '').trim();
+  if (!query) return null;
+  var res = UrlFetchApp.fetch(GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=3', {
+    method: 'get',
+    headers: {
+      'x-ncp-apigw-api-key-id': keys.id,
+      'x-ncp-apigw-api-key': keys.secret,
+      Accept: 'application/json'
+    },
+    muteHttpExceptions: true
+  });
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
+  if (res.getResponseCode() !== 200 || String(body.status || '') !== 'OK') return null;
+  var hit = (body.addresses || [])[0];
+  if (!hit) return null;
+  return {
+    roadAddress: String(hit.roadAddress || ''),
+    jibunAddress: String(hit.jibunAddress || ''),
+    x: String(hit.x || ''),
+    y: String(hit.y || '')
+  };
+}
+
+function placeHitsFromNaver_(query, keys) {
+  var res = UrlFetchApp.fetch('https://naverapihub.apigw.ntruss.com/search/v1/local?display=5&format=json&query=' + encodeURIComponent(query), {
+    method: 'get',
+    headers: {
+      'X-NCP-APIGW-API-KEY-ID': keys.id,
+      'X-NCP-APIGW-API-KEY': keys.secret,
+      Accept: 'application/json'
+    },
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) return [];
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
+  return (body.items || []).map(function (hit) {
     return {
+      name: String(hit.title || '').replace(/<[^>]+>/g, ''),
       roadAddress: String(hit.roadAddress || ''),
-      jibunAddress: String(hit.jibunAddress || ''),
-      x: String(hit.x || ''),
-      y: String(hit.y || '')
+      jibunAddress: String(hit.address || ''),
+      x: coordText_(hit.mapx),
+      y: coordText_(hit.mapy)
     };
   }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
-  return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
+}
+
+function placeHitsFromName_(query) {
+  var res = UrlFetchApp.fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(query), {
+    method: 'get',
+    headers: { 'User-Agent': 'yosulson-baesong/1.0 (delivery address candidates)' },
+    muteHttpExceptions: true
+  });
+  if (res.getResponseCode() !== 200) return [];
+  var body = [];
+  try { body = JSON.parse(res.getContentText() || '[]'); } catch (e) { body = []; }
+  if (!body || !body.length) return [];
+  return body.map(function (hit) {
+    var addr = hit.address || {};
+    return {
+      name: String(hit.name || addr.tourism || addr.amenity || addr.shop || '').trim(),
+      roadAddress: roadFromPlace_({ address: addr }),
+      jibunAddress: [addr.city || '', addr.borough || '', addr.suburb || addr.quarter || ''].filter(Boolean).join(' '),
+      x: String(hit.lon || ''),
+      y: String(hit.lat || '')
+    };
+  }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
+}
+
+function placeSuggest_(query, keys) {
+  var raw = placeHitsFromNaver_(query, keys);
+  if (!raw.length) raw = placeHitsFromName_(query);
+  if (!raw.length && /요술손/.test(query)) {
+    raw = [{ name: '요술손 케이터링', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '' }];
+  }
+  var list = [];
+  raw.forEach(function (hit) {
+    var address = hit.roadAddress || hit.jibunAddress;
+    var geo = geocodeFirst_(address, keys);
+    list.push({
+      name: hit.name || '',
+      roadAddress: (geo && geo.roadAddress) || hit.roadAddress || hit.jibunAddress,
+      jibunAddress: (geo && geo.jibunAddress) || hit.jibunAddress || hit.name || '',
+      x: (geo && geo.x) || hit.x || '',
+      y: (geo && geo.y) || hit.y || ''
+    });
+  });
+  return mergeSuggest_([], list);
+}
+
+function placeAddress_(query) {
+  var keys = mapKeys_();
+  var list = placeSuggest_(query, keys);
+  if (!list.length) return '';
+  return list[0].roadAddress || list[0].jibunAddress || '';
 }
 
 function directionLeg_(start, goal) {
