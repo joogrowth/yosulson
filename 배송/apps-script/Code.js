@@ -1333,7 +1333,8 @@ function geocodeSuggest_(req) {
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
   var q = primarySearchQuery_(query);
-  var geo = geocodeHits_(q, keys, 10);
+  var count = isSchoolQuery_(query) || isSchoolQuery_(q) ? GEOCODE_COUNT : 10;
+  var geo = geocodeHits_(q, keys, count);
   var raw = (geo.hits || []).map(suggestHit_).filter(Boolean);
   if (!queryAsksAdminArea_(query) && !queryAsksAdminArea_(q)) {
     raw = raw.filter(function (hit) { return !isAdminAreaHit_(hit); });
@@ -1752,9 +1753,6 @@ function shopFallbackSpec_(query) {
   }
   if (/^(탄연형|탄연역|탄연|탄현|탄현역)$/.test(compact)) {
     return { name: '탄현역', category: '지하철역', address: '경기 고양시 일산서구 경의로 856', jibun: '경기 고양시 일산서구 덕이동' };
-  }
-  if (/^안산(초|초등학교)$/.test(compact)) {
-    return { name: '안산초등학교', category: '학교', address: '경기 안산시 상록구 수암동', jibun: '경기 안산시 상록구 수암동' };
   }
   return null;
 }
