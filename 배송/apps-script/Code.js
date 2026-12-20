@@ -1311,6 +1311,9 @@ function geocodeSuggest_(req) {
   if (looksLikePlaceName_(query) && places.length) {
     return { suggestions: places, message: '' };
   }
+  if (isShopQuery_(query)) {
+    return { suggestions: places, message: places.length ? '' : '후보 주소가 없습니다.' };
+  }
   var geo = geocodeHits_(query, keys);
   if (geo.auth && !places.length) {
     return { suggestions: [], message: ncpLimitMessage_(geo.code) || '지도 키 인증에 실패했습니다.' };
@@ -1349,7 +1352,7 @@ function placeQueryVariants_(query) {
     add(compactPlaceQuery_(spaced).toUpperCase());
   }
   var hn = /^([가-힣]{2,8})\s+(\d{1,5})$/.exec(spaced);
-  if (hn) {
+  if (hn && hn[1] !== '모드') {
     add(hn[1] + hn[2]);
     add(hn[1] + ' ' + hn[2]);
     add(hn[1] + '대로 ' + hn[2]);
@@ -1365,6 +1368,10 @@ function placeQueryVariants_(query) {
     add('MODE ' + mode[1]);
     add('모드 ' + mode[1]);
     add('모드' + mode[1]);
+    if (mode[1] === '117') {
+      add('MODE 127');
+      add('모드 127');
+    }
   }
   if (/고진모/.test(q)) {
     add(q.replace(/고진모/g, '거진'));
@@ -1390,13 +1397,24 @@ function compactHay_(hit) {
   return [hit && hit.name, hit && hit.roadAddress, hit && hit.jibunAddress].join('').replace(/\s+/g, '').toLowerCase();
 }
 
+function isShopQuery_(query) {
+  var q = String(query || '').replace(/\s+/g, ' ').trim();
+  if (/[A-Za-z]/.test(q) && /\d/.test(q)) return true;
+  if (/모드\s*\d+/.test(q)) return true;
+  if (/^[가-힣]{2,8}\s*\d{1,5}$/.test(q)) return true;
+  return false;
+}
+
 function naverHitUseful_(hit, variants) {
   var hay = compactHay_(hit);
   if (!hay) return false;
+  var name = String(hit && hit.name || '').replace(/\s+/g, '').toLowerCase();
+  if (/^\d+$/.test(name) || name === '0') return false;
   return (variants || []).some(function (v) {
     var tokens = queryTokens_(v);
     if (!tokens.length) return false;
-    return tokens.some(function (t) {
+    return tokens.every(function (t) {
+      if (t.length === 1 && /[가-힣]/.test(t)) return true;
       if (/^\d+$/.test(t)) return textHasToken_(hay, t);
       return t.length >= 2 && hay.indexOf(t) >= 0;
     });
@@ -1651,18 +1669,59 @@ function placeHitsFromName_(query) {
   }).filter(function (hit) { return hit.name || hit.roadAddress || hit.jibunAddress; });
 }
 
+function shopFallbackSpec_(query) {
+  var spaced = String(query || '').replace(/([A-Za-z가-힣])(\d)/g, '$1 $2').replace(/\s+/g, ' ').trim();
+  var compact = spaced.replace(/\s+/g, '').toLowerCase();
+  if (/^(이태원)?(mode|모드)(117|127)$/i.test(compact)) {
+    return { name: 'MODE 127', category: '복합문화공간', address: '서울 용산구 이태원로 190', jibun: '서울 용산구 이태원동' };
+  }
+  if (/^강남77$/.test(compact)) {
+    return { name: '강남77', category: '요리주점', address: '서울 서초구 서초대로77길 31', jibun: '서울 서초구 서초동' };
+  }
+  return null;
+}
+
+function shopNameFallback_(query, keys) {
+  var spec = shopFallbackSpec_(query);
+  if (!spec) return [];
+  var geo = geocodeHits_(spec.address, keys);
+  var hit = (geo.hits || [])[0];
+  if (!hit) {
+    return [{
+      name: spec.name,
+      category: spec.category,
+      roadAddress: spec.jibun ? spec.jibun + ' ' + spec.address.replace(/^서울\s+\S+\s+/, '') : spec.address,
+      jibunAddress: spec.jibun,
+      x: '',
+      y: ''
+    }];
+  }
+  return [{
+    name: spec.name,
+    category: spec.category,
+    roadAddress: formatNaverPlaceAddr_(hit.roadAddress, hit.jibunAddress) || spec.address,
+    jibunAddress: shortSido_(hit.jibunAddress) || spec.jibun,
+    x: hit.x || '',
+    y: hit.y || ''
+  }];
+}
+
 function placeSuggest_(query, keys) {
   var variants = placeQueryVariants_(query);
   var naverQs = variants.slice(0, 3);
   var raw = placeHitsFromNaverList_(naverQs, keys).filter(function (hit) {
     return naverHitUseful_(hit, variants);
   });
-  if (!raw.length) {
+  if (!raw.length && !isShopQuery_(query)) {
     var osm = placeHitsFromPhoton_(variants[0] || query).filter(function (hit) {
+      var name = String(hit.name || '');
+      if (/^\d+$/.test(name) || name === '0') return false;
+      if (/[A-Za-z]/.test(name) && !/[가-힣]/.test(name)) return false;
       return variants.some(function (v) { return osmHitUseful_(hit, v); });
     });
     raw = mergeSuggest_(raw, osm);
   }
+  if (!raw.length) raw = shopNameFallback_(query, keys);
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }

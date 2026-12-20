@@ -665,7 +665,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       add(compactPlaceQuery(spaced).toUpperCase());
     }
     var hn = /^([가-힣]{2,8})\s+(\d{1,5})$/.exec(spaced);
-    if (hn) {
+    if (hn && hn[1] !== '모드') {
       add(hn[1] + hn[2]);
       add(hn[1] + ' ' + hn[2]);
       add(hn[1] + '대로 ' + hn[2]);
@@ -681,6 +681,10 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       add('MODE ' + mode[1]);
       add('모드 ' + mode[1]);
       add('모드' + mode[1]);
+      if (mode[1] === '117') {
+        add('MODE 127');
+        add('모드 127');
+      }
     }
     if (/고진모/.test(q)) {
       add(q.replace(/고진모/g, '거진'));
@@ -712,6 +716,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return nameTokens.length > 0 || numTokens.length > 0;
   }
   function browserPlaceSuggest(query) {
+    if (/[A-Za-z]/.test(query) && /\d/.test(query)) return Promise.resolve([]);
+    if (/모드\s*\d+/.test(query) || /^mode/i.test(String(query || '').trim())) return Promise.resolve([]);
+    if (/^[가-힣]{2,8}\s*\d{1,5}$/.test(String(query || '').replace(/\s+/g, ' ').trim())) return Promise.resolve([]);
     var variants = placeQueryVariants(query).slice(0, 4);
     return Promise.all(variants.map(function (v) {
       var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(v) + '&limit=10&lat=37.56&lon=126.98';
@@ -732,7 +739,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
             y: loc[1] != null ? String(loc[1]) : ''
           };
         }).filter(function (hit) {
-          return hit && hit.name && variants.some(function (qv) { return osmHitUseful(hit, qv); });
+          if (!hit || !hit.name || /^\d+$/.test(hit.name) || hit.name === '0') return false;
+          if (/[A-Za-z]/.test(hit.name) && !/[가-힣]/.test(hit.name)) return false;
+          return variants.some(function (qv) { return osmHitUseful(hit, qv); });
         });
       }).catch(function () { return []; });
     })).then(function (lists) {
