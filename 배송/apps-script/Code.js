@@ -93,6 +93,8 @@ var SPEC_KEYS = ['depart', 'km', 'fuel', 'toll', 'park', 'goMin', 'backMin'];
 var ORIGIN_NAME = '요술손 케이터링';
 var ORIGIN_ADDRESS = '경기도 고양시 덕양구 중앙로 472번길 65 1층 (행신동)';
 var GEOCODE_URL = 'https://maps.apigw.ntruss.com/map-geocode/v2/geocode';
+var DIRECTION_URL = 'https://maps.apigw.ntruss.com/map-direction/v1/driving';
+var FEE_WAGE = 13000;
 var MAP_KEY_ID_PROP = 'NAVER_MAP_CLIENT_ID';
 var MAP_KEY_PROP = 'NAVER_MAP_CLIENT_SECRET';
 var CALC_KEYS = ['labor11', 'labor12', 'labor13', 'vehicle', 'fuelCost', 'tollTotal', 'upkeep', 'total11', 'total12', 'total13'];
@@ -535,6 +537,7 @@ function handle_(req) {
   else if (action === 'naverCalendar') out = naverCalendar_(req);
   else if (action === 'geocode') out = geocodeRoute_(req);
   else if (action === 'geocodeSuggest') out = geocodeSuggest_(req);
+  else if (action === 'routeQuote') out = routeQuote_(req);
   else if (action === 'quoteFeeCheck') {
     requireAdmin_(role, '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
     out = quoteFeeCheck_(req);
@@ -1199,6 +1202,80 @@ function geocodeSuggest_(req) {
     };
   }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
   return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
+}
+
+function directionLeg_(start, goal) {
+  var keys = mapKeys_();
+  var url = DIRECTION_URL + '?start=' + encodeURIComponent(start.x + ',' + start.y) +
+    '&goal=' + encodeURIComponent(goal.x + ',' + goal.y) + '&option=traoptimal';
+  var res = UrlFetchApp.fetch(url, {
+    method: 'get',
+    headers: {
+      'x-ncp-apigw-api-key-id': keys.id,
+      'x-ncp-apigw-api-key': keys.secret
+    },
+    muteHttpExceptions: true
+  });
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
+  var route = body.route && body.route.traoptimal && body.route.traoptimal[0];
+  var summary = route && route.summary;
+  if (res.getResponseCode() !== 200 || Number(body.code) !== 0 || !summary) {
+    return { ok: false, message: '경로를 찾지 못했습니다.' };
+  }
+  var distanceM = Number(summary.distance) || 0;
+  var durationMs = Number(summary.duration) || 0;
+  return {
+    ok: true,
+    distanceM: distanceM,
+    durationMs: durationMs,
+    km: Math.round(distanceM / 100) / 10,
+    min: Math.max(distanceM > 0 ? 1 : 0, Math.round(durationMs / 60000)),
+    toll: Number(summary.tollFare) || 0,
+    fuel: Number(summary.fuelPrice) || 0
+  };
+}
+
+function feeFromRound_(go, back) {
+  var roundKm = Math.round(((go.distanceM + back.distanceM) / 1000) * 10) / 10;
+  var totalMin = go.min + back.min;
+  var vehicle = Math.round(roundKm * 222);
+  var fuelCost = Math.ceil((go.fuel + back.fuel) / 100) * 100;
+  var tollTotal = (go.toll || 0) + (back.toll || 0);
+  var labor = Math.round(FEE_WAGE * totalMin / 60);
+  var upkeep = vehicle + fuelCost + tollTotal;
+  return {
+    roundKm: roundKm,
+    totalMin: totalMin,
+    vehicle: vehicle,
+    fuelCost: fuelCost,
+    tollTotal: tollTotal,
+    labor: labor,
+    upkeep: upkeep,
+    total: upkeep + labor,
+    wage: FEE_WAGE
+  };
+}
+
+function routeQuote_(req) {
+  var place = destinationAddress_(req && req.place);
+  if (!place) fail_('bad', '주소가 비어 있습니다.');
+  var origin = geocodeAddress_(ORIGIN_ADDRESS);
+  if (!origin.ok) fail_('bad', '출발지 주소를 좌표로 바꾸지 못했습니다.');
+  var destination = geocodeAddress_(place);
+  if (!destination.ok) fail_('bad', destination.message || '도착지 주소를 확인하지 못했습니다.');
+  var go = directionLeg_(origin, destination);
+  if (!go.ok) fail_('bad', '가는 경로를 찾지 못했습니다.');
+  var back = directionLeg_(destination, origin);
+  if (!back.ok) fail_('bad', '복귀 경로를 찾지 못했습니다.');
+  return {
+    ok: true,
+    origin: origin,
+    destination: destination,
+    go: go,
+    back: back,
+    fee: feeFromRound_(go, back)
+  };
 }
 
 function geocodeRoute_(req) {

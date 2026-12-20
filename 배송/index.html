@@ -459,7 +459,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<span class="lbl">출발지</span><div class="muted" id="originRead">' + esc(r.originName + ' · ' + r.origin) + '</div>' +
       '<span class="lbl">도착지</span><div id="destRead">' + esc(r.destination || '장소가 비어 있습니다') + '</div>' +
       '<div class="muted" id="coordRead">좌표는 아직 없습니다.</div>' +
-      '<button class="btn sub" id="geocodeBtn" type="button">좌표로 바꾸기</button></div>';
+      '<button class="btn sub" id="geocodeBtn" type="button">좌표로 바꾸기</button>' +
+      '<button class="btn" id="routeQuoteBtn" type="button">왕복 배송비 계산</button>' +
+      '<pre class="msg" id="routeQuoteResult">왕복 경로와 배송비가 여기에 나옵니다.</pre></div>';
   }
   function coordText(label, hit) {
     if (!hit) return label + ': 좌표 없음';
@@ -535,9 +537,52 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       }, 300);
     });
   }
+  function showRouteQuote(res) {
+    var el = $('#routeQuoteResult');
+    if (!el) return;
+    if (!res || !res.ok) {
+      el.textContent = (res && res.message) || '왕복 배송비를 계산하지 못했습니다.';
+      return;
+    }
+    var fee = res.fee || {};
+    el.textContent = [
+      '가는 길: ' + res.go.km + 'km, ' + res.go.min + '분',
+      '오는 길: ' + res.back.km + 'km, ' + res.back.min + '분',
+      '왕복 거리: ' + fee.roundKm + 'km',
+      '왕복 시간: ' + fee.totalMin + '분',
+      '시급 13,000원 배송비: ' + money(fee.total) + '원',
+      res.demo ? '미리보기 결과입니다. 실제 지도 결과가 아닙니다.' : '실제 지도 결과입니다.'
+    ].join('\n');
+  }
+  function fillSpecsFromRoute(res) {
+    if (!res || !res.ok || !$('#km')) return;
+    $('#km').value = res.go.km;
+    if ($('#fuel')) $('#fuel').value = res.go.fuel;
+    if ($('#toll')) $('#toll').value = res.go.toll;
+    if (typeof setDur === 'function') {
+      setDur('go', res.go.min);
+      setDur('back', res.back.min);
+    }
+  }
+  function bindRouteQuote() {
+    var btn = $('#routeQuoteBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var place = $('#place') ? $('#place').value : '';
+      busy(btn, true, '계산 중…');
+      api('routeQuote', { place: place }).then(function (res) {
+        showRouteQuote(res);
+        fillSpecsFromRoute(res);
+        S.routeQuote = res;
+      }).catch(function (e) {
+        showRouteQuote({ ok: false, message: e.message || '왕복 배송비를 계산하지 못했습니다.' });
+      }).then(function () { busy(btn, false); });
+    });
+  }
   function bindGeocode() {
     var btn = $('#geocodeBtn');
     if (!btn) return;
+    bindRouteQuote();
     btn.addEventListener('click', function () {
       var place = $('#place') ? $('#place').value : '';
       busy(btn, true, '변환 중…');
@@ -929,6 +974,23 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         { roadAddress: q + ' (후보 2)', jibunAddress: '미리보기 지번 2', x: '126.9100000', y: '37.5100000' }
       ];
       out.demo = true;
+      return out;
+    }
+    if (b.action === 'routeQuote') {
+      var dest = destinationAddress(b.place);
+      if (!dest) return bad('bad', '주소가 비어 있습니다.');
+      var go = { ok: true, km: 12, min: 25, toll: 0, fuel: 1800, distanceM: 12000, durationMs: 1500000 };
+      var back = { ok: true, km: 13, min: 28, toll: 0, fuel: 1900, distanceM: 13000, durationMs: 1680000 };
+      var roundKm = 25;
+      var totalMin = 53;
+      var vehicle = Math.round(roundKm * 222);
+      var fuelCost = Math.ceil((go.fuel + back.fuel) / 100) * 100;
+      var labor = Math.round(13000 * totalMin / 60);
+      var upkeep = vehicle + fuelCost;
+      out.demo = true;
+      out.go = go;
+      out.back = back;
+      out.fee = { roundKm: roundKm, totalMin: totalMin, vehicle: vehicle, fuelCost: fuelCost, tollTotal: 0, labor: labor, upkeep: upkeep, total: upkeep + labor, wage: 13000 };
       return out;
     }
     if (b.action === 'geocode') {
