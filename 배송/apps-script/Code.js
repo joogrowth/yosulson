@@ -537,6 +537,7 @@ function handle_(req) {
   else if (action === 'geocode') out = geocodeRoute_(req);
   else if (action === 'geocodeSuggest') out = geocodeSuggest_(req);
   else if (action === 'routeQuote') out = routeQuote_(req);
+  else if (action === 'saveRoute') out = saveRoute_(req);
   else if (action === 'quoteFeeCheck') {
     requireAdmin_(role, '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
     out = quoteFeeCheck_(req);
@@ -1404,6 +1405,32 @@ function parseSaveStatus_(v) {
   fail_('bad', '저장 상태가 맞지 않습니다.');
 }
 
+function saveRoute_(req) {
+  var id = String(req.id || '');
+  if (!id) fail_('bad', '건을 지정해 주세요.');
+  var place = destinationAddress_(req.place);
+  if (!place) fail_('bad', '주소가 비어 있습니다.');
+  var km = num_(req.km, '편도거리', true);
+  var fuel = num_(req.fuel, '편도 연료비', true);
+  var goMin = Math.round(num_(req.goMin, '도착소요시간', true, false));
+  var backMin = Math.round(num_(req.backMin, '복귀소요시간', true, false));
+  return withLock_(function () {
+    var loc = findRow_(id);
+    if (!loc) fail_('notfound', '해당 건을 찾을 수 없습니다.');
+    var obj = loc.obj;
+    var status = canonStatus_(obj.status);
+    if (status !== STATUS_WRITING && status !== STATUS_WAIT) fail_('bad', '견적문의나 견적의뢰에서만 경로 값을 넣을 수 있습니다.');
+    if (String(obj.type || '') === '픽업') fail_('bad', '픽업은 경로 값을 넣지 않습니다.');
+    if (destinationAddress_(obj.place) !== place) fail_('bad', '장소가 바뀌어 경로 값을 넣지 않았습니다.');
+    obj.km = km;
+    obj.fuel = fuel;
+    obj.goMin = goMin;
+    obj.backMin = backMin;
+    writeRow_(loc.sheet, loc.row, obj);
+    return { row: adminView_(obj) };
+  });
+}
+
 function saveDraft_(role, req) {
   var status = parseSaveStatus_(req.status || STATUS_WAIT);
   var d = cleanDraft_(req.draft || {}, { loose: status === STATUS_WRITING });
@@ -1423,7 +1450,14 @@ function saveDraft_(role, req) {
       obj.id = nextId_(sh, currentYear_());
     }
     if (!SHOW_SANG && id) d.sang = obj.sang; // 숨김 중에는 기존 상담 값을 덮어쓰지 않는다.
+    var placeChanged = id && destinationAddress_(obj.place) !== destinationAddress_(d.place);
     DRAFT_KEYS.forEach(function (k) { obj[k] = d[k]; });
+    if (placeChanged) {
+      obj.km = '';
+      obj.fuel = '';
+      obj.goMin = '';
+      obj.backMin = '';
+    }
     obj.status = status;
     writeRow_(sh, row, obj);
     upsertCustomer_(d);
