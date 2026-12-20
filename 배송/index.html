@@ -611,89 +611,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       }).then(function () { busy(btn, false); });
     });
   }
-  function geocodeTestHTML() {
-    return '<div class="card" id="geocodeTest"><h2>지오코딩 시험</h2>' +
-      '<p class="muted">주소를 직접 넣고 변환을 실행한 뒤, 나온 좌표를 화면에서 확인합니다. 경로 조회는 견적문의 화면에서 합니다.</p>' +
-      '<div class="field"><label for="geoTestAddr">시험 주소</label><input id="geoTestAddr" autocomplete="off" placeholder="주소를 입력하면 후보가 나옵니다"></div>' +
-      '<div class="suggest" id="geoSuggest"></div>' +
-      '<p class="muted" id="geoSuggestNote">후보를 고르면 정확한 주소가 들어갑니다.</p>' +
-      '<button class="btn" id="geoTestBtn" type="button">변환 실행</button>' +
-      '<pre class="msg" id="geoTestResult">결과가 여기에 나옵니다.</pre></div>';
-  }
   function suggestLabel(item) {
     return item.roadAddress || item.jibunAddress || '';
-  }
-  function drawSuggest(list, message) {
-    var box = $('#geoSuggest');
-    var note = $('#geoSuggestNote');
-    if (!box) return;
-    if (!list || !list.length) {
-      box.innerHTML = '';
-      if (note) note.textContent = message || '후보 주소가 없습니다.';
-      return;
-    }
-    if (note) note.textContent = '후보를 고르면 정확한 주소가 들어갑니다.';
-    box.innerHTML = list.map(function (item, i) {
-      var label = suggestLabel(item);
-      var sub = item.jibunAddress && item.jibunAddress !== label ? item.jibunAddress : '';
-      return '<button type="button" data-suggest="' + i + '">' + esc(label) + (sub ? '<br><span class="muted">' + esc(sub) + '</span>' : '') + '</button>';
-    }).join('');
-    $all('[data-suggest]', box).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var item = list[Number(btn.getAttribute('data-suggest'))];
-        var input = $('#geoTestAddr');
-        if (input) input.value = suggestLabel(item);
-        box.innerHTML = '';
-        if (note) note.textContent = '선택한 주소입니다. 변환 실행을 눌러 좌표를 확인하세요.';
-      });
-    });
-  }
-  function showGeocodeTest(hit) {
-    var el = $('#geoTestResult');
-    if (!el) return;
-    if (!hit || !hit.ok) {
-      el.textContent = (hit && hit.message) || '좌표로 바꾸지 못했습니다.';
-      return;
-    }
-    el.textContent = [
-      '입력: ' + (hit.query || ''),
-      '도로명: ' + (hit.roadAddress || ''),
-      '지번: ' + (hit.jibunAddress || ''),
-      '경도 x: ' + hit.x,
-      '위도 y: ' + hit.y,
-      hit.demo ? '미리보기 결과입니다. 실제 지도 좌표가 아닙니다.' : '실제 지도 결과입니다.'
-    ].join('\n');
-  }
-  function bindGeocodeTest() {
-    var btn = $('#geoTestBtn');
-    var input = $('#geoTestAddr');
-    if (!btn || !input) return;
-    var timer = 0;
-    var seq = 0;
-    input.addEventListener('input', function () {
-      var address = input.value;
-      clearTimeout(timer);
-      if (!destinationAddress(address)) { drawSuggest([], '주소를 입력하면 후보가 나옵니다.'); return; }
-      timer = setTimeout(function () {
-        var mine = ++seq;
-        api('geocodeSuggest', { address: address }).then(function (res) {
-          if (mine !== seq) return;
-          drawSuggest(res.suggestions || [], res.message || '');
-        }).catch(function (e) {
-          if (mine !== seq) return;
-          drawSuggest([], e.message || '후보 주소를 불러오지 못했습니다.');
-        });
-      }, 300);
-    });
-    btn.addEventListener('click', function () {
-      var address = $('#geoTestAddr') ? $('#geoTestAddr').value : '';
-      busy(btn, true, '변환 중…');
-      api('geocode', { address: address }).then(function (res) {
-        showGeocodeTest(res.result);
-      }).catch(function (e) {
-        showGeocodeTest({ ok: false, message: e.message || '좌표로 바꾸지 못했습니다.' });
-      }).then(function () { busy(btn, false); });
-    });
   }
   function syncRouteRead(place) {
     var el = $('#destRead');
@@ -1254,11 +1173,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="chips" id="chips"></div>' +
       '<div class="btns"><button class="btn" id="newDraft" type="button">+ 견적문의</button>' +
       '<button class="btn sub" id="reload" type="button">새로고침</button></div>' +
-      geocodeTestHTML() +
       '<div class="card"><input id="q" type="search" placeholder="이름 또는 전화번호로 검색" autocomplete="off" value="' + esc(S.q) + '">' +
       '<div class="list" id="list"></div><nav class="pages" id="pages" aria-label="견적 목록 페이지"></nav></div>');
     bindTop();
-    bindGeocodeTest();
     $('#newDraft').addEventListener('click', function () { viewDraft(null); });
     $('#reload').addEventListener('click', function () {
       var b = $('#reload'); busy(b, true, '불러오는 중…');
