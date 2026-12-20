@@ -513,6 +513,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         applyPlaceSuggest(suggestLabel(item));
         box.innerHTML = '';
         if (note) note.textContent = '선택한 주소입니다.';
+        syncDurationButton();
       });
     });
   }
@@ -532,6 +533,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         return;
       }
       S.placeConfirmed = '';
+      S.durationPlace = '';
+      S.durations = null;
+      syncDurationButton();
       if (!address) { drawPlaceSuggest([], '주소를 입력하면 후보가 나옵니다.'); return; }
       var note = $('#placeSuggestNote');
       if (note) note.textContent = '후보 주소를 찾는 중입니다.';
@@ -611,6 +615,76 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function suggestLabel(item) {
     return item.roadAddress || item.jibunAddress || '';
+  }
+  function durationHTML(res) {
+    if (!res || !res.ok || !res.go || !res.back) return esc((res && res.message) || '소요 시간을 조회하지 못했습니다.');
+    return '<div>출발 소요 시간: ' + esc(String(res.go.min)) + '분</div>' +
+      '<div>도착 소요 시간: ' + esc(String(res.go.min)) + '분</div>' +
+      '<div>복귀 소요 시간: ' + esc(String(res.back.min)) + '분</div>' +
+      '<div>가는 거리: ' + esc(String(res.go.km)) + 'km</div>' +
+      '<div>가는 주유비: ' + esc(money(res.go.fuel)) + '원</div>' +
+      '<div>오는 거리: ' + esc(String(res.back.km)) + 'km</div>' +
+      '<div>오는 주유비: ' + esc(money(res.back.fuel)) + '원</div>' +
+      '<div class="muted">' + (res.demo ? '미리보기 결과입니다. 실제 지도 결과가 아닙니다.' : '조회한 순간의 교통 기준입니다. 배송비는 여기서 계산하지 않습니다.') + '</div>';
+  }
+  function showDurations(res) {
+    var el = $('#durationRead');
+    if (!el) return;
+    el.innerHTML = durationHTML(res);
+  }
+  function syncDurationButton() {
+    var box = $('#durationBox');
+    var btn = $('#durationBtn');
+    var el = $('#durationRead');
+    if (!box || !btn || !el) return;
+    var pickup = isPickup($('#type') ? $('#type').value : '');
+    box.hidden = pickup;
+    if (pickup) return;
+    var place = destinationAddress($('#place') ? $('#place').value : '');
+    var ready = !!(place && S.placeConfirmed && place === S.placeConfirmed);
+    btn.disabled = !ready;
+    if (!ready) {
+      el.textContent = '주소를 고른 뒤 버튼을 누르면 소요 시간과 거리, 주유비가 나옵니다.';
+      return;
+    }
+    if (S.durationPlace === place && S.durations) showDurations(S.durations);
+    else el.textContent = '버튼을 누르면 출발, 도착, 복귀 소요 시간과 거리, 주유비가 나옵니다.';
+  }
+  function requestDurations() {
+    var btn = $('#durationBtn');
+    var el = $('#durationRead');
+    if (!btn || !el) return;
+    var place = destinationAddress($('#place') ? $('#place').value : '');
+    if (!place || !S.placeConfirmed || place !== S.placeConfirmed) {
+      syncDurationButton();
+      return;
+    }
+    var mine = (S.durationSeq || 0) + 1;
+    S.durationSeq = mine;
+    btn.disabled = true;
+    el.textContent = '소요 시간을 조회하는 중입니다.';
+    api('routeQuote', { place: place }).then(function (res) {
+      if (mine !== S.durationSeq) return;
+      S.durationPlace = place;
+      S.durations = res;
+      showDurations(res);
+    }).catch(function (e) {
+      if (mine !== S.durationSeq) return;
+      S.durationPlace = '';
+      S.durations = null;
+      showDurations({ ok: false, message: e.message || '소요 시간을 조회하지 못했습니다.' });
+    }).then(function () {
+      if (mine === S.durationSeq) btn.disabled = false;
+    });
+  }
+  function bindDurationLookup() {
+    var type = $('#type');
+    if (type) type.addEventListener('change', syncDurationButton);
+    var btn = $('#durationBtn');
+    if (btn) btn.addEventListener('click', requestDurations);
+    var place = $('#place');
+    if (place && place.value.trim()) S.placeConfirmed = destinationAddress(place.value);
+    syncDurationButton();
   }
   function syncRouteRead(place) {
     var el = $('#destRead');
@@ -1315,6 +1389,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><label for="place">장소</label><div class="place-wrap"><input id="place" type="text" autocomplete="off" value="' + esc(d.place) + '">' +
       '<div class="suggest" id="placeSuggest" role="listbox"></div></div>' +
       '<p class="muted" id="placeSuggestNote">주소를 입력하면 후보가 나옵니다. 후보를 고르면 장소 칸에 들어갑니다.</p></div>' +
+      '<div class="field" id="durationBox"><button class="btn sub" id="durationBtn" type="button" disabled>소요 시간 조회</button><div class="msg" id="durationRead">주소를 고른 뒤 버튼을 누르면 소요 시간과 거리, 주유비가 나옵니다.</div></div>' +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
       '<div class="field"><label for="phone">연락처 <span class="muted">(글도 가능)</span></label><input id="phone" autocomplete="off" value="' + esc(d.phone) + '"></div></div>' +
       '<div class="field"><label for="notes">품목·특이사항 <span class="muted">(적은 그대로 나옵니다)</span></label><textarea id="notes" rows="6">' + esc(d.notes) + '</textarea></div>';
@@ -1364,6 +1439,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div id="delDraftBox"></div></div>');
     bindTop();
     bindPlaceSuggest();
+    bindDurationLookup();
     // 종류가 픽업이면 주 버튼은 항상 견적완료. 문의로 되돌린 뒤에도 같다.
     function syncPrimaryBtn() {
       var btn = $('#savePrimary');
@@ -1681,6 +1757,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '</div>');
     bindTop();
     bindPlaceSuggest();
+    bindDurationLookup();
     initDur('go', row.goMin || 0);
     initDur('back', row.backMin || 0);
     function syncCostFields() {
