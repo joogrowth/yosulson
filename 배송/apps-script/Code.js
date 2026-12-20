@@ -534,6 +534,7 @@ function handle_(req) {
   else if (action === 'setStatus') out = setStatus_(req);
   else if (action === 'naverCalendar') out = naverCalendar_(req);
   else if (action === 'geocode') out = geocodeRoute_(req);
+  else if (action === 'geocodeSuggest') out = geocodeSuggest_(req);
   else if (action === 'quoteFeeCheck') {
     requireAdmin_(role, '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
     out = quoteFeeCheck_(req);
@@ -1169,6 +1170,35 @@ function geocodeAddress_(address) {
     y: y,
     totalCount: 1
   };
+}
+
+function geocodeSuggest_(req) {
+  var query = geocodeQuery_(req && req.address);
+  if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
+  var keys = mapKeys_();
+  var res = UrlFetchApp.fetch(GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=10', {
+    method: 'get',
+    headers: {
+      'x-ncp-apigw-api-key-id': keys.id,
+      'x-ncp-apigw-api-key': keys.secret,
+      Accept: 'application/json'
+    },
+    muteHttpExceptions: true
+  });
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
+  if (res.getResponseCode() !== 200 || String(body.status || '') !== 'OK') {
+    return { suggestions: [], message: '후보 주소를 불러오지 못했습니다.' };
+  }
+  var list = (body.addresses || []).map(function (hit) {
+    return {
+      roadAddress: String(hit.roadAddress || ''),
+      jibunAddress: String(hit.jibunAddress || ''),
+      x: String(hit.x || ''),
+      y: String(hit.y || '')
+    };
+  }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
+  return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
 }
 
 function geocodeRoute_(req) {

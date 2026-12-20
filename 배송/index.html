@@ -115,6 +115,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
 .past .p:first-child{border-top:0}
 .past .p div{min-width:0;overflow-wrap:anywhere}
 .past .p small{display:block;color:var(--muted);font-size:12px}
+.suggest{display:flex;flex-direction:column;gap:6px}
+.suggest button{text-align:left;background:var(--box);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:42px}
 .err{color:var(--danger);font-size:13px;min-height:1.2em}
 .login{margin-top:12vh}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
@@ -472,6 +474,67 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function canStartDirections() {
     return false;
   }
+  function placeQuery(place) {
+    var lines = String(place || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) { return line.trim(); }).filter(Boolean);
+    return lines.length ? lines[lines.length - 1] : '';
+  }
+  function applyPlaceSuggest(label) {
+    var input = $('#place');
+    if (!input) return;
+    var lines = String(input.value || '').replace(/\r\n?/g, '\n').split('\n');
+    if (lines.length > 1) {
+      lines[lines.length - 1] = label;
+      input.value = lines.join('\n');
+    } else {
+      input.value = label;
+    }
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function drawPlaceSuggest(list, message) {
+    var box = $('#placeSuggest');
+    var note = $('#placeSuggestNote');
+    if (!box) return;
+    if (!list || !list.length) {
+      box.innerHTML = '';
+      if (note) note.textContent = message || '후보 주소가 없습니다.';
+      return;
+    }
+    if (note) note.textContent = '후보를 고르면 장소 칸에 들어갑니다.';
+    box.innerHTML = list.map(function (item, i) {
+      var label = suggestLabel(item);
+      var sub = item.jibunAddress && item.jibunAddress !== label ? item.jibunAddress : '';
+      return '<button type="button" data-place-suggest="' + i + '">' + esc(label) + (sub ? '<br><span class="muted">' + esc(sub) + '</span>' : '') + '</button>';
+    }).join('');
+    $all('[data-place-suggest]', box).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var item = list[Number(btn.getAttribute('data-place-suggest'))];
+        applyPlaceSuggest(suggestLabel(item));
+        box.innerHTML = '';
+        if (note) note.textContent = '선택한 주소입니다.';
+      });
+    });
+  }
+  function bindPlaceSuggest() {
+    var input = $('#place');
+    if (!input) return;
+    var timer = 0;
+    var seq = 0;
+    input.addEventListener('input', function () {
+      var address = placeQuery(input.value);
+      clearTimeout(timer);
+      if (!address) { drawPlaceSuggest([], '주소를 입력하면 후보가 나옵니다.'); return; }
+      timer = setTimeout(function () {
+        var mine = ++seq;
+        api('geocodeSuggest', { address: address }).then(function (res) {
+          if (mine !== seq) return;
+          drawPlaceSuggest(res.suggestions || [], res.message || '');
+        }).catch(function (e) {
+          if (mine !== seq) return;
+          drawPlaceSuggest([], e.message || '후보 주소를 불러오지 못했습니다.');
+        });
+      }, 300);
+    });
+  }
   function bindGeocode() {
     var btn = $('#geocodeBtn');
     if (!btn) return;
@@ -491,9 +554,39 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function geocodeTestHTML() {
     return '<div class="card" id="geocodeTest"><h2>지오코딩 시험</h2>' +
       '<p class="muted">주소를 직접 넣고 변환을 실행한 뒤, 나온 좌표를 화면에서 확인합니다. 디렉션 5는 아직 없습니다.</p>' +
-      '<div class="field"><label for="geoTestAddr">시험 주소</label><textarea id="geoTestAddr" rows="2" placeholder="예: 경기도 고양시 덕양구 중앙로 472번길 65"></textarea></div>' +
+      '<div class="field"><label for="geoTestAddr">시험 주소</label><input id="geoTestAddr" autocomplete="off" placeholder="주소를 입력하면 후보가 나옵니다"></div>' +
+      '<div class="suggest" id="geoSuggest"></div>' +
+      '<p class="muted" id="geoSuggestNote">후보를 고르면 정확한 주소가 들어갑니다.</p>' +
       '<button class="btn" id="geoTestBtn" type="button">변환 실행</button>' +
       '<pre class="msg" id="geoTestResult">결과가 여기에 나옵니다.</pre></div>';
+  }
+  function suggestLabel(item) {
+    return item.roadAddress || item.jibunAddress || '';
+  }
+  function drawSuggest(list, message) {
+    var box = $('#geoSuggest');
+    var note = $('#geoSuggestNote');
+    if (!box) return;
+    if (!list || !list.length) {
+      box.innerHTML = '';
+      if (note) note.textContent = message || '후보 주소가 없습니다.';
+      return;
+    }
+    if (note) note.textContent = '후보를 고르면 정확한 주소가 들어갑니다.';
+    box.innerHTML = list.map(function (item, i) {
+      var label = suggestLabel(item);
+      var sub = item.jibunAddress && item.jibunAddress !== label ? item.jibunAddress : '';
+      return '<button type="button" data-suggest="' + i + '">' + esc(label) + (sub ? '<br><span class="muted">' + esc(sub) + '</span>' : '') + '</button>';
+    }).join('');
+    $all('[data-suggest]', box).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var item = list[Number(btn.getAttribute('data-suggest'))];
+        var input = $('#geoTestAddr');
+        if (input) input.value = suggestLabel(item);
+        box.innerHTML = '';
+        if (note) note.textContent = '선택한 주소입니다. 변환 실행을 눌러 좌표를 확인하세요.';
+      });
+    });
   }
   function showGeocodeTest(hit) {
     var el = $('#geoTestResult');
@@ -513,7 +606,25 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function bindGeocodeTest() {
     var btn = $('#geoTestBtn');
-    if (!btn) return;
+    var input = $('#geoTestAddr');
+    if (!btn || !input) return;
+    var timer = 0;
+    var seq = 0;
+    input.addEventListener('input', function () {
+      var address = input.value;
+      clearTimeout(timer);
+      if (!destinationAddress(address)) { drawSuggest([], '주소를 입력하면 후보가 나옵니다.'); return; }
+      timer = setTimeout(function () {
+        var mine = ++seq;
+        api('geocodeSuggest', { address: address }).then(function (res) {
+          if (mine !== seq) return;
+          drawSuggest(res.suggestions || [], res.message || '');
+        }).catch(function (e) {
+          if (mine !== seq) return;
+          drawSuggest([], e.message || '후보 주소를 불러오지 못했습니다.');
+        });
+      }, 300);
+    });
     btn.addEventListener('click', function () {
       var address = $('#geoTestAddr') ? $('#geoTestAddr').value : '';
       busy(btn, true, '변환 중…');
@@ -808,6 +919,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       out.fee = feeRow.fee;
       out.row = demoView(feeRow);
       out.시트반영 = true;
+      return out;
+    }
+    if (b.action === 'geocodeSuggest') {
+      var q = destinationAddress(b.address);
+      if (!q) return bad('bad', '주소가 비어 있습니다.');
+      out.suggestions = [
+        { roadAddress: q + ' (후보 1)', jibunAddress: '미리보기 지번 1', x: '126.9000000', y: '37.5000000' },
+        { roadAddress: q + ' (후보 2)', jibunAddress: '미리보기 지번 2', x: '126.9100000', y: '37.5100000' }
+      ];
+      out.demo = true;
       return out;
     }
     if (b.action === 'geocode') {
@@ -1207,7 +1328,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><label for="date">날짜 <span id="wd" class="muted"></span></label><input id="date" type="date" value="' + esc(d.date) + '"><span class="muted">아직 정해지지 않았으면 비워 두세요.</span></div>' +
       '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], '도착 두 번째') + '</div></div>' +
       '<div class="field"><span class="lbl">행사시간 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('e1', e[0], '행사시간') + '<span>~</span>' + timeInputHTML('e2', e[1], '행사시간 두 번째') + '</div></div>' +
-      '<div class="field"><label for="place">장소</label><textarea id="place" rows="3">' + esc(d.place) + '</textarea></div>' +
+      '<div class="field"><label for="place">장소</label><textarea id="place" rows="3" autocomplete="off">' + esc(d.place) + '</textarea>' +
+      '<div class="suggest" id="placeSuggest"></div>' +
+      '<p class="muted" id="placeSuggestNote">주소를 입력하면 후보가 나옵니다. 후보를 고르면 장소 칸에 들어갑니다.</p></div>' +
       routeReadHTML(d.place) +
       '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
       '<div class="field"><label for="phone">연락처 <span class="muted">(글도 가능)</span></label><input id="phone" autocomplete="off" value="' + esc(d.phone) + '"></div></div>' +
@@ -1258,6 +1381,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div id="delDraftBox"></div></div>');
     bindTop();
     bindGeocode();
+    bindPlaceSuggest();
     // 종류가 픽업이면 주 버튼은 항상 견적완료. 문의로 되돌린 뒤에도 같다.
     function syncPrimaryBtn() {
       var btn = $('#savePrimary');
@@ -1575,6 +1699,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '</div>');
     bindTop();
     bindGeocode();
+    bindPlaceSuggest();
     initDur('go', row.goMin || 0);
     initDur('back', row.backMin || 0);
     function syncCostFields() {
