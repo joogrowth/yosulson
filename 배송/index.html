@@ -121,7 +121,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
 .suggest{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:6;display:flex;flex-direction:column;width:100%;max-width:100%;max-height:min(70vh,560px);overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--card);box-shadow:0 8px 20px rgba(0,0,0,.12);box-sizing:border-box}
 .suggest:empty{display:none}
 .suggest button{display:flex;align-items:flex-start;gap:8px;width:100%;flex:0 0 auto;text-align:left;background:var(--card);border:0;border-top:1px solid var(--line);border-radius:0;padding:8px 10px;min-height:0;height:auto;font-size:14px;line-height:1.35}
-.suggest button .pin{flex:0 0 16px;color:var(--muted);font-size:14px;line-height:1.4}
+.suggest button .pin{flex:0 0 18px;color:#03c75a;font-size:16px;line-height:1.4}
 .suggest button .body{flex:1;min-width:0}
 .suggest button .row{display:flex;align-items:baseline;gap:8px}
 .suggest button .name{font-weight:600}
@@ -593,6 +593,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     query = String(query || '').trim();
     if (!text) return '';
     if (!query) return esc(text);
+    var compactT = text.replace(/\s+/g, '').toLowerCase();
+    var compactQ = query.replace(/\s+/g, '').toLowerCase();
+    if (compactQ && compactT.indexOf(compactQ) >= 0) return '<u>' + esc(text) + '</u>';
     var i = text.toLowerCase().indexOf(query.toLowerCase());
     if (i < 0) return esc(text);
     return esc(text.slice(0, i)) + '<u>' + esc(text.slice(i, i + query.length)) + '</u>' + esc(text.slice(i + query.length));
@@ -613,7 +616,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var addr = suggestLabel(item);
       if (addr === title) addr = item.jibunAddress && item.jibunAddress !== title ? item.jibunAddress : '';
       var cat = item.category ? '<span class="cat">' + esc(item.category) + '</span>' : '';
-      return '<button type="button" data-place-suggest="' + i + '"><span class="pin" aria-hidden="true">●</span><span class="body"><span class="row"><span class="name">' + markQuery(title, query) + '</span>' + cat + '</span>' + (addr ? '<div class="addr">' + esc(addr) + '</div>' : '') + '</span></button>';
+      return '<button type="button" data-place-suggest="' + i + '"><span class="pin" aria-hidden="true">📍</span><span class="body"><span class="row"><span class="name">' + markQuery(title, query) + '</span>' + cat + '</span>' + (addr ? '<div class="addr">' + esc(addr) + '</div>' : '') + '</span></button>';
     }).join('');
     $all('[data-place-suggest]', box).forEach(function (btn) {
       function choose(ev) {
@@ -638,27 +641,103 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     });
     return out;
   }
+  function compactPlaceQuery(query) {
+    return String(query || '').replace(/\s+/g, '');
+  }
+  function placeQueryVariants(query) {
+    var q = String(query || '').trim().replace(/\s+/g, ' ')
+      .replace(/\s*(가서|있는|쪽에|근처)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+    var out = [];
+    function add(v) {
+      v = String(v || '').trim().replace(/\s+/g, ' ');
+      if (!v) return;
+      var k = v.toLowerCase();
+      if (out.some(function (x) { return x.toLowerCase() === k; })) return;
+      out.push(v);
+    }
+    add(q);
+    add(compactPlaceQuery(q));
+    var spaced = q.replace(/([A-Za-z가-힣])(\d)/g, '$1 $2').replace(/(\d)([A-Za-z가-힣])/g, '$1 $2');
+    add(spaced);
+    add(compactPlaceQuery(spaced));
+    if (/[A-Za-z]/.test(spaced)) {
+      add(spaced.toUpperCase());
+      add(compactPlaceQuery(spaced).toUpperCase());
+    }
+    var hn = /^([가-힣]{2,8})\s+(\d{1,5})$/.exec(spaced);
+    if (hn) {
+      add(hn[1] + hn[2]);
+      add(hn[1] + ' ' + hn[2]);
+      add(hn[1] + '대로 ' + hn[2]);
+      add(hn[1] + '로 ' + hn[2]);
+    }
+    var region = /^(이태원|한남|강남|서초|홍대|명동|서울|영동|일산|행신|고양|용산)\s+/;
+    if (region.test(spaced)) {
+      var rest = spaced.replace(region, '');
+      if (rest && !/^\d+$/.test(rest)) add(rest);
+    }
+    var mode = /\bmode\s*(\d+)\b/i.exec(q) || /\bmode\s*(\d+)\b/i.exec(spaced);
+    if (mode) {
+      add('MODE ' + mode[1]);
+      add('모드 ' + mode[1]);
+      add('모드' + mode[1]);
+    }
+    if (/고진모/.test(q)) {
+      add(q.replace(/고진모/g, '거진'));
+      add(q.replace(/고진모/g, '거진읍'));
+    }
+    return out.slice(0, 8);
+  }
+  function queryTokens(query) {
+    var s = String(query || '').toLowerCase().replace(/([a-z가-힣])(\d)/g, '$1 $2').replace(/(\d)([a-z가-힣])/g, '$1 $2');
+    return s.split(/[^0-9a-z가-힣]+/).filter(function (t) { return t.length; });
+  }
+  function textHasToken(text, token) {
+    text = String(text || '').toLowerCase();
+    token = String(token || '').toLowerCase();
+    if (!token) return true;
+    if (/^\d+$/.test(token)) return new RegExp('(?:^|\\D)' + token + '(?:\\D|$)').test(text);
+    return text.indexOf(token) >= 0;
+  }
+  function osmHitUseful(hit, query) {
+    var name = String(hit && hit.name || '').replace(/\s+/g, '').toLowerCase();
+    if (!name) return false;
+    var compactQ = compactPlaceQuery(query).toLowerCase();
+    if (compactQ && name.indexOf(compactQ) >= 0) return true;
+    var tokens = queryTokens(query);
+    var nameTokens = tokens.filter(function (t) { return !/^\d+$/.test(t) && t.length >= 2; });
+    var numTokens = tokens.filter(function (t) { return /^\d+$/.test(t); });
+    if (nameTokens.length && !nameTokens.every(function (t) { return name.indexOf(t) >= 0; })) return false;
+    if (numTokens.length && !numTokens.every(function (t) { return textHasToken(name, t); })) return false;
+    return nameTokens.length > 0 || numTokens.length > 0;
+  }
   function browserPlaceSuggest(query) {
-    var url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=10&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(query);
-    return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
-      if (!r.ok) return [];
-      return r.json();
-    }).then(function (body) {
-      return (body || []).map(function (hit) {
-        var addr = hit.address || {};
-        var road = [addr.city || addr.province || '', addr.borough || addr.county || '', addr.road || '', addr.house_number || '']
-          .filter(Boolean).join(' ');
-        var display = String(hit.display_name || '').replace(/, 대한민국$/, '');
-        return {
-          name: String(hit.name || '').trim(),
-          category: hit.type === 'school' ? '학교' : (hit.addresstype === 'amenity' ? '장소' : ''),
-          roadAddress: road || display,
-          jibunAddress: [addr.city || addr.province || '', addr.borough || '', addr.suburb || addr.quarter || ''].filter(Boolean).join(' '),
-          x: String(hit.lon || ''),
-          y: String(hit.lat || '')
-        };
-      }).filter(function (hit) { return hit.name || hit.roadAddress || hit.jibunAddress; });
-    }).catch(function () { return []; });
+    var variants = placeQueryVariants(query).slice(0, 4);
+    return Promise.all(variants.map(function (v) {
+      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(v) + '&limit=10&lat=37.56&lon=126.98';
+      return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
+        if (!r.ok) return [];
+        return r.json();
+      }).then(function (body) {
+        return (body.features || []).map(function (feat) {
+          var props = feat.properties || {};
+          if (String(props.countrycode || '').toUpperCase() && String(props.countrycode || '').toUpperCase() !== 'KR') return null;
+          var loc = feat.geometry && feat.geometry.coordinates || [];
+          return {
+            name: String(props.name || '').trim(),
+            category: props.osm_value === 'school' ? '학교' : (props.osm_key === 'amenity' ? '장소' : ''),
+            roadAddress: [props.city || '', props.district || '', props.street || '', props.housenumber || ''].filter(Boolean).join(' '),
+            jibunAddress: [props.city || '', props.district || ''].filter(Boolean).join(' '),
+            x: loc[0] != null ? String(loc[0]) : '',
+            y: loc[1] != null ? String(loc[1]) : ''
+          };
+        }).filter(function (hit) {
+          return hit && hit.name && variants.some(function (qv) { return osmHitUseful(hit, qv); });
+        });
+      }).catch(function () { return []; });
+    })).then(function (lists) {
+      return lists.reduce(function (a, b) { return mergePlaceHits(a, b); }, []);
+    });
   }
   function bindPlaceSuggest() {
     var input = $('#place');
