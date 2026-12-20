@@ -1134,8 +1134,8 @@ function geocodeQuery_(address) {
   var query = String(address || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) {
     return line.replace(/\s+/g, ' ').trim();
   }).filter(Boolean).join(' ');
-  query = query.replace(/(\d+\s*동(?:\s*\d+\s*호)?|\d+\s*호)\s*$/, '').replace(/\s+/g, ' ').trim();
-  return query.replace(/([가-힣A-Za-z])(\d)/g, '$1 $2');
+  query = query.replace(/(\d+\s*동\s*\d+\s*호|\d{3,}\s*동|\d+\s*호)\s*$/, '').replace(/\s+/g, ' ').trim();
+  return query.replace(/([A-Za-z])(\d)/g, '$1 $2');
 }
 
 function mapKeys_() {
@@ -1810,6 +1810,9 @@ function shopFallbackSpec_(query) {
   }
   if (/^상[탄단](?:초(?:등학교)?)?$/.test(compact)) {
     return { name: '상탄초등학교', category: '학교', address: '경기 고양시 일산서구 현중로 47', jibun: '경기 고양시 일산서구 탄현동' };
+  }
+  if (/행신1동/.test(compact) && /성당|교회|천주/.test(compact)) {
+    return { name: '행신1동성당', category: '성당', address: '경기 고양시 덕양구 중앙로472번길 68', jibun: '경기 고양시 덕양구 행신동' };
   }
   return null;
 }
