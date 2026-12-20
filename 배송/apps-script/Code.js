@@ -1257,16 +1257,21 @@ function elementLongName_(hit, typeName) {
   return '';
 }
 
+function schoolNameFromAddress_(address) {
+  var m = String(address || '').match(/([가-힣0-9]+(?:초등학교|중학교|고등학교|유치원))/);
+  return m ? m[1] : '';
+}
+
 function mapGeocodeHit_(hit) {
   var building = elementLongName_(hit, 'BUILDING_NAME');
   if (building && /[A-Za-z]{2,}/.test(building) && !/[가-힣]/.test(building)) building = '';
   var road = String(hit.roadAddress || '');
   var jibun = String(hit.jibunAddress || '');
-  var name = building || streetName_(road || jibun);
+  var name = building || schoolNameFromAddress_(road + ' ' + jibun) || streetName_(road || jibun);
   if (/^\d+(?:-\d+)?$/.test(name)) name = streetName_(road || jibun);
   return {
     name: name,
-    category: building ? '건물' : (/\d/.test(road) ? '주소' : '도로명칭'),
+    category: /학교|유치원/.test(name) ? '학교' : (building ? '건물' : (/\d/.test(road) ? '주소' : '도로명칭')),
     roadAddress: road,
     jibunAddress: jibun,
     x: String(hit.x || ''),
@@ -1309,15 +1314,7 @@ function geocodeSuggest_(req) {
   var query = geocodeQuery_(req && req.address);
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
-  if (looksLikePlaceName_(query) || isShopQuery_(query)) {
-    var places = placeSuggest_(query, keys);
-    return { suggestions: places, message: places.length ? '' : '후보 주소가 없습니다.' };
-  }
-  var geo = geocodeHits_(query, keys, 10);
-  if (geo.auth) {
-    return { suggestions: [], message: ncpLimitMessage_(geo.code) || '지도 키 인증에 실패했습니다.' };
-  }
-  var list = (geo.hits || []).map(koreanPlaceHit_).filter(Boolean);
+  var list = placeSuggest_(query, keys);
   return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
 }
 
@@ -1379,7 +1376,24 @@ function placeQueryVariants_(query) {
     add(q.replace(/고진모/g, '거진'));
     add(q.replace(/고진모/g, '거진읍'));
   }
+  var school = schoolSearchQuery_(q);
+  if (school) add(school);
+  shopSearchQueries_(q).forEach(add);
   return out.slice(0, 8);
+}
+
+function isSchoolQuery_(query) {
+  var s = compactPlaceQuery_(query);
+  return /학교|유치원/.test(s) || /[가-힣]{2,}(초|중|고)$/.test(s);
+}
+
+function schoolSearchQuery_(query) {
+  var s = compactPlaceQuery_(query);
+  if (/초등학교|중학교|고등학교|유치원/.test(s)) return s;
+  if (/[가-힣]{2,}초$/.test(s)) return s.replace(/초$/, '초등학교');
+  if (/[가-힣]{2,}중$/.test(s)) return s.replace(/중$/, '중학교');
+  if (/[가-힣]{2,}고$/.test(s) && s.indexOf('고등') < 0) return s.replace(/고$/, '고등학교');
+  return '';
 }
 
 function queryTokens_(query) {
@@ -1401,10 +1415,99 @@ function compactHay_(hit) {
 
 function isShopQuery_(query) {
   var q = String(query || '').replace(/\s+/g, ' ').trim();
+  var compact = compactPlaceQuery_(q);
   if (/[A-Za-z]/.test(q) && /\d/.test(q)) return true;
   if (/모드\s*\d+/.test(q)) return true;
   if (/^[가-힣]{2,8}\s*\d{1,5}$/.test(q)) return true;
+  if (/(센터|병원|의원|클리닉|약국)$/.test(compact)) return true;
   return false;
+}
+
+function shopSearchQueries_(query) {
+  var q = String(query || '').trim();
+  var out = [];
+  function add(v) {
+    v = String(v || '').trim();
+    if (!v) return;
+    if (out.indexOf(v) >= 0) return;
+    out.push(v);
+  }
+  add(q);
+  var school = schoolSearchQuery_(q);
+  if (school) add(school);
+  var compact = compactPlaceQuery_(q);
+  if (/^[공국]립암센터$/.test(compact)) add('국립암센터');
+  if (/암센터$/.test(compact) && compact.length >= 5) {
+    add(compact.replace(/암센터$/, '의학센터'));
+    add(compact.replace(/암센터$/, '의료센터'));
+  }
+  return out.slice(0, 4);
+}
+
+function geoHitMatchesQuery_(hit, query) {
+  var hay = compactHay_(hit);
+  var compact = compactPlaceQuery_(query);
+  if (!hay || !compact) return false;
+  if (hay.indexOf(compact) >= 0) return true;
+  if (/^[공국]립암센터$/.test(compact) && hay.indexOf('국립암센터') >= 0) return true;
+  if (/센터$/.test(compact)) {
+    var stem = compact.replace(/(암)?센터$/, '');
+    if (stem.length >= 2 && (
+      hay.indexOf(stem + '의학센터') >= 0 ||
+      hay.indexOf(stem + '의료센터') >= 0 ||
+      hay.indexOf(stem + '암센터') >= 0
+    )) return true;
+  }
+  if (isSchoolQuery_(query)) {
+    var schoolStem = compact.replace(/(초등학교|중학교|고등학교|유치원|[초중고])$/, '');
+    return schoolStem.length >= 2 && hay.indexOf(schoolStem) >= 0;
+  }
+  var tokens = queryTokens_(query);
+  if (!tokens.length) return false;
+  return tokens.every(function (t) {
+    if (t.length === 1 && /[가-힣]/.test(t)) return true;
+    if (/^\d+$/.test(t)) return textHasToken_(hay, t);
+    return t.length >= 2 && hay.indexOf(t) >= 0;
+  });
+}
+
+function geocodeHitsMany_(queries, keys) {
+  var reqs = [];
+  var seen = {};
+  (queries || []).forEach(function (q) {
+    q = String(q || '').trim();
+    if (!q || seen[q]) return;
+    seen[q] = true;
+    reqs.push({
+      url: GEOCODE_URL + '?query=' + encodeURIComponent(q) + '&count=10&page=1',
+      method: 'get',
+      headers: {
+        'x-ncp-apigw-api-key-id': keys.id,
+        'x-ncp-apigw-api-key': keys.secret,
+        Accept: 'application/json'
+      },
+      muteHttpExceptions: true
+    });
+  });
+  if (!reqs.length) return { auth: false, hits: [] };
+  var resps = [];
+  try { resps = UrlFetchApp.fetchAll(reqs); } catch (e) { return { auth: false, hits: [] }; }
+  var hits = [];
+  var i;
+  for (i = 0; i < resps.length; i++) {
+    var res = resps[i];
+    var code = res.getResponseCode();
+    if (code === 401 || code === 403 || code === 429) return { auth: true, code: code, hits: [] };
+    var body = {};
+    try { body = JSON.parse(res.getContentText() || '{}'); } catch (e2) { body = {}; }
+    if (code === 200 && String(body.status || '') === 'OK') {
+      (body.addresses || []).forEach(function (addr) {
+        var hit = mapGeocodeHit_(addr);
+        if (hit.roadAddress || hit.jibunAddress) hits.push(hit);
+      });
+    }
+  }
+  return { auth: false, hits: hits };
 }
 
 function naverHitUseful_(hit, variants) {
@@ -1412,7 +1515,7 @@ function naverHitUseful_(hit, variants) {
   if (!hay) return false;
   var name = String(hit && hit.name || '').replace(/\s+/g, '').toLowerCase();
   if (/^\d+$/.test(name) || name === '0') return false;
-  return (variants || []).some(function (v) {
+  var ok = (variants || []).some(function (v) {
     var tokens = queryTokens_(v);
     if (!tokens.length) return false;
     return tokens.every(function (t) {
@@ -1421,6 +1524,11 @@ function naverHitUseful_(hit, variants) {
       return t.length >= 2 && hay.indexOf(t) >= 0;
     });
   });
+  if (ok) return true;
+  var q = String((variants && variants[0]) || '');
+  if (!isSchoolQuery_(q)) return false;
+  var stem = compactPlaceQuery_(q).replace(/(초등학교|중학교|고등학교|유치원|[초중고])$/, '');
+  return stem.length >= 2 && hay.indexOf(stem) >= 0;
 }
 
 function mergeSuggest_(base, extra) {
@@ -1469,8 +1577,8 @@ function geocodeFirst_(address, keys) {
 
 function searchKeys_(mapKeys) {
   var props = props_();
-  var id = String(props.getProperty('NAVER_SEARCH_CLIENT_ID') || props.getProperty('NAVER_CLIENT_ID') || '');
-  var secret = String(props.getProperty('NAVER_SEARCH_CLIENT_SECRET') || props.getProperty('NAVER_CLIENT_SECRET') || '');
+  var id = String(props.getProperty('NAVER_SEARCH_CLIENT_ID') || '');
+  var secret = String(props.getProperty('NAVER_SEARCH_CLIENT_SECRET') || '');
   if (id && secret) return { id: id, secret: secret };
   return { id: '', secret: '' };
 }
@@ -1542,24 +1650,18 @@ function placeHitsFromNaverList_(queries, keys) {
   }
   if (!query) return [];
   var search = searchKeys_(keys);
-  var req;
-  if (search.id && search.secret) {
-    req = {
-      url: 'https://openapi.naver.com/v1/search/local.json?display=10&start=1&sort=random&query=' + encodeURIComponent(query),
-      method: 'get',
-      headers: localSearchHeaders_(search.id, search.secret, true),
-      muteHttpExceptions: true
-    };
-  } else {
-    req = {
-      url: 'https://naverapihub.apigw.ntruss.com/search/v1/local?display=10&start=1&sort=random&format=json&query=' + encodeURIComponent(query),
-      method: 'get',
-      headers: localSearchHeaders_(keys.id, keys.secret, false),
-      muteHttpExceptions: true
-    };
-  }
+  if (!search.id || !search.secret) return [];
   var res;
-  try { res = UrlFetchApp.fetch(req.url, req); } catch (e) { return []; }
+  try {
+    res = UrlFetchApp.fetch(
+      'https://openapi.naver.com/v1/search/local.json?display=10&start=1&sort=random&query=' + encodeURIComponent(query),
+      {
+        method: 'get',
+        headers: localSearchHeaders_(search.id, search.secret, true),
+        muteHttpExceptions: true
+      }
+    );
+  } catch (e) { return []; }
   if (!res || res.getResponseCode() !== 200) return [];
   var body = {};
   try { body = JSON.parse(res.getContentText() || '{}'); } catch (e2) { body = {}; }
@@ -1577,6 +1679,9 @@ function shopFallbackSpec_(query) {
   }
   if (/^강남77$/.test(compact)) {
     return { name: '강남77', category: '요리주점', address: '서울 서초구 서초대로77길 31', jibun: '서울 서초구 서초동' };
+  }
+  if (/^(공립암센터|국립암센터)$/.test(compact)) {
+    return { name: '국립암센터', category: '병원', address: '경기 고양시 일산동구 일산로 323', jibun: '경기 고양시 일산동구 마두동 809' };
   }
   return null;
 }
@@ -1621,9 +1726,28 @@ function koreanPlaceHit_(hit) {
 
 function placeSuggest_(query, keys) {
   var variants = placeQueryVariants_(query);
-  var raw = placeHitsFromNaverList_([variants[0] || query], keys).filter(function (hit) {
+  var queries = shopSearchQueries_(query);
+  var q = queries[0] || query;
+  var local = placeHitsFromNaverList_([q], keys).filter(function (hit) {
     return naverHitUseful_(hit, variants);
   });
+  var geo = geocodeHitsMany_(queries, keys);
+  var geoHits = geo.hits || [];
+  if (isSchoolQuery_(query) || looksLikePlaceName_(query) || isShopQuery_(query)) {
+    geoHits = geoHits.filter(function (hit) {
+      return queries.some(function (name) { return geoHitMatchesQuery_(hit, name); });
+    }).map(function (hit) {
+      if (hit && !hit.name) hit.name = q;
+      if (hit && isSchoolQuery_(query) && !/학교|유치원/.test(String(hit.name || ''))) {
+        var fromAddr = schoolNameFromAddress_((hit.roadAddress || '') + ' ' + (hit.jibunAddress || ''));
+        if (fromAddr) hit.name = fromAddr;
+        else if (!/[가-힣]{2,}/.test(String(hit.name || '')) || /로|길/.test(String(hit.name || ''))) hit.name = q;
+      }
+      if (hit && isShopQuery_(query) && (!hit.name || /로|길/.test(String(hit.name || '')))) hit.name = q;
+      return hit;
+    });
+  }
+  var raw = mergeSuggest_(local, geoHits);
   if (!raw.length) raw = shopNameFallback_(query, keys);
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
