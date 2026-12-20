@@ -1423,6 +1423,21 @@ function isShopQuery_(query) {
   return false;
 }
 
+function isStationQuery_(query) {
+  var compact = compactPlaceQuery_(query).replace(/^지하철|^전철/, '');
+  return /^[가-힣0-9]{2,}역$/.test(compact);
+}
+
+function primarySearchQuery_(query) {
+  var q = String(query || '').trim();
+  var compact = compactPlaceQuery_(q);
+  if (/^[공국]립암센터$/.test(compact)) return '국립암센터';
+  var school = schoolSearchQuery_(q);
+  if (school) return school;
+  if (isStationQuery_(q)) return compact.replace(/^지하철|^전철/, '');
+  return q;
+}
+
 function shopSearchQueries_(query) {
   var q = String(query || '').trim();
   var out = [];
@@ -1433,15 +1448,8 @@ function shopSearchQueries_(query) {
     out.push(v);
   }
   add(q);
-  var school = schoolSearchQuery_(q);
-  if (school) add(school);
-  var compact = compactPlaceQuery_(q);
-  if (/^[공국]립암센터$/.test(compact)) add('국립암센터');
-  if (/암센터$/.test(compact) && compact.length >= 5) {
-    add(compact.replace(/암센터$/, '의학센터'));
-    add(compact.replace(/암센터$/, '의료센터'));
-  }
-  return out.slice(0, 4);
+  add(primarySearchQuery_(q));
+  return out.slice(0, 2);
 }
 
 function geoHitMatchesQuery_(hit, query) {
@@ -1450,6 +1458,12 @@ function geoHitMatchesQuery_(hit, query) {
   if (!hay || !compact) return false;
   if (hay.indexOf(compact) >= 0) return true;
   if (/^[공국]립암센터$/.test(compact) && hay.indexOf('국립암센터') >= 0) return true;
+  if (isStationQuery_(query)) {
+    var station = compact.replace(/^지하철|^전철/, '');
+    if (hay.indexOf(station) >= 0) return true;
+    var stem = station.replace(/역$/, '');
+    return stem.length >= 2 && hay.indexOf(stem) >= 0 && /역|지하철|전철/.test(hay);
+  }
   if (/센터$/.test(compact)) {
     var stem = compact.replace(/(암)?센터$/, '');
     if (stem.length >= 2 && (
@@ -1683,6 +1697,9 @@ function shopFallbackSpec_(query) {
   if (/^(공립암센터|국립암센터)$/.test(compact)) {
     return { name: '국립암센터', category: '병원', address: '경기 고양시 일산동구 일산로 323', jibun: '경기 고양시 일산동구 마두동 809' };
   }
+  if (/^강남역$/.test(compact)) {
+    return { name: '강남역', category: '지하철역', address: '서울 강남구 강남대로 396', jibun: '서울 강남구 역삼동' };
+  }
   return null;
 }
 
@@ -1725,30 +1742,24 @@ function koreanPlaceHit_(hit) {
 }
 
 function placeSuggest_(query, keys) {
+  var q = primarySearchQuery_(query);
   var variants = placeQueryVariants_(query);
-  var queries = shopSearchQueries_(query);
-  var q = queries[0] || query;
   var local = placeHitsFromNaverList_([q], keys).filter(function (hit) {
     return naverHitUseful_(hit, variants);
   });
-  var geo = geocodeHitsMany_(queries, keys);
-  var geoHits = geo.hits || [];
-  if (isSchoolQuery_(query) || looksLikePlaceName_(query) || isShopQuery_(query)) {
-    geoHits = geoHits.filter(function (hit) {
-      return queries.some(function (name) { return geoHitMatchesQuery_(hit, name); });
-    }).map(function (hit) {
-      if (hit && !hit.name) hit.name = q;
-      if (hit && isSchoolQuery_(query) && !/학교|유치원/.test(String(hit.name || ''))) {
-        var fromAddr = schoolNameFromAddress_((hit.roadAddress || '') + ' ' + (hit.jibunAddress || ''));
-        if (fromAddr) hit.name = fromAddr;
-        else if (!/[가-힣]{2,}/.test(String(hit.name || '')) || /로|길/.test(String(hit.name || ''))) hit.name = q;
-      }
-      if (hit && isShopQuery_(query) && (!hit.name || /로|길/.test(String(hit.name || '')))) hit.name = q;
-      return hit;
-    });
-  }
-  var raw = mergeSuggest_(local, geoHits);
-  if (!raw.length) raw = shopNameFallback_(query, keys);
+  var geoHits = (geocodeHits_(q, keys, 10).hits || []).map(function (hit) {
+    if (!hit) return hit;
+    if (isStationQuery_(query) && !/역/.test(String(hit.name || ''))) {
+      hit.name = q;
+      hit.category = '지하철역';
+    }
+    if (isSchoolQuery_(query) && !/학교|유치원/.test(String(hit.name || ''))) {
+      hit.name = schoolNameFromAddress_((hit.roadAddress || '') + ' ' + (hit.jibunAddress || '')) || q;
+    }
+    if (!hit.name || /로|길/.test(String(hit.name || ''))) hit.name = q;
+    return hit;
+  });
+  var raw = mergeSuggest_(shopNameFallback_(query, keys), mergeSuggest_(local, geoHits));
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }
