@@ -1334,13 +1334,20 @@ function geocodeSuggest_(req) {
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
   var q = primarySearchQuery_(query);
+  var local = [];
+  try {
+    local = placeHitsFromNaverList_([query, q], keys);
+  } catch (e) {
+    local = [];
+  }
   var geo = { auth: false, hits: [] };
   try {
     geo = geocodeHits_(q, keys, 10);
   } catch (e) {
     geo = { auth: false, hits: [] };
   }
-  var raw = (geo.hits || []).map(suggestHit_).filter(Boolean);
+  var raw = (local || []).map(suggestHit_).filter(Boolean);
+  raw = mergeSuggest_(raw, (geo.hits || []).map(suggestHit_).filter(Boolean));
   var fb = shopNameFallback_(query, keys).concat(shopNameFallback_(q, keys)).map(suggestHit_).filter(Boolean);
   if (fb.length) raw = mergeSuggest_(fb, raw);
   if (!raw.length && /요술손/.test(query)) {
@@ -1644,9 +1651,16 @@ function geocodeFirst_(address, keys) {
 
 function searchKeys_(mapKeys) {
   var props = props_();
-  var id = String(props.getProperty('NAVER_SEARCH_CLIENT_ID') || '');
-  var secret = String(props.getProperty('NAVER_SEARCH_CLIENT_SECRET') || '');
-  if (id && secret) return { id: id, secret: secret };
+  var pairs = [
+    ['NAVER_SEARCH_CLIENT_ID', 'NAVER_SEARCH_CLIENT_SECRET'],
+    ['NAVER_CLIENT_ID', 'NAVER_CLIENT_SECRET']
+  ];
+  var i;
+  for (i = 0; i < pairs.length; i++) {
+    var id = String(props.getProperty(pairs[i][0]) || '');
+    var secret = String(props.getProperty(pairs[i][1]) || '');
+    if (id && secret) return { id: id, secret: secret };
+  }
   return { id: '', secret: '' };
 }
 
@@ -1710,18 +1724,25 @@ function localSearchHeaders_(id, secret, naverStyle) {
 }
 
 function placeHitsFromNaverList_(queries, keys) {
-  var query = '';
-  var i;
-  for (i = 0; i < (queries || []).length; i++) {
-    if (queries[i]) { query = queries[i]; break; }
-  }
-  if (!query) return [];
   var search = searchKeys_(keys);
   if (!search.id || !search.secret) return [];
+  var seen = {};
+  var i;
+  for (i = 0; i < (queries || []).length; i++) {
+    var query = String(queries[i] || '').trim();
+    if (!query || seen[query]) continue;
+    seen[query] = true;
+    var hits = placeHitsFromNaverOne_(query, search);
+    if (hits.length) return hits;
+  }
+  return [];
+}
+
+function placeHitsFromNaverOne_(query, search) {
   var res;
   try {
     res = UrlFetchApp.fetch(
-      'https://openapi.naver.com/v1/search/local.json?display=10&start=1&sort=random&query=' + encodeURIComponent(query),
+      'https://openapi.naver.com/v1/search/local.json?display=10&start=1&sort=comment&query=' + encodeURIComponent(query),
       {
         method: 'get',
         headers: localSearchHeaders_(search.id, search.secret, true),
@@ -2294,17 +2315,18 @@ function quoteFeeSend_(req) {
 }
 
 function probePlaceSearch() {
-  var keys = mapKeys_();
-  return ['국립암센터', '안산초등학교', 'MODE 127', '강남 77', '강남역'].map(function (q) {
-    var geo = geocodeHits_(q, keys, 10);
-    var places = placeSuggest_(q, keys);
-    return {
-      query: q,
-      geocodeCount: (geo.hits || []).length,
-      placeCount: places.length,
-      names: places.slice(0, 5).map(function (h) {
-        return (h.name || '') + ' / ' + (h.roadAddress || h.jibunAddress || '');
-      })
-    };
-  });
+  var search = searchKeys_({});
+  return {
+    hasSearchKey: !!(search.id && search.secret),
+    samples: ['상산초등학교', '상탄초등학교', '안산초등학교', '송산초등학교', '국립암센터', 'MODE 127', '강남 77', '강남역', '스타벅스'].map(function (q) {
+      var sug = geocodeSuggest_({ address: q });
+      var first = (sug.suggestions || [])[0];
+      return {
+        query: q,
+        count: (sug.suggestions || []).length,
+        message: sug.message || '',
+        first: first ? ((first.name || '') + ' / ' + (first.roadAddress || first.jibunAddress || '')) : ''
+      };
+    })
+  };
 }
