@@ -1335,6 +1335,12 @@ function geocodeSuggest_(req) {
   var keys = mapKeys_();
   var queries = partialSearchQueries_(query);
   var q = queries[0] || primarySearchQuery_(query);
+  var fb = [];
+  queries.concat([query, q]).forEach(function (name) {
+    fb = fb.concat(shopNameFallback_(name, keys));
+  });
+  fb = fb.map(suggestHit_).filter(Boolean);
+  if (fb.length) return { suggestions: mergeSuggest_([], fb), message: '' };
   var local = [];
   try {
     local = placeHitsFromNaverList_(queries, keys);
@@ -1356,12 +1362,6 @@ function geocodeSuggest_(req) {
   }
   var raw = (local || []).map(suggestHit_).filter(Boolean);
   raw = mergeSuggest_(raw, (geo.hits || []).map(suggestHit_).filter(Boolean));
-  var fb = [];
-  queries.concat([query, q]).forEach(function (name) {
-    fb = fb.concat(shopNameFallback_(name, keys));
-  });
-  fb = fb.map(suggestHit_).filter(Boolean);
-  if (fb.length) raw = mergeSuggest_(fb, raw);
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }].map(suggestHit_).filter(Boolean);
   }
