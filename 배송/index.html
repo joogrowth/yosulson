@@ -95,7 +95,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 .pages button[aria-current="page"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .range.timefb{align-items:stretch}
 .range.timefb select{flex:1;min-width:0}
-#departManualField .range.timefb select{min-width:5.5em}
+#departField .range.timefb select{min-width:5.5em}
 .list{display:flex;flex-direction:column}
 .li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;color:inherit}
 .li:first-child{border-top:0}
@@ -152,7 +152,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
    * 비밀번호는 이 파일에 없다. 비밀번호 확인은 구글 쪽에서만 한다.
    */
   var API_URL = 'https://script.google.com/macros/s/AKfycbwK1uXP1m0CYyb9cxTiRcDIIQVh3LJcPkWvg45gUn-GBkf7u6j_GGp7lxbGmFRy7goguw/exec';
-  var DEMO = !API_URL;
+  var DEMO = false;
   var showSang = false; // 표시 여부는 목록 응답으로 받는다. 설정은 Code.js의 SHOW_SANG 한 곳에서 한다.
 
   var TYPES = ['배송', '배송세팅', '출장', '반출장', '픽업'];
@@ -319,7 +319,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return mins;
   }
   // 도착·행사시간은 10분 단위. 출발은 1분 단위로 고를 수 있다. 예전 값은 그대로 보여 준다.
-  function timeInputHTML(id, value, aria, everyMin) {
+  function timeInputHTML(id, value, aria, everyMin, koreanClock) {
     value = value || '';
     var hm = /^(\d{1,2}):(\d{2})$/.exec(value);
     var h = hm ? pad2(Number(hm[1])) : '';
@@ -336,10 +336,12 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     mins.forEach(function (mv) {
       mo += '<option value="' + mv + '"' + (m === mv ? ' selected' : '') + '>' + mv + '</option>';
     });
+    var sep = koreanClock ? '<span>시</span>' : '<span>:</span>';
+    var after = koreanClock ? '<span>분</span>' : '';
     return '<span class="range timefb" data-time="' + id + '">' +
       '<select id="' + id + '_h" aria-label="' + esc((aria || '시각') + ' 시') + '">' + ho + '</select>' +
-      '<span>:</span>' +
-      '<select id="' + id + '_m" aria-label="' + esc((aria || '시각') + ' 분') + '">' + mo + '</select></span>';
+      sep +
+      '<select id="' + id + '_m" aria-label="' + esc((aria || '시각') + ' 분') + '">' + mo + '</select>' + after + '</span>';
   }
   function readTime(id) {
     var h = $('#' + id + '_h'), m = $('#' + id + '_m');
@@ -365,7 +367,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function clockLabel(hm) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(hm || '');
     if (!m) return '';
-    return pad2(Number(m[1])) + ':' + m[2];
+    return Number(m[1]) + '시 ' + Number(m[2]) + '분';
   }
   function bufferMinutes() {
     var el = $('#bufferMin');
@@ -383,18 +385,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return minutesToClock(start - Number(goMin) - (Number(buffer) || 0));
   }
   function showDepartPlan() {
-    var el = $('#departRead');
-    if (!el) return;
     var field = $('#departField');
-    if (field) field.hidden = false;
-    var manualField = $('#departManualField');
-    if (manualField) manualField.hidden = isPickup(currentDraftType());
-    el.disabled = false;
-    el.readOnly = true;
+    var pickup = isPickup(currentDraftType());
+    if (field) field.hidden = pickup;
+    if (pickup) return;
+    if (!$('#dep_h') || !$('#dep_m')) return;
     var arrive = $('#a1_h') ? rangeJoin(readTime('a1'), readTime('a2')) : '';
     var dep = plannedDepart(arrive, durEl('go') ? getDur('go') : 0, bufferMinutes());
-    el.value = clockLabel(dep);
-    if (!isPickup(currentDraftType()) && !S.departEdited) {
+    if (!S.departEdited) {
       S.fillingDepart = true;
       setTime('dep', dep);
       S.fillingDepart = false;
@@ -961,7 +959,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function api(action, data) {
     var body = { action: action, token: S.token };
     Object.keys(data || {}).forEach(function (k) { body[k] = data[k]; });
-    var p = DEMO ? demoApi(body) : realApi(body);
+    var p = realApi(body);
     return p.then(function (res) {
       if (res && res.token) { S.token = res.token; lsSet(TOKEN_KEY, res.token); }
       if (res && res.role) S.role = res.role;
@@ -1189,64 +1187,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       out.시트반영 = true;
       return out;
     }
-    if (b.action === 'geocodeSuggest') {
-      var q = destinationAddress(b.address);
-      if (!q) return bad('bad', '주소가 비어 있습니다.');
-      if (/이마/.test(q)) {
-        out.suggestions = [
-          { name: '이마빌딩', category: '기업,빌딩', roadAddress: '서울 종로구 종로1길 42', jibunAddress: '서울 종로구 수송동' },
-          { name: '이마빌딩 주차장', category: '민영주차장', roadAddress: '서울 종로구 종로1길 42', jibunAddress: '서울 종로구 수송동' },
-          { name: '스타벅스 이마빌딩점', category: '카페', roadAddress: '서울 종로구 종로1길 42', jibunAddress: '서울 종로구 수송동' }
-        ];
-      } else if (/노원/.test(q)) {
-        out.suggestions = [
-          { name: '롯데백화점 노원점', category: '백화점', roadAddress: '서울 노원구 동일로 1414', jibunAddress: '서울 노원구 상계동' },
-          { name: '노원로', category: '도로명칭', roadAddress: '서울 노원구 하계동', jibunAddress: '' },
-          { name: '노원로1길', category: '도로명칭', roadAddress: '서울 노원구 공릉동', jibunAddress: '' }
-        ];
-      } else if (/mode|127|모드/i.test(q)) {
-        out.suggestions = [
-          { name: 'MODE 127', category: '장소', roadAddress: '서울특별시 용산구 이태원로 190', jibunAddress: '서울특별시 용산구 이태원동 127-3' }
-        ];
-      } else if (/\d/.test(q)) {
-        out.suggestions = [
-          { name: q, category: '주소', roadAddress: q, jibunAddress: q + ' 지번', x: '126.9000000', y: '37.5000000' },
-          { name: q + ' 다른 후보', category: '주소', roadAddress: q + ' 다른 후보', jibunAddress: '미리보기 지번 2', x: '126.9100000', y: '37.5100000' }
-        ];
-      } else {
-        out.suggestions = [
-          { name: q, category: '장소', roadAddress: '서울특별시 용산구 이태원로 190', jibunAddress: '서울특별시 용산구 이태원동', x: '126.9940000', y: '37.5340000' }
-        ];
-      }
-      out.demo = true;
-      return out;
-    }
-    if (b.action === 'routeQuote') {
-      var dest = destinationAddress(b.place);
-      if (!dest) return bad('bad', '주소가 비어 있습니다.');
-      out.demo = true;
-      out.destination = { ok: true, query: dest, roadAddress: dest };
-      out.go = { ok: true, km: 12, min: 25, toll: 0, fuel: 1800, distanceM: 12000, durationMs: 1500000 };
-      out.back = { ok: true, km: 13, min: 28, toll: 0, fuel: 1900, distanceM: 13000, durationMs: 1680000 };
-      out.basis = (b.date && b.arrive)
-        ? (b.date + ' ' + b.arrive + ' 도착 기준으로 출발 시각을 계산합니다. 미리보기 소요 시간입니다.')
-        : '미리보기 결과입니다. 실제 지도 결과가 아닙니다.';
-      return out;
-    }
-    if (b.action === 'geocode') {
-      if (Object.prototype.hasOwnProperty.call(b, 'address')) {
-        var testAddr = destinationAddress(b.address);
-        out.result = testAddr
-          ? { ok: true, query: testAddr, roadAddress: testAddr, jibunAddress: '', x: '126.9000000', y: '37.5000000', totalCount: 1, demo: true }
-          : { ok: false, query: '', message: '주소가 비어 있습니다.' };
-        return out;
-      }
-      var dest = destinationAddress(b.place);
-      out.origin = { ok: true, query: ORIGIN_ADDRESS, roadAddress: ORIGIN_ADDRESS, x: '126.0000000', y: '37.0000000', totalCount: 1, demo: true };
-      out.destination = dest
-        ? { ok: true, query: dest, roadAddress: dest, x: '126.9000000', y: '37.5000000', totalCount: 1, demo: true }
-        : { ok: false, query: '', message: '주소가 비어 있습니다.' };
-      return out;
+    if (b.action === 'geocodeSuggest' || b.action === 'geocode' || b.action === 'routeQuote') {
+      return bad('config', '장소 검색은 실제 지도 연결이 필요합니다.');
     }
     if (b.action === 'naverCalendar') {
       var nr = rows.filter(function (x) { return x.id === b.id; })[0];
@@ -2006,12 +1948,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       draftFormHTML(d) + '</div>' +
       '<div class="card" id="specsCard"><h2>제원 입력</h2>' +
       '<div class="msg" id="routeSpecsRead" hidden></div>' +
-      '<div class="field" id="departField"><label for="departRead">출발 시각 (자동 계산)</label>' +
-      '<input id="departRead" type="text" readonly value="">' +
-      '<p class="muted">도착 시각에서 도착 소요 시간과 여유 시간을 뺀 값입니다. 현재 시각은 쓰지 않습니다.</p></div>' +
-      '<div class="field" id="departManualField"' + (isPickup(d.type) ? ' hidden' : '') + '><span class="lbl">출발 시각 (직접 기입)</span>' +
-      '<div class="range">' + timeInputHTML('dep', '', '출발', true) + '</div>' +
-      '<p class="muted">12:36처럼 시:분으로 자동 기입됩니다. 분은 1분 단위로 고를 수 있고, 더 일찍 출발하려면 시와 분을 직접 고치세요.</p></div>' +
+      '<div class="field" id="departField"' + (isPickup(d.type) ? ' hidden' : '') + '><span class="lbl">출발 시각</span>' +
+      '<div class="range">' + timeInputHTML('dep', '', '출발', true, true) + '</div>' +
+      '<p class="muted">적힌 도착 시각에서 지금 조회한 소요를 뺀 값입니다. 12시 36분처럼 시와 분으로 넣고, 직접 고칠 수 있습니다. 소요는 조회 순간의 실시간 교통이며, 행사 시각 교통은 네이버 클라우드 길찾기에서 받을 수 없습니다.</p></div>' +
       '<div class="field" id="bufferField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="bufferMin">여유 시간 (분)</label>' +
       '<input id="bufferMin" type="number" min="0" step="1" inputmode="numeric" placeholder="0">' +
       '<p class="muted">비워 두면 여유 시간 없이 계산합니다. 예를 들어 10을 넣으면 10분 더 일찍 출발합니다.</p></div>' +
@@ -2083,15 +2022,12 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var buffer = $('#bufferField');
       if (box) box.hidden = !!pickup;
       if (hint) hint.hidden = !pickup;
-      if (dep) dep.hidden = false;
-      var manual = $('#departManualField');
-      if (manual) manual.hidden = !!pickup;
+      if (dep) dep.hidden = !!pickup;
       if (buffer) buffer.hidden = !!pickup;
       var feeReadField = $('#feeReadField');
       var feeAdjField = $('#feeAdjField');
       if (feeReadField) feeReadField.hidden = !!pickup;
       if (feeAdjField) feeAdjField.hidden = !!pickup;
-      if (pickup && $('#departRead')) $('#departRead').value = '';
       if (pickup) setTime('dep', '');
     }
     syncCostFields();
