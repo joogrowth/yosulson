@@ -460,10 +460,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<span class="lbl">도착지</span><div id="destRead">' + esc(r.destination || '장소가 비어 있습니다') + '</div>' +
       '<div class="muted" id="coordRead">좌표는 아직 없습니다.</div>' +
       '<button class="btn sub" id="geocodeBtn" type="button">좌표로 바꾸기</button>' +
-      '<div class="field"><span class="lbl">출발 시각</span>' + timeInputHTML('quoteDepart', '', '출발 시각') + '</div>' +
-      '<div class="field"><span class="lbl">복귀 출발 시각</span>' + timeInputHTML('quoteBackDepart', '', '복귀 출발 시각') + '</div>' +
-      '<button class="btn" id="routeQuoteBtn" type="button">왕복 배송비 계산</button>' +
-      '<pre class="msg" id="routeQuoteResult">왕복 경로와 배송비가 여기에 나옵니다.</pre></div>';
+      '<button class="btn" id="routeQuoteBtn" type="button">가는 경로 조회</button>' +
+      '<pre class="msg" id="routeQuoteResult">요술손에서 도착지까지의 거리와 시간이 여기에 나옵니다.</pre></div>';
   }
   function addMinutes(hm, min) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(hm || '');
@@ -550,33 +548,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     var el = $('#routeQuoteResult');
     if (!el) return;
     if (!res || !res.ok) {
-      el.textContent = (res && res.message) || '왕복 배송비를 계산하지 못했습니다.';
+      el.textContent = (res && res.message) || '가는 경로를 조회하지 못했습니다.';
       return;
     }
-    var fee = res.fee || {};
-    var depart = readTime('quoteDepart');
-    var backDepart = readTime('quoteBackDepart');
-    var arriveEta = depart ? addMinutes(depart, res.go.min) : '';
-    if (!backDepart && arriveEta) {
-      backDepart = arriveEta;
-      var bh = $('#quoteBackDepart_h'), bm = $('#quoteBackDepart_m');
-      if (bh && bm) {
-        bh.value = arriveEta.slice(0, 2);
-        bm.value = arriveEta.slice(3, 5);
-      }
-    }
-    var backEta = backDepart ? addMinutes(backDepart, res.back.min) : '';
     el.textContent = [
-      '출발 시각: ' + (depart || '미입력'),
-      '도착 예상: ' + (arriveEta || '출발 시각을 넣어 주세요'),
-      '가는 길: ' + res.go.km + 'km, ' + res.go.min + '분',
-      '복귀 출발 시각: ' + (backDepart || '미입력'),
-      '복귀 도착 예상: ' + (backEta || '복귀 출발 시각을 넣어 주세요'),
-      '오는 길: ' + res.back.km + 'km, ' + res.back.min + '분',
-      '왕복 거리: ' + fee.roundKm + 'km',
-      '왕복 시간: ' + fee.totalMin + '분',
-      '시급 13,000원 배송비: ' + money(fee.total) + '원',
-      '경로 소요 시간은 조회 시점의 디렉션 5 결과입니다. 미래 출발 시각을 지정하는 칸은 이 API에 없습니다.',
+      '출발지: 요술손 케이터링',
+      '도착지: ' + ((res.destination && (res.destination.roadAddress || res.destination.query)) || ''),
+      '거리: ' + res.go.km + 'km',
+      '소요 시간: ' + res.go.min + '분',
       res.demo ? '미리보기 결과입니다. 실제 지도 결과가 아닙니다.' : '실제 지도 결과입니다.'
     ].join('\n');
   }
@@ -585,23 +564,20 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     $('#km').value = res.go.km;
     if ($('#fuel')) $('#fuel').value = res.go.fuel;
     if ($('#toll')) $('#toll').value = res.go.toll;
-    if (typeof setDur === 'function') {
-      setDur('go', res.go.min);
-      setDur('back', res.back.min);
-    }
+    if (typeof setDur === 'function') setDur('go', res.go.min);
   }
   function bindRouteQuote() {
     var btn = $('#routeQuoteBtn');
     if (!btn) return;
     btn.addEventListener('click', function () {
       var place = $('#place') ? $('#place').value : '';
-      busy(btn, true, '계산 중…');
-      api('routeQuote', { place: place, depart: readTime('quoteDepart'), backDepart: readTime('quoteBackDepart') }).then(function (res) {
+      busy(btn, true, '조회 중…');
+      api('routeQuote', { place: place }).then(function (res) {
         showRouteQuote(res);
         fillSpecsFromRoute(res);
         S.routeQuote = res;
       }).catch(function (e) {
-        showRouteQuote({ ok: false, message: e.message || '왕복 배송비를 계산하지 못했습니다.' });
+        showRouteQuote({ ok: false, message: e.message || '가는 경로를 조회하지 못했습니다.' });
       }).then(function () { busy(btn, false); });
     });
   }
@@ -1005,18 +981,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (b.action === 'routeQuote') {
       var dest = destinationAddress(b.place);
       if (!dest) return bad('bad', '주소가 비어 있습니다.');
-      var go = { ok: true, km: 12, min: 25, toll: 0, fuel: 1800, distanceM: 12000, durationMs: 1500000 };
-      var back = { ok: true, km: 13, min: 28, toll: 0, fuel: 1900, distanceM: 13000, durationMs: 1680000 };
-      var roundKm = 25;
-      var totalMin = 53;
-      var vehicle = Math.round(roundKm * 222);
-      var fuelCost = Math.ceil((go.fuel + back.fuel) / 100) * 100;
-      var labor = Math.round(13000 * totalMin / 60);
-      var upkeep = vehicle + fuelCost;
       out.demo = true;
-      out.go = go;
-      out.back = back;
-      out.fee = { roundKm: roundKm, totalMin: totalMin, vehicle: vehicle, fuelCost: fuelCost, tollTotal: 0, labor: labor, upkeep: upkeep, total: upkeep + labor, wage: 13000 };
+      out.destination = { ok: true, query: dest, roadAddress: dest };
+      out.go = { ok: true, km: 12, min: 25, toll: 0, fuel: 1800, distanceM: 12000, durationMs: 1500000 };
       return out;
     }
     if (b.action === 'geocode') {
