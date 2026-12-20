@@ -1134,6 +1134,7 @@ function geocodeQuery_(address) {
   var query = String(address || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) {
     return line.replace(/\s+/g, ' ').trim();
   }).filter(Boolean).join(' ');
+  query = query.replace(/(\d+\s*동(?:\s*\d+\s*호)?|\d+\s*호)\s*$/, '').replace(/\s+/g, ' ').trim();
   return query.replace(/([가-힣A-Za-z])(\d)/g, '$1 $2');
 }
 
