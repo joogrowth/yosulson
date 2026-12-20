@@ -1706,6 +1706,24 @@ function shopNameFallback_(query, keys) {
   }];
 }
 
+function isKoreanAddress_(s) {
+  s = String(s || '').trim();
+  return /[가-힣]/.test(s) && !/[A-Za-z]{2,}/.test(s);
+}
+
+function koreanPlaceHit_(hit) {
+  if (!hit) return null;
+  var road = String(hit.roadAddress || '').trim();
+  var jibun = String(hit.jibunAddress || '').trim();
+  var name = String(hit.name || '').trim();
+  var addr = isKoreanAddress_(road) ? road : (isKoreanAddress_(jibun) ? jibun : '');
+  if (!addr) return null;
+  if (/[A-Za-z]{2,}/.test(name) && !/[가-힣]/.test(name) && !/^(MODE|mode)\s*\d+$/i.test(name)) return null;
+  hit.roadAddress = addr;
+  hit.jibunAddress = isKoreanAddress_(jibun) ? jibun : addr;
+  return hit;
+}
+
 function placeSuggest_(query, keys) {
   var variants = placeQueryVariants_(query);
   var naverQs = variants.slice(0, 3);
@@ -1726,15 +1744,15 @@ function placeSuggest_(query, keys) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }
   return mergeSuggest_([], raw.map(function (hit) {
-    return {
+    return koreanPlaceHit_({
       name: hit.name || '',
       category: hit.category || '',
       roadAddress: hit.roadAddress || hit.jibunAddress || '',
       jibunAddress: hit.jibunAddress || hit.name || '',
       x: hit.x || '',
       y: hit.y || ''
-    };
-  }));
+    });
+  }).filter(Boolean));
 }
 
 function placeAddress_(query) {

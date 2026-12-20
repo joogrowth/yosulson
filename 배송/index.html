@@ -600,10 +600,32 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (i < 0) return esc(text);
     return esc(text.slice(0, i)) + '<u>' + esc(text.slice(i, i + query.length)) + '</u>' + esc(text.slice(i + query.length));
   }
+  function isKoreanAddress(s) {
+    s = String(s || '').trim();
+    return /[가-힣]/.test(s) && !/[A-Za-z]{2,}/.test(s);
+  }
+  function koreanPlaceHit(hit) {
+    if (!hit) return null;
+    var road = String(hit.roadAddress || '').trim();
+    var jibun = String(hit.jibunAddress || '').trim();
+    var name = String(hit.name || '').trim();
+    var addr = isKoreanAddress(road) ? road : (isKoreanAddress(jibun) ? jibun : '');
+    if (!addr) return null;
+    if (/[A-Za-z]{2,}/.test(name) && !/[가-힣]/.test(name) && !/^(MODE|mode)\s*\d+$/i.test(name)) return null;
+    return {
+      name: name,
+      category: hit.category || '',
+      roadAddress: addr,
+      jibunAddress: isKoreanAddress(jibun) ? jibun : addr,
+      x: hit.x || '',
+      y: hit.y || ''
+    };
+  }
   function drawPlaceSuggest(list, message) {
     var box = $('#placeSuggest');
     var note = $('#placeSuggestNote');
     if (!box) return;
+    list = (list || []).map(koreanPlaceHit).filter(Boolean);
     if (!list || !list.length) {
       box.innerHTML = '';
       if (note) note.textContent = message || '';
@@ -740,7 +762,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           };
         }).filter(function (hit) {
           if (!hit || !hit.name || /^\d+$/.test(hit.name) || hit.name === '0') return false;
-          if (/[A-Za-z]/.test(hit.name) && !/[가-힣]/.test(hit.name)) return false;
+          if (!koreanPlaceHit(hit)) return false;
           return variants.some(function (qv) { return osmHitUseful(hit, qv); });
         });
       }).catch(function () { return []; });
