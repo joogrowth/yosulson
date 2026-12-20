@@ -1743,23 +1743,9 @@ function koreanPlaceHit_(hit) {
 
 function placeSuggest_(query, keys) {
   var q = primarySearchQuery_(query);
-  var variants = placeQueryVariants_(query);
-  var local = placeHitsFromNaverList_([q], keys).filter(function (hit) {
-    return naverHitUseful_(hit, variants);
-  });
-  var geoHits = (geocodeHits_(q, keys, 10).hits || []).map(function (hit) {
-    if (!hit) return hit;
-    if (isStationQuery_(query) && !/역/.test(String(hit.name || ''))) {
-      hit.name = q;
-      hit.category = '지하철역';
-    }
-    if (isSchoolQuery_(query) && !/학교|유치원/.test(String(hit.name || ''))) {
-      hit.name = schoolNameFromAddress_((hit.roadAddress || '') + ' ' + (hit.jibunAddress || '')) || q;
-    }
-    if (!hit.name || /로|길/.test(String(hit.name || ''))) hit.name = q;
-    return hit;
-  });
-  var raw = mergeSuggest_(shopNameFallback_(query, keys), mergeSuggest_(local, geoHits));
+  var geoHits = geocodeHits_(q, keys, 10).hits || [];
+  var raw = geoHits;
+  if (!raw.length) raw = shopNameFallback_(query, keys);
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }
@@ -2269,8 +2255,8 @@ function quoteFeeSend_(req) {
 
 function probePlaceSearch() {
   var keys = mapKeys_();
-  return ['mode127', 'MODE 127', '이태원 MODE 127', '상산초등학교', '상탄초등학교', '고진모 대성', '강남 77', '강남77'].map(function (q) {
-    var geo = geocodeHits_(q, keys);
+  return ['국립암센터', '안산초등학교', 'MODE 127', '강남 77', '강남역'].map(function (q) {
+    var geo = geocodeHits_(q, keys, 10);
     var places = placeSuggest_(q, keys);
     return {
       query: q,
