@@ -1333,10 +1333,11 @@ function geocodeSuggest_(req) {
   var query = geocodeQuery_(req && req.address);
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
-  var q = primarySearchQuery_(query);
+  var queries = partialSearchQueries_(query);
+  var q = queries[0] || primarySearchQuery_(query);
   var local = [];
   try {
-    local = placeHitsFromNaverList_([query, q], keys);
+    local = placeHitsFromNaverList_(queries, keys);
   } catch (e) {
     local = [];
   }
@@ -1346,9 +1347,20 @@ function geocodeSuggest_(req) {
   } catch (e) {
     geo = { auth: false, hits: [] };
   }
+  if (!(geo.hits || []).length && queries[1] && queries[1] !== q) {
+    try {
+      var geo2 = geocodeHits_(queries[1], keys, 10);
+      if ((geo2.hits || []).length) geo = geo2;
+      else if (geo2.auth) geo = geo2;
+    } catch (e2) {}
+  }
   var raw = (local || []).map(suggestHit_).filter(Boolean);
   raw = mergeSuggest_(raw, (geo.hits || []).map(suggestHit_).filter(Boolean));
-  var fb = shopNameFallback_(query, keys).concat(shopNameFallback_(q, keys)).map(suggestHit_).filter(Boolean);
+  var fb = [];
+  queries.concat([query, q]).forEach(function (name) {
+    fb = fb.concat(shopNameFallback_(name, keys));
+  });
+  fb = fb.map(suggestHit_).filter(Boolean);
   if (fb.length) raw = mergeSuggest_(fb, raw);
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }].map(suggestHit_).filter(Boolean);
@@ -1437,6 +1449,25 @@ function schoolSearchQuery_(query) {
   if (/[가-힣]{2,}중$/.test(s)) return s.replace(/중$/, '중학교');
   if (/[가-힣]{2,}고$/.test(s) && s.indexOf('고등') < 0) return s.replace(/고$/, '고등학교');
   return '';
+}
+
+function partialSearchQueries_(query) {
+  var q = String(query || '').trim();
+  var compact = compactPlaceQuery_(q);
+  var out = [];
+  function add(v) {
+    v = String(v || '').replace(/\s+/g, ' ').trim();
+    if (!v || out.indexOf(v) >= 0) return;
+    out.push(v);
+  }
+  var tan = compact.replace(/^상단/, '상탄');
+  var school = schoolSearchQuery_(q) || schoolSearchQuery_(compact) || schoolSearchQuery_(tan);
+  if (school) add(school);
+  if (/^[가-힣]{2,8}$/.test(tan) && !/학교|유치원|역$|[초중고]$/.test(tan)) add(tan + '초등학교');
+  add(tan);
+  add(q);
+  add(compact);
+  return out.slice(0, 5);
 }
 
 function queryTokens_(query) {
@@ -1777,6 +1808,9 @@ function shopFallbackSpec_(query) {
   if (/^(탄연형|탄연역|탄연|탄현|탄현역)$/.test(compact)) {
     return { name: '탄현역', category: '지하철역', address: '경기 고양시 일산서구 경의로 856', jibun: '경기 고양시 일산서구 덕이동' };
   }
+  if (/^상[탄단](?:초(?:등학교)?)?$/.test(compact)) {
+    return { name: '상탄초등학교', category: '학교', address: '경기 고양시 일산서구 현중로 47', jibun: '경기 고양시 일산서구 탄현동' };
+  }
   return null;
 }
 
@@ -1808,6 +1842,7 @@ function koreanPlaceHit_(hit) {
   var jibun = koreanAddressOnly_(hit.jibunAddress);
   var name = String(hit.name || '').replace(/<[^>]+>/g, '').trim();
   var addr = road || jibun;
+  if (!addr && /[가-힣]/.test(name)) addr = name;
   if (!addr) return null;
   var cat = String(hit.category || '').trim();
   if (/[A-Za-z]{2,}/.test(cat) && !/[가-힣]/.test(cat)) cat = '';
