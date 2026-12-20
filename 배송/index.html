@@ -95,6 +95,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 .pages button[aria-current="page"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
 .range.timefb{align-items:stretch}
 .range.timefb select{flex:1;min-width:0}
+#departManualField .range.timefb select{min-width:5.5em}
 .list{display:flex;flex-direction:column}
 .li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:12px 0;border-top:1px solid var(--line);background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left;color:inherit}
 .li:first-child{border-top:0}
@@ -311,13 +312,19 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return typePart + name + (d.org ? ' / ' + d.org : '');
   }
   function pad2(n) { n = String(n); return n.length < 2 ? '0' + n : n; }
-  // PC·모바일 모두 같은 24시 시·분 선택(10분 단위). 분은 00·10·20·30·40·50. 예전 값은 그대로 보여 준다.
-  function timeInputHTML(id, value, aria) {
+  function allMinutes() {
+    var mins = [];
+    var i;
+    for (i = 0; i < 60; i++) mins.push(pad2(i));
+    return mins;
+  }
+  // 도착·행사시간은 10분 단위. 출발은 1분 단위로 고를 수 있다. 예전 값은 그대로 보여 준다.
+  function timeInputHTML(id, value, aria, everyMin) {
     value = value || '';
     var hm = /^(\d{1,2}):(\d{2})$/.exec(value);
     var h = hm ? pad2(Number(hm[1])) : '';
     var m = hm ? hm[2] : '';
-    var mins = TIME_MINS.slice();
+    var mins = everyMin ? allMinutes() : TIME_MINS.slice();
     if (m && mins.indexOf(m) < 0) mins.push(m);
     mins.sort();
     var ho = '<option value="">시</option>';
@@ -358,7 +365,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   function clockLabel(hm) {
     var m = /^(\d{1,2}):(\d{2})$/.exec(hm || '');
     if (!m) return '';
-    return Number(m[1]) + '시 ' + m[2] + '분';
+    return pad2(Number(m[1])) + ':' + m[2];
   }
   function bufferMinutes() {
     var el = $('#bufferMin');
@@ -2003,8 +2010,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<input id="departRead" type="text" readonly value="">' +
       '<p class="muted">도착 시각에서 도착 소요 시간과 여유 시간을 뺀 값입니다. 현재 시각은 쓰지 않습니다.</p></div>' +
       '<div class="field" id="departManualField"' + (isPickup(d.type) ? ' hidden' : '') + '><span class="lbl">출발 시각 (직접 기입)</span>' +
-      '<div class="range">' + timeInputHTML('dep', '', '출발') + '</div>' +
-      '<p class="muted">자동 계산 값을 미리 넣어 둡니다. 40~50분이나 한 시간 더 일찍 출발하려면 시와 분을 직접 고치세요.</p></div>' +
+      '<div class="range">' + timeInputHTML('dep', '', '출발', true) + '</div>' +
+      '<p class="muted">12:36처럼 시:분으로 자동 기입됩니다. 분은 1분 단위로 고를 수 있고, 더 일찍 출발하려면 시와 분을 직접 고치세요.</p></div>' +
       '<div class="field" id="bufferField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="bufferMin">여유 시간 (분)</label>' +
       '<input id="bufferMin" type="number" min="0" step="1" inputmode="numeric" placeholder="0">' +
       '<p class="muted">비워 두면 여유 시간 없이 계산합니다. 예를 들어 10을 넣으면 10분 더 일찍 출발합니다.</p></div>' +
