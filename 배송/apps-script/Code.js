@@ -1334,12 +1334,13 @@ function geocodeSuggest_(req) {
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
   var q = primarySearchQuery_(query);
-  var count = isSchoolQuery_(query) || isSchoolQuery_(q) ? GEOCODE_COUNT : 10;
-  var geo = geocodeHits_(q, keys, count);
-  var raw = (geo.hits || []).map(suggestHit_).filter(Boolean);
-  if (!queryAsksAdminArea_(query) && !queryAsksAdminArea_(q)) {
-    raw = raw.filter(function (hit) { return !isAdminAreaHit_(hit); });
+  var geo = { auth: false, hits: [] };
+  try {
+    geo = geocodeHits_(q, keys, 10);
+  } catch (e) {
+    geo = { auth: false, hits: [] };
   }
+  var raw = (geo.hits || []).map(suggestHit_).filter(Boolean);
   var fb = shopNameFallback_(query, keys).concat(shopNameFallback_(q, keys)).map(suggestHit_).filter(Boolean);
   if (fb.length) raw = mergeSuggest_(fb, raw);
   if (!raw.length && /요술손/.test(query)) {
