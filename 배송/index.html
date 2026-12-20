@@ -771,17 +771,29 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         var mine = (S.suggestSeq || 0) + 1;
         S.suggestSeq = mine;
         var shown = [];
-        function paint(list, message) {
+        var pending = 2;
+        function paint(list, message, done) {
           if (mine !== S.suggestSeq) return;
           if (S.placeConfirmed && destinationAddress(input.value) === S.placeConfirmed) return;
           shown = mergePlaceHits(shown, list);
-          drawPlaceSuggest(shown, shown.length ? '' : (message || '후보 주소가 없습니다.'));
+          if (done) pending -= 1;
+          if (shown.length) {
+            drawPlaceSuggest(shown, '');
+            return;
+          }
+          if (pending > 0) {
+            var box = $('#placeSuggest');
+            if (box) box.innerHTML = '';
+            if (note) note.textContent = '후보 주소를 찾는 중입니다.';
+            return;
+          }
+          drawPlaceSuggest([], message || '후보 주소가 없습니다.');
         }
-        browserPlaceSuggest(address).then(function (list) { paint(list, ''); });
+        browserPlaceSuggest(address).then(function (list) { paint(list, '', true); });
         api('geocodeSuggest', { address: address }).then(function (res) {
-          paint(res.suggestions || [], res.message || '');
+          paint(res.suggestions || [], res.message || '', true);
         }).catch(function (e) {
-          paint([], e.message || '후보 주소를 불러오지 못했습니다.');
+          paint([], e.message || '후보 주소를 불러오지 못했습니다.', true);
         });
       }, 300);
     }
