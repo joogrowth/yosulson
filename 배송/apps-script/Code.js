@@ -1229,23 +1229,31 @@ function geocodeSuggest_(req) {
       };
     }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
   }
-  var streetHits = list.filter(function (hit) { return /\d/.test(hit.roadAddress || hit.jibunAddress || ''); });
-  if (!streetHits.length || !/\d/.test(query)) {
-    list = mergeSuggest_(streetHits.length ? streetHits : list, placeSuggest_(query, keys));
-  }
+  list = list.map(function (hit) {
+    hit.name = hit.name || streetName_(hit.roadAddress || hit.jibunAddress);
+    hit.category = hit.category || (/\d/.test(hit.roadAddress || '') ? '주소' : '도로명칭');
+    return hit;
+  });
+  var places = placeSuggest_(query, keys);
+  list = /\d/.test(query) ? mergeSuggest_(list, places) : mergeSuggest_(places, list);
   return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
+}
+
+function streetName_(address) {
+  var parts = String(address || '').trim().split(/\s+/);
+  return parts.length ? parts[parts.length - 1] : '';
 }
 
 function mergeSuggest_(base, extra) {
   var seen = {};
   var out = [];
   (base || []).concat(extra || []).forEach(function (hit) {
-    var key = String(hit.roadAddress || hit.jibunAddress || '');
-    if (!key || seen[key]) return;
+    var key = [hit.name || '', hit.roadAddress || '', hit.jibunAddress || ''].join('|');
+    if (!key.replace(/\|/g, '') || seen[key]) return;
     seen[key] = true;
     out.push(hit);
   });
-  return out;
+  return out.slice(0, 12);
 }
 
 function coordText_(value) {
@@ -1255,12 +1263,30 @@ function coordText_(value) {
   return String(n);
 }
 
+function categoryOf_(hit) {
+  var key = String(hit.osm_key || hit.class || hit.category || '');
+  var val = String(hit.osm_value || hit.type || '');
+  if (key === 'highway' || /residential|secondary|primary|tertiary/.test(val)) return '도로명칭';
+  if (val === 'cafe' || /카페/.test(key)) return '카페';
+  if (val === 'department_store' || val === 'mall') return '백화점';
+  if (key === 'building' || val === 'yes' || val === 'commercial') return '건물';
+  if (key === 'shop') return '상점';
+  if (val === 'museum' || key === 'tourism') return '관광';
+  if (key === 'amenity') return '장소';
+  return hit.category || '';
+}
+
 function roadFromPlace_(hit) {
   var road = String(hit.roadAddress || hit.road_address || '').trim();
   if (road) return road;
   var addr = hit.address && typeof hit.address === 'object' ? hit.address : null;
   if (!addr) return String(hit.address || hit.jibunAddress || '').trim();
   return [addr.city || addr.province || '', addr.borough || addr.county || '', addr.road || '', addr.house_number || '']
+    .filter(Boolean).join(' ');
+}
+
+function photonAddress_(props) {
+  return [props.city || '', props.district || '', props.street || '', props.housenumber || '']
     .filter(Boolean).join(' ');
 }
 
@@ -1289,8 +1315,16 @@ function geocodeFirst_(address, keys) {
   };
 }
 
+function safeFetch_(url, opt) {
+  try {
+    return UrlFetchApp.fetch(url, opt);
+  } catch (e) {
+    return null;
+  }
+}
+
 function placeHitsFromNaver_(query, keys) {
-  var res = UrlFetchApp.fetch('https://naverapihub.apigw.ntruss.com/search/v1/local?display=5&format=json&query=' + encodeURIComponent(query), {
+  var res = safeFetch_('https://naverapihub.apigw.ntruss.com/search/v1/local?display=5&format=json&query=' + encodeURIComponent(query), {
     method: 'get',
     headers: {
       'X-NCP-APIGW-API-KEY-ID': keys.id,
@@ -1299,12 +1333,13 @@ function placeHitsFromNaver_(query, keys) {
     },
     muteHttpExceptions: true
   });
-  if (res.getResponseCode() !== 200) return [];
+  if (!res || res.getResponseCode() !== 200) return [];
   var body = {};
   try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
   return (body.items || []).map(function (hit) {
     return {
       name: String(hit.title || '').replace(/<[^>]+>/g, ''),
+      category: String(hit.category || '').split('>').pop() || '',
       roadAddress: String(hit.roadAddress || ''),
       jibunAddress: String(hit.address || ''),
       x: coordText_(hit.mapx),
@@ -1313,13 +1348,38 @@ function placeHitsFromNaver_(query, keys) {
   }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
 }
 
-function placeHitsFromName_(query) {
-  var res = UrlFetchApp.fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(query), {
+function placeHitsFromPhoton_(query) {
+  var res = safeFetch_('https://photon.komoot.io/api/?q=' + encodeURIComponent(query) + '&limit=10', {
     method: 'get',
     headers: { 'User-Agent': 'yosulson-baesong/1.0 (delivery address candidates)' },
     muteHttpExceptions: true
   });
-  if (res.getResponseCode() !== 200) return [];
+  if (!res || res.getResponseCode() !== 200) return [];
+  var body = {};
+  try { body = JSON.parse(res.getContentText() || '{}'); } catch (e) { body = {}; }
+  return (body.features || []).map(function (feat) {
+    var props = feat.properties || {};
+    if (String(props.countrycode || '') && String(props.countrycode || '').toUpperCase() !== 'KR') return null;
+    var loc = feat.geometry && feat.geometry.coordinates || [];
+    return {
+      name: String(props.name || '').trim(),
+      category: categoryOf_(props),
+      roadAddress: photonAddress_(props),
+      jibunAddress: [props.city || '', props.district || ''].filter(Boolean).join(' '),
+      x: loc[0] != null ? String(loc[0]) : '',
+      y: loc[1] != null ? String(loc[1]) : '',
+      hasNumber: !!props.housenumber
+    };
+  }).filter(function (hit) { return hit && (hit.roadAddress || hit.jibunAddress || hit.name); });
+}
+
+function placeHitsFromName_(query) {
+  var res = safeFetch_('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&countrycodes=kr&accept-language=ko&q=' + encodeURIComponent(query), {
+    method: 'get',
+    headers: { 'User-Agent': 'yosulson-baesong/1.0 (delivery address candidates)' },
+    muteHttpExceptions: true
+  });
+  if (!res || res.getResponseCode() !== 200) return [];
   var body = [];
   try { body = JSON.parse(res.getContentText() || '[]'); } catch (e) { body = []; }
   if (!body || !body.length) return [];
@@ -1327,26 +1387,29 @@ function placeHitsFromName_(query) {
     var addr = hit.address || {};
     return {
       name: String(hit.name || addr.tourism || addr.amenity || addr.shop || '').trim(),
+      category: categoryOf_(hit),
       roadAddress: roadFromPlace_({ address: addr }),
       jibunAddress: [addr.city || '', addr.borough || '', addr.suburb || addr.quarter || ''].filter(Boolean).join(' '),
       x: String(hit.lon || ''),
-      y: String(hit.lat || '')
+      y: String(hit.lat || ''),
+      hasNumber: !!addr.house_number
     };
   }).filter(function (hit) { return hit.roadAddress || hit.jibunAddress; });
 }
 
 function placeSuggest_(query, keys) {
-  var raw = placeHitsFromNaver_(query, keys);
-  if (!raw.length) raw = placeHitsFromName_(query);
+  var raw = mergeSuggest_(placeHitsFromName_(query), placeHitsFromPhoton_(query));
+  raw = mergeSuggest_(raw, placeHitsFromNaver_(query, keys));
   if (!raw.length && /요술손/.test(query)) {
-    raw = [{ name: '요술손 케이터링', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '' }];
+    raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }
   var list = [];
   raw.forEach(function (hit) {
     var address = hit.roadAddress || hit.jibunAddress;
-    var geo = geocodeFirst_(address, keys);
+    var geo = hit.hasNumber === false ? null : geocodeFirst_(address, keys);
     list.push({
       name: hit.name || '',
+      category: hit.category || '',
       roadAddress: (geo && geo.roadAddress) || hit.roadAddress || hit.jibunAddress,
       jibunAddress: (geo && geo.jibunAddress) || hit.jibunAddress || hit.name || '',
       x: (geo && geo.x) || hit.x || '',
@@ -1391,7 +1454,7 @@ function directionLeg_(start, goal) {
     km: Math.round(distanceM / 100) / 10,
     min: Math.max(distanceM > 0 ? 1 : 0, Math.round(durationMs / 60000)),
     toll: Number(summary.tollFare) || 0,
-    fuel: Number(summary.fuelPrice) || 0
+    fuel: ceilWon1000_(summary.fuelPrice)
   };
 }
 
@@ -1521,6 +1584,12 @@ function num_(v, label, required, allowZero) {
   return n;
 }
 
+function ceilWon1000_(n) {
+  n = Number(n);
+  if (!isFinite(n) || n <= 0) return 0;
+  return Math.ceil(n / 1000) * 1000;
+}
+
 // 픽업은 거리·연료·소요시간을 비워도 된다. 값은 0으로 둔다.
 function cleanSpecs_(s, opts) {
   opts = opts || {};
@@ -1533,12 +1602,12 @@ function cleanSpecs_(s, opts) {
     var go = num_(s.goMin, '도착소요시간', false);
     var back = num_(s.backMin, '복귀소요시간', false);
     o.km = km === '' ? 0 : km;
-    o.fuel = fuel === '' ? 0 : fuel;
+    o.fuel = fuel === '' ? 0 : ceilWon1000_(fuel);
     o.goMin = go === '' ? 0 : Math.round(go);
     o.backMin = back === '' ? 0 : Math.round(back);
   } else {
     o.km = num_(s.km, '편도거리', true);
-    o.fuel = num_(s.fuel, '편도 연료비', true);
+    o.fuel = ceilWon1000_(num_(s.fuel, '편도 연료비', true));
     o.goMin = Math.round(num_(s.goMin, '도착소요시간', true, false));
     o.backMin = Math.round(num_(s.backMin, '복귀소요시간', true, false));
   }
@@ -1580,7 +1649,7 @@ function saveRoute_(req) {
     if (String(obj.type || '') === '픽업') fail_('bad', '픽업은 경로 값을 넣지 않습니다.');
     if (destinationAddress_(obj.place) !== place) fail_('bad', '장소가 바뀌어 경로 값을 넣지 않았습니다.');
     obj.km = km;
-    obj.fuel = fuel;
+    obj.fuel = ceilWon1000_(fuel);
     obj.goMin = goMin;
     obj.backMin = backMin;
     writeRow_(loc.sheet, loc.row, obj);
