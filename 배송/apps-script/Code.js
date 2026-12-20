@@ -1463,7 +1463,8 @@ function categoryOf_(hit) {
   if (key === 'shop') return '상점';
   if (val === 'museum' || key === 'tourism') return '관광';
   if (key === 'amenity') return '장소';
-  return hit.category || '';
+  var cat = String(hit.category || '').trim();
+  return /[A-Za-z]{2,}/.test(cat) ? '' : cat;
 }
 
 function roadFromPlace_(hit) {
@@ -1471,8 +1472,12 @@ function roadFromPlace_(hit) {
   if (road) return road;
   var addr = hit.address && typeof hit.address === 'object' ? hit.address : null;
   if (!addr) return String(hit.address || hit.jibunAddress || '').trim();
-  return [addr.city || addr.province || '', addr.borough || addr.county || '', addr.road || '', addr.house_number || '']
-    .filter(Boolean).join(' ');
+  return [
+    koreanPart_(addr.city || addr.province || ''),
+    koreanPart_(addr.borough || addr.county || ''),
+    koreanPart_(addr.road || ''),
+    koreanPart_(addr.house_number || '')
+  ].filter(Boolean).join(' ');
 }
 
 function koreanPart_(s) {
@@ -1663,11 +1668,13 @@ function placeHitsFromName_(query) {
     var addr = hit.address || {};
     var road = roadFromPlace_({ address: addr });
     var display = String(hit.display_name || '').replace(/, 대한민국$/, '');
+    var displayKo = display.split(',').map(function (part) { return koreanPart_(part); }).filter(Boolean).join(' ');
+    var name = String(hit.name || addr.amenity || addr.building || addr.tourism || addr.shop || '').trim();
     return {
-      name: String(hit.name || addr.amenity || addr.building || addr.tourism || addr.shop || '').trim(),
+      name: koreanPart_(name) || name,
       category: categoryOf_(hit),
-      roadAddress: road || display,
-      jibunAddress: [addr.city || addr.province || '', addr.borough || '', addr.suburb || addr.quarter || ''].filter(Boolean).join(' '),
+      roadAddress: road || displayKo,
+      jibunAddress: [koreanPart_(addr.city || addr.province || ''), koreanPart_(addr.borough || ''), koreanPart_(addr.suburb || addr.quarter || '')].filter(Boolean).join(' '),
       x: String(hit.lon || ''),
       y: String(hit.lat || ''),
       hasNumber: !!addr.house_number
@@ -1727,6 +1734,8 @@ function koreanPlaceHit_(hit) {
   if (/[A-Za-z]{2,}/.test(name) && !/[가-힣]/.test(name) && !/^(MODE|mode)\s*\d+$/i.test(name)) return null;
   hit.roadAddress = addr;
   hit.jibunAddress = isKoreanAddress_(jibun) ? jibun : addr;
+  var cat = String(hit.category || '').trim();
+  hit.category = /[A-Za-z]{2,}/.test(cat) ? '' : cat;
   return hit;
 }
 
