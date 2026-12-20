@@ -33,6 +33,21 @@ h2{font-size:16px;margin:8px 0 0}
 .quote .field{gap:0}
 .field > span{font-size:13px;color:var(--muted);line-height:1.2}
 .quote .field > span{margin:0 0 var(--label)}
+.notehead{display:flex;align-items:center;justify-content:flex-start;gap:4px;flex-wrap:nowrap;margin:0 0 4px;min-width:0}
+.notehead > span{margin:0}
+.notehint{
+  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  border:0;background:transparent;color:var(--muted);
+  padding:0;min-width:18px;min-height:18px;
+  font-size:12px;font-weight:400;line-height:1;
+}
+.notehint .mark{display:inline-block;font-size:12px;line-height:1}
+.notehint[aria-expanded="true"] .mark{transform:scaleX(-1)}
+.notehead .hint{min-width:0;font-size:11px;font-weight:400;color:var(--accent);line-height:1.25;white-space:nowrap}
+.notehead .hint[hidden]{display:none}
+@media (max-width:767px){
+  .notehead .hint{font-size:10px}
+}
 label{font-size:13px;color:var(--muted)}
 input[type=text],input[type=password],input[type=number],input[type=date],input[type=time],textarea,select{
   display:block;width:100%;max-width:100%;min-width:0;font:inherit;font-size:16px;color:var(--fg);background:var(--box);
@@ -706,6 +721,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 로우캐시 = { 종류: [], 메뉴: [], 분류줄: [] };
   var 로우불러옴 = false;
   var 견적편집 = null;
+  var 특이안내열림 = false;
 
   // 이전 견적서를 복사할 때는 복사본이 반드시 새 저장확인표를 받아야 한다.
   function 저장표만들기() {
@@ -722,7 +738,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return {
       내부번호: '', 상태: '진행중', 읽기전용: false, 이력: [],
       내용: {
-        머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 담당자연락처: '', 메모: '', 행사유형: '', 전달방식: '' },
+        머리: { 고객명: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 담당자연락처: '', 메모: '', 품목특이사항: '', 행사유형: '', 전달방식: '' },
         추가유형: [],
         품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
         자유줄: [], 아래글: '', 부가세: '10', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 전체입금: '미수', 문서이름: '견적서', 저장확인표: 저장표만들기()
@@ -749,6 +765,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return { 종류: '직접', 이름: 줄.이름 || '', 수량: '1', 단가: 줄.금액 == null ? '' : 줄.금액, 금액: 줄.금액 == null ? '' : 줄.금액 };
   }
   function 내용손질(내용) {
+    if (내용.머리) 머리열기(내용.머리);
     내용.자유줄 = (내용.자유줄 || []).map(자유줄열기);
     내용.입금 = 입금정리(내용.입금);
     내용.전체입금 = 내용.전체입금 === '입금' ? '입금' : '미수';
@@ -1570,7 +1587,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<p class="err" id="quoteErr" role="alert"></p>' +
       '<div id="quoteHead"></div>' +
       '<div class="sheethead"><h2 class="part-title">견적 줄</h2><button class="dash" id="addLineTop" type="button">+ 줄 추가</button></div>' +
-      '<div id="quoteItems"></div><div id="quotePay"></div><div id="quoteMore"></div></section>' +
+      '<div id="quoteItems"></div><div id="quotePay"></div></section>' +
       '<div class="dock"><div class="dock-actions" id="quoteActions"></div></div>';
     document.getElementById('backList').addEventListener('click', 견적목록그리기);
     견적머리그리기();
@@ -1581,7 +1598,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (위줄 && !아래줄) 위줄.hidden = true;
     로우메뉴불러오기();
     금액상자그리기();
-    견적더보기그리기();
     견적금액그리기();
     var 초안 = (!자료.읽기전용 && !선택함) ? 초안읽기(자료.내부번호) : null;
     if (초안) {
@@ -1627,7 +1643,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       카드.remove();
       견적머리그리기();
       견적품목그리기();
-      견적더보기그리기();
       금액상자그리기();
       견적금액그리기();
     });
@@ -1659,6 +1674,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (머리.담당자이름 == null) 머리.담당자이름 = '';
     if (머리.담당자연락처 == null) 머리.담당자연락처 = '';
     if (머리.전달방식 == null) 머리.전달방식 = '';
+    if (머리.품목특이사항 == null) 머리.품목특이사항 = '';
     return 머리;
   }
   function 전달방식값(머리) {
@@ -1836,6 +1852,38 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     넣기(장소줄, '행사장소', '행사장소', 'text');
     장소줄.appendChild(전달칸);
     행사.appendChild(장소줄);
+    var 특이칸 = 칸('품목·특이사항', 머리값.품목특이사항, function (값) { 머리값.품목특이사항 = 값; }, 잠금, '긴글');
+    var 특이이름 = 특이칸.querySelector('span');
+    var 특이머리 = document.createElement('span');
+    특이머리.className = 'notehead';
+    특이칸.insertBefore(특이머리, 특이이름);
+    특이머리.appendChild(특이이름);
+    var 특이단추 = document.createElement('button');
+    특이단추.type = 'button';
+    특이단추.className = 'notehint';
+    특이단추.setAttribute('aria-expanded', 특이안내열림 ? 'true' : 'false');
+    특이단추.setAttribute('aria-controls', 'noteHint');
+    var 특이표시 = document.createElement('span');
+    특이표시.className = 'mark';
+    특이표시.setAttribute('aria-hidden', 'true');
+    특이표시.textContent = '›';
+    특이단추.appendChild(특이표시);
+    특이단추.setAttribute('aria-label', '안내 문구');
+    var 특이안내 = document.createElement('span');
+    특이안내.id = 'noteHint';
+    특이안내.className = 'hint';
+    특이안내.hidden = !특이안내열림;
+    특이안내.textContent = '배송 견적과 네이버 캘린더의 내용은 동일하다';
+    특이단추.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      특이안내열림 = !특이안내열림;
+      특이안내.hidden = !특이안내열림;
+      특이단추.setAttribute('aria-expanded', 특이안내열림 ? 'true' : 'false');
+    });
+    특이머리.appendChild(특이안내);
+    특이머리.appendChild(특이단추);
+    행사.appendChild(특이칸);
     위.appendChild(행사);
     상자.appendChild(위);
   }
@@ -2580,26 +2628,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
   }
 
-  function 견적더보기그리기() {
-    var 바깥 = document.getElementById('quoteMore');
-    var 이전 = 바깥.querySelector('details');
-    var 열림 = !!(이전 && 이전.open);
-    바깥.textContent = '';
-    var 접기 = document.createElement('details');
-    접기.className = 'more';
-    접기.open = 열림;
-    var 제목 = document.createElement('summary');
-    제목.textContent = '더 보기';
-    접기.appendChild(제목);
-    var 상자 = document.createElement('div');
-    상자.className = 'inside';
-    접기.appendChild(상자);
-    바깥.appendChild(접기);
-    var 잠금 = 견적편집.읽기전용;
-    var 머리값 = 견적편집.내용.머리;
-    상자.appendChild(칸('아래 글', 견적편집.내용.아래글, function (값) { 견적편집.내용.아래글 = 값; }, 잠금, '긴글'));
-    상자.appendChild(칸('메모', 머리값.메모, function (값) { 머리값.메모 = 값; }, 잠금, '긴글'));
-  }
   function 입금줄그리기() {
     var 입금 = 입금정리(견적편집.내용.입금);
     견적편집.내용.입금 = 입금;
