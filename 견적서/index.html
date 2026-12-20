@@ -35,16 +35,7 @@ h2{font-size:16px;margin:8px 0 0}
 .quote .field > span{margin:0 0 var(--label)}
 .notehead{display:flex;align-items:center;justify-content:flex-start;gap:4px;flex-wrap:nowrap;margin:0 0 4px;min-width:0}
 .notehead > span{margin:0}
-.notehint{
-  flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
-  border:0;background:transparent;color:var(--muted);
-  padding:0;min-width:18px;min-height:18px;
-  font-size:12px;font-weight:400;line-height:1;
-}
-.notehint .mark{display:inline-block;font-size:12px;line-height:1}
-.notehint[aria-expanded="true"] .mark{transform:scaleX(-1)}
 .notehead .hint{min-width:0;font-size:11px;font-weight:400;color:var(--accent);line-height:1.25;white-space:nowrap}
-.notehead .hint[hidden]{display:none}
 @media (max-width:767px){
   .notehead .hint{font-size:10px}
 }
@@ -721,7 +712,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 로우캐시 = { 종류: [], 메뉴: [], 분류줄: [] };
   var 로우불러옴 = false;
   var 견적편집 = null;
-  var 특이안내열림 = false;
 
   // 이전 견적서를 복사할 때는 복사본이 반드시 새 저장확인표를 받아야 한다.
   function 저장표만들기() {
@@ -1858,31 +1848,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     특이머리.className = 'notehead';
     특이칸.insertBefore(특이머리, 특이이름);
     특이머리.appendChild(특이이름);
-    var 특이단추 = document.createElement('button');
-    특이단추.type = 'button';
-    특이단추.className = 'notehint';
-    특이단추.setAttribute('aria-expanded', 특이안내열림 ? 'true' : 'false');
-    특이단추.setAttribute('aria-controls', 'noteHint');
-    var 특이표시 = document.createElement('span');
-    특이표시.className = 'mark';
-    특이표시.setAttribute('aria-hidden', 'true');
-    특이표시.textContent = '›';
-    특이단추.appendChild(특이표시);
-    특이단추.setAttribute('aria-label', '안내 문구');
     var 특이안내 = document.createElement('span');
-    특이안내.id = 'noteHint';
     특이안내.className = 'hint';
-    특이안내.hidden = !특이안내열림;
     특이안내.textContent = '배송 견적과 네이버 캘린더의 내용은 동일하다';
-    특이단추.addEventListener('click', function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      특이안내열림 = !특이안내열림;
-      특이안내.hidden = !특이안내열림;
-      특이단추.setAttribute('aria-expanded', 특이안내열림 ? 'true' : 'false');
-    });
     특이머리.appendChild(특이안내);
-    특이머리.appendChild(특이단추);
     행사.appendChild(특이칸);
     위.appendChild(행사);
     상자.appendChild(위);
