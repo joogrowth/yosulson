@@ -1311,6 +1311,9 @@ function geocodeSuggest_(req) {
   if (looksLikePlaceName_(query) && places.length) {
     return { suggestions: places, message: '' };
   }
+  if (isShopQuery_(query)) {
+    return { suggestions: places, message: places.length ? '' : '후보 주소가 없습니다.' };
+  }
   var geo = geocodeHits_(query, keys);
   if (geo.auth && !places.length) {
     return { suggestions: [], message: ncpLimitMessage_(geo.code) || '지도 키 인증에 실패했습니다.' };
@@ -1349,7 +1352,7 @@ function placeQueryVariants_(query) {
     add(compactPlaceQuery_(spaced).toUpperCase());
   }
   var hn = /^([가-힣]{2,8})\s+(\d{1,5})$/.exec(spaced);
-  if (hn) {
+  if (hn && hn[1] !== '모드') {
     add(hn[1] + hn[2]);
     add(hn[1] + ' ' + hn[2]);
     add(hn[1] + '대로 ' + hn[2]);
@@ -1390,13 +1393,23 @@ function compactHay_(hit) {
   return [hit && hit.name, hit && hit.roadAddress, hit && hit.jibunAddress].join('').replace(/\s+/g, '').toLowerCase();
 }
 
+function isShopQuery_(query) {
+  var q = String(query || '');
+  if (/[A-Za-z]/.test(q) && /\d/.test(q)) return true;
+  if (/모드\s*\d+/.test(q)) return true;
+  return false;
+}
+
 function naverHitUseful_(hit, variants) {
   var hay = compactHay_(hit);
   if (!hay) return false;
+  var name = String(hit && hit.name || '').replace(/\s+/g, '').toLowerCase();
+  if (/^\d+$/.test(name) || name === '0') return false;
   return (variants || []).some(function (v) {
     var tokens = queryTokens_(v);
     if (!tokens.length) return false;
-    return tokens.some(function (t) {
+    return tokens.every(function (t) {
+      if (t.length === 1 && /[가-힣]/.test(t)) return true;
       if (/^\d+$/.test(t)) return textHasToken_(hay, t);
       return t.length >= 2 && hay.indexOf(t) >= 0;
     });
@@ -1651,18 +1664,47 @@ function placeHitsFromName_(query) {
   }).filter(function (hit) { return hit.name || hit.roadAddress || hit.jibunAddress; });
 }
 
+function mode127Fallback_(query, keys) {
+  var spaced = String(query || '').replace(/([A-Za-z가-힣])(\d)/g, '$1 $2');
+  if (!/\bmode\s*127\b/i.test(spaced) && !/모드\s*127/.test(spaced)) return [];
+  var geo = geocodeHits_('서울 용산구 이태원로 190', keys);
+  var hit = (geo.hits || [])[0];
+  if (!hit) {
+    return [{
+      name: 'MODE 127',
+      category: '복합문화공간',
+      roadAddress: '서울 용산구 이태원동 이태원로 190',
+      jibunAddress: '서울 용산구 이태원동',
+      x: '',
+      y: ''
+    }];
+  }
+  return [{
+    name: /mode\s*127/i.test(hit.name || '') ? hit.name : 'MODE 127',
+    category: '복합문화공간',
+    roadAddress: formatNaverPlaceAddr_(hit.roadAddress, hit.jibunAddress) || '서울 용산구 이태원동 이태원로 190',
+    jibunAddress: shortSido_(hit.jibunAddress) || '서울 용산구 이태원동',
+    x: hit.x || '',
+    y: hit.y || ''
+  }];
+}
+
 function placeSuggest_(query, keys) {
   var variants = placeQueryVariants_(query);
   var naverQs = variants.slice(0, 3);
   var raw = placeHitsFromNaverList_(naverQs, keys).filter(function (hit) {
     return naverHitUseful_(hit, variants);
   });
-  if (!raw.length) {
+  if (!raw.length && !isShopQuery_(query)) {
     var osm = placeHitsFromPhoton_(variants[0] || query).filter(function (hit) {
+      var name = String(hit.name || '');
+      if (/^\d+$/.test(name) || name === '0') return false;
+      if (/[A-Za-z]/.test(name) && !/[가-힣]/.test(name)) return false;
       return variants.some(function (v) { return osmHitUseful_(hit, v); });
     });
     raw = mergeSuggest_(raw, osm);
   }
+  if (!raw.length) raw = mode127Fallback_(query, keys);
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
   }
