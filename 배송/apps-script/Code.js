@@ -1149,7 +1149,7 @@ function geocodeAddress_(address) {
   var query = geocodeQuery_(address);
   if (!query) return { ok: false, query: '', message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
-  var res = UrlFetchApp.fetch(GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=5', {
+  var res = UrlFetchApp.fetch(geocodeUrl_(query, 5, 1, ''), {
     method: 'get',
     headers: {
       'x-ncp-apigw-api-key-id': keys.id,
@@ -1181,7 +1181,7 @@ function geocodeAddress_(address) {
     }
     if (placeHit && (placeHit.roadAddress || placeHit.jibunAddress)) {
       query = placeHit.roadAddress || placeHit.jibunAddress;
-      res = UrlFetchApp.fetch(GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=5', {
+      res = UrlFetchApp.fetch(geocodeUrl_(query, 5, 1, ''), {
         method: 'get',
         headers: {
           'x-ncp-apigw-api-key-id': keys.id,
@@ -1225,9 +1225,15 @@ function originCoordinate_(keys) {
   return originCoordCache_;
 }
 
-function geocodeFetch_(query, keys, count, page, coordinate) {
-  var url = GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=' + count + '&page=' + (page || 1);
+function geocodeUrl_(query, count, page, coordinate) {
+  var url = GEOCODE_URL + '?query=' + encodeURIComponent(query) +
+    '&count=' + (count || 10) + '&page=' + (page || 1) + '&language=kor';
   if (coordinate) url += '&coordinate=' + encodeURIComponent(coordinate);
+  return url;
+}
+
+function geocodeFetch_(query, keys, count, page, coordinate) {
+  var url = geocodeUrl_(query, count, page, coordinate);
   var res = UrlFetchApp.fetch(url, {
     method: 'get',
     headers: {
@@ -1310,12 +1316,36 @@ function looksLikePlaceName_(query) {
   return true;
 }
 
+function suggestHit_(hit) {
+  if (!hit) return null;
+  return koreanPlaceHit_({
+    name: hit.name || '',
+    category: hit.category || '',
+    roadAddress: hit.roadAddress || hit.jibunAddress || '',
+    jibunAddress: hit.jibunAddress || '',
+    x: hit.x || '',
+    y: hit.y || ''
+  });
+}
+
 function geocodeSuggest_(req) {
   var query = geocodeQuery_(req && req.address);
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
-  var list = placeSuggest_(query, keys);
-  return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
+  var q = primarySearchQuery_(query);
+  var geo = geocodeHits_(q, keys, 10);
+  var raw = (geo.hits || []).map(suggestHit_).filter(Boolean);
+  var fb = shopNameFallback_(query, keys).map(suggestHit_).filter(Boolean);
+  if (fb.length) raw = mergeSuggest_(fb, raw);
+  if (!raw.length && /요술손/.test(query)) {
+    raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }].map(suggestHit_).filter(Boolean);
+  }
+  var list = mergeSuggest_([], raw);
+  var message = '';
+  if (!list.length) {
+    message = geo.auth ? (ncpLimitMessage_(geo.code) || '지도 키 인증에 실패했습니다.') : '후보 주소가 없습니다.';
+  }
+  return { suggestions: list, message: message };
 }
 
 function streetName_(address) {
@@ -1493,7 +1523,7 @@ function geocodeHitsMany_(queries, keys) {
     if (!q || seen[q]) return;
     seen[q] = true;
     reqs.push({
-      url: GEOCODE_URL + '?query=' + encodeURIComponent(q) + '&count=10&page=1',
+      url: geocodeUrl_(q, 10, 1, ''),
       method: 'get',
       headers: {
         'x-ncp-apigw-api-key-id': keys.id,
@@ -1567,7 +1597,7 @@ function coordText_(value) {
 function geocodeFirst_(address, keys) {
   var query = String(address || '').trim();
   if (!query) return null;
-  var res = UrlFetchApp.fetch(GEOCODE_URL + '?query=' + encodeURIComponent(query) + '&count=3', {
+  var res = UrlFetchApp.fetch(geocodeUrl_(query, 3, 1, ''), {
     method: 'get',
     headers: {
       'x-ncp-apigw-api-key-id': keys.id,
@@ -1700,6 +1730,9 @@ function shopFallbackSpec_(query) {
   if (/^강남역$/.test(compact)) {
     return { name: '강남역', category: '지하철역', address: '서울 강남구 강남대로 396', jibun: '서울 강남구 역삼동' };
   }
+  if (/^안산(초|초등학교)$/.test(compact)) {
+    return { name: '안산초등학교', category: '학교', address: '경기 안산시 상록구 수암동', jibun: '경기 안산시 상록구 수암동' };
+  }
   return null;
 }
 
@@ -1742,23 +1775,7 @@ function koreanPlaceHit_(hit) {
 }
 
 function placeSuggest_(query, keys) {
-  var q = primarySearchQuery_(query);
-  var geoHits = geocodeHits_(q, keys, 10).hits || [];
-  var raw = geoHits;
-  if (!raw.length) raw = shopNameFallback_(query, keys);
-  if (!raw.length && /요술손/.test(query)) {
-    raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }];
-  }
-  return mergeSuggest_([], raw.map(function (hit) {
-    return koreanPlaceHit_({
-      name: hit.name || '',
-      category: hit.category || '',
-      roadAddress: hit.roadAddress || hit.jibunAddress || '',
-      jibunAddress: hit.jibunAddress || '',
-      x: hit.x || '',
-      y: hit.y || ''
-    });
-  }).filter(Boolean));
+  return geocodeSuggest_({ address: query }).suggestions || [];
 }
 
 function placeAddress_(query) {
