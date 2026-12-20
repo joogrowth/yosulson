@@ -108,7 +108,7 @@ var 머리글 = 입력글.slice(머리시작, 머리끝);
 확인(머리글.indexOf('matchMedia') < 0 && 머리글.indexOf("상자.querySelector('details.fold')") < 머리글.indexOf("상자.textContent = ''") && 머리글.indexOf('행사.open = 열림') >= 0 && 입력글.indexOf('.fold.desk[open] > summary{display:none}') >= 0 && 입력글.indexOf('.typepeople{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,0.8fr) auto;column-gap:12px;row-gap:18px') >= 0, '행사정보는 펼친 채로 시작하고 접으면 다시 그려도 유지된다');
 확인(머리글.indexOf("넣기(이름줄, '고객명'") < 머리글.indexOf("textContent = '케이터링 종류'") && 머리글.indexOf("textContent = '케이터링 종류'") < 머리글.indexOf("날짜줄.className = 'when4'") && 머리글.indexOf("날짜줄.className = 'when4'") < 머리글.indexOf("장소줄.className = 'placeway'") && 머리글.indexOf("넣기(장소줄, '행사장소'") < 머리글.indexOf("장소줄.appendChild(전달칸)") && 머리글.indexOf("행사.appendChild(전달칸)") < 0 && 입력글.indexOf('.placeway{display:grid;grid-template-columns:minmax(0,1fr) 5.75rem') >= 0, '합친 카드는 고객 칸, 종류와 인원, 날짜 다음 줄에 행사장소와 전달 방식을 두고 전달 방식 칸은 두 글자 너비다');
 확인(머리글.indexOf('머리값.고객명') < 0, '접힌 줄에는 고객 이름을 넣지 않는다');
-확인(입력글.indexOf('상담 메모') < 0 && 입력글.indexOf("칸('메모', 머리값.메모") >= 0, '상담 메모 카드는 없고 더 보기의 메모 칸이 머리 메모를 쓴다');
+확인(입력글.indexOf('상담 메모') < 0 && 입력글.indexOf("칸('메모', 머리값.메모") < 0 && 입력글.indexOf("칸('아래 글'") < 0 && 입력글.indexOf("칸('품목·특이사항', 머리값.품목특이사항") >= 0 && 입력글.indexOf("textContent = '더 보기'") < 0, '아래 글과 메모 칸은 없고 행사정보에 품목·특이사항 칸만 있다');
 var 요약시작 = 입력글.indexOf('function 행사요약');
 var 요약끝 = 입력글.indexOf('function 접힌제목', 요약시작);
 var 행사요약 = new Function('function 입력값(종류, 값){ return 값 || ""; } function 요일글(){ return "금"; } function 시간글(값){ return 값 || ""; }\n' + 입력글.slice(요약시작, 요약끝) + '\nreturn 행사요약;')();
