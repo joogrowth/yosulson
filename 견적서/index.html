@@ -2941,7 +2941,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '견적서 삭제' || 글 === '지시서 삭제' || 글 === '견적서와 지시서 삭제')) {
+      if (저장중 && (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '견적서 삭제' || 글 === '지시서 삭제' || 글 === '견적서와 지시서 삭제' || 글 === '배송 견적 문의')) {
         버튼.disabled = true;
         if (글 === '미입금 저장' || 글 === '입금완료 저장' || 글 === '저장') 버튼.textContent = '저장 중';
       }
@@ -2949,6 +2949,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       동작.appendChild(버튼);
     }
     단추('견적서 보기', 'btn sub', 견적서창열기);
+    단추('배송 견적 문의', 'btn sub', 배송문의보내기);
     if (!견적편집.읽기전용) {
       if (견적편집.상태 === '최종확정') {
         단추('저장', 'btn', function () { 견적저장('최종확정', true); });
@@ -3805,6 +3806,44 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     화면안붙이기(글);
     var 곳 = document.getElementById('quoteErr');
     if (곳) 곳.textContent = 문구;
+  }
+  function 배송문의보내기() {
+    if (저장중) return;
+    var 상태 = 견적편집.상태 === '최종확정' ? '최종확정' : '진행중';
+    var 다음 = 견적편집.읽기전용
+      ? Promise.resolve({ 내부번호: 견적편집.내부번호 })
+      : 견적저장(상태, false);
+    다음.then(function (저장) {
+      if (!저장 || 저장.실패) return;
+      var 번호 = 저장.내부번호 || 견적편집.내부번호;
+      if (!번호) {
+        저장막힘알림('견적서를 먼저 저장해 주세요.');
+        return;
+      }
+      if (저장.배송문의실패) {
+        저장막힘알림('배송견적 견적문의를 만들지 못했습니다.');
+        return;
+      }
+      if (저장.배송문의번호) {
+        저장알림문구('배송견적 견적문의로 등록했습니다 · ' + 저장.배송문의번호);
+        return;
+      }
+      return 요청('견적 배송문의', { 내부번호: 번호 }).then(function (res) {
+        저장알림문구('배송견적 견적문의로 등록했습니다 · ' + (res.배송문의번호 || ''));
+      });
+    }).catch(function (e2) {
+      if (세션풀림(e2)) return;
+      저장막힘알림((e2 && e2.message) || '배송견적 견적문의를 만들지 못했습니다.');
+    });
+  }
+  function 저장알림문구(문구) {
+    var 있던 = document.getElementById('savedNote');
+    if (있던) 있던.remove();
+    var 글 = document.createElement('p');
+    글.id = 'savedNote';
+    글.textContent = 문구;
+    화면안붙이기(글);
+    setTimeout(function () { if (글.parentNode) 글.remove(); }, 3000);
   }
   function 견적저장(상태, 확정동작) {
     if (저장중) return Promise.resolve({ 실패: true, message: '저장 중' });

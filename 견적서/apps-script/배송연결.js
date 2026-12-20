@@ -103,7 +103,7 @@ var 배송연결 = (function () {
       place: 글(머리.행사장소).trim(),
       contactName: 글(머리.담당자이름).trim(),
       phone: 글(머리.연락처).trim() || 글(머리.담당자연락처).trim(),
-      notes: ''
+      notes: 글(머리.품목특이사항)
     };
   }
 
