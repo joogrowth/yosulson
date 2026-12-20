@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<!-- place-ko-only-20261221 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>배송견적</title>
@@ -600,21 +601,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (i < 0) return esc(text);
     return esc(text.slice(0, i)) + '<u>' + esc(text.slice(i, i + query.length)) + '</u>' + esc(text.slice(i + query.length));
   }
-  function koreanPart(s) {
-    s = String(s || '').trim();
-    if (!s || /[A-Za-z]{2,}/.test(s)) return '';
-    return s;
-  }
-  function isKoreanAddress(s) {
-    s = String(s || '').trim();
-    return /[가-힣]/.test(s) && !/[A-Za-z]{2,}/.test(s);
+  function koreanAddressOnly(s) {
+    s = String(s || '').replace(/[A-Za-z][A-Za-z0-9\-'.]*/g, ' ').replace(/\s+/g, ' ').trim();
+    return /[가-힣]/.test(s) ? s : '';
   }
   function koreanPlaceHit(hit) {
     if (!hit) return null;
-    var road = String(hit.roadAddress || '').trim();
-    var jibun = String(hit.jibunAddress || '').trim();
+    var road = koreanAddressOnly(hit.roadAddress);
+    var jibun = koreanAddressOnly(hit.jibunAddress);
     var name = String(hit.name || '').trim();
-    var addr = isKoreanAddress(road) ? road : (isKoreanAddress(jibun) ? jibun : '');
+    var addr = road || jibun;
     if (!addr) return null;
     if (/[A-Za-z]{2,}/.test(name) && !/[가-힣]/.test(name) && !/^(MODE|mode)\s*\d+$/i.test(name)) return null;
     var cat = String(hit.category || '').trim();
@@ -622,7 +618,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       name: name,
       category: /[A-Za-z]{2,}/.test(cat) ? '' : cat,
       roadAddress: addr,
-      jibunAddress: isKoreanAddress(jibun) ? jibun : addr,
+      jibunAddress: jibun || addr,
       x: hit.x || '',
       y: hit.y || ''
     };
@@ -658,124 +654,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       btn.addEventListener('click', choose);
     });
   }
-  function mergePlaceHits(a, b) {
-    var seen = {};
-    var out = [];
-    (a || []).concat(b || []).forEach(function (hit) {
-      var key = [hit.name || '', hit.roadAddress || '', hit.jibunAddress || ''].join('|');
-      if (!key.replace(/\|/g, '') || seen[key]) return;
-      seen[key] = true;
-      out.push(hit);
-    });
-    return out;
-  }
-  function compactPlaceQuery(query) {
-    return String(query || '').replace(/\s+/g, '');
-  }
-  function placeQueryVariants(query) {
-    var q = String(query || '').trim().replace(/\s+/g, ' ')
-      .replace(/\s*(가서|있는|쪽에|근처)\s*/g, ' ').replace(/\s+/g, ' ').trim();
-    var out = [];
-    function add(v) {
-      v = String(v || '').trim().replace(/\s+/g, ' ');
-      if (!v) return;
-      var k = v.toLowerCase();
-      if (out.some(function (x) { return x.toLowerCase() === k; })) return;
-      out.push(v);
-    }
-    add(q);
-    add(compactPlaceQuery(q));
-    var spaced = q.replace(/([A-Za-z가-힣])(\d)/g, '$1 $2').replace(/(\d)([A-Za-z가-힣])/g, '$1 $2');
-    add(spaced);
-    add(compactPlaceQuery(spaced));
-    if (/[A-Za-z]/.test(spaced)) {
-      add(spaced.toUpperCase());
-      add(compactPlaceQuery(spaced).toUpperCase());
-    }
-    var hn = /^([가-힣]{2,8})\s+(\d{1,5})$/.exec(spaced);
-    if (hn && hn[1] !== '모드') {
-      add(hn[1] + hn[2]);
-      add(hn[1] + ' ' + hn[2]);
-      add(hn[1] + '대로 ' + hn[2]);
-      add(hn[1] + '로 ' + hn[2]);
-    }
-    var region = /^(이태원|한남|강남|서초|홍대|명동|서울|영동|일산|행신|고양|용산)\s+/;
-    if (region.test(spaced)) {
-      var rest = spaced.replace(region, '');
-      if (rest && !/^\d+$/.test(rest)) add(rest);
-    }
-    var mode = /\bmode\s*(\d+)\b/i.exec(q) || /\bmode\s*(\d+)\b/i.exec(spaced);
-    if (mode) {
-      add('MODE ' + mode[1]);
-      add('모드 ' + mode[1]);
-      add('모드' + mode[1]);
-      if (mode[1] === '117') {
-        add('MODE 127');
-        add('모드 127');
-      }
-    }
-    if (/고진모/.test(q)) {
-      add(q.replace(/고진모/g, '거진'));
-      add(q.replace(/고진모/g, '거진읍'));
-    }
-    return out.slice(0, 8);
-  }
-  function queryTokens(query) {
-    var s = String(query || '').toLowerCase().replace(/([a-z가-힣])(\d)/g, '$1 $2').replace(/(\d)([a-z가-힣])/g, '$1 $2');
-    return s.split(/[^0-9a-z가-힣]+/).filter(function (t) { return t.length; });
-  }
-  function textHasToken(text, token) {
-    text = String(text || '').toLowerCase();
-    token = String(token || '').toLowerCase();
-    if (!token) return true;
-    if (/^\d+$/.test(token)) return new RegExp('(?:^|\\D)' + token + '(?:\\D|$)').test(text);
-    return text.indexOf(token) >= 0;
-  }
-  function osmHitUseful(hit, query) {
-    var name = String(hit && hit.name || '').replace(/\s+/g, '').toLowerCase();
-    if (!name) return false;
-    var compactQ = compactPlaceQuery(query).toLowerCase();
-    if (compactQ && name.indexOf(compactQ) >= 0) return true;
-    var tokens = queryTokens(query);
-    var nameTokens = tokens.filter(function (t) { return !/^\d+$/.test(t) && t.length >= 2; });
-    var numTokens = tokens.filter(function (t) { return /^\d+$/.test(t); });
-    if (nameTokens.length && !nameTokens.every(function (t) { return name.indexOf(t) >= 0; })) return false;
-    if (numTokens.length && !numTokens.every(function (t) { return textHasToken(name, t); })) return false;
-    return nameTokens.length > 0 || numTokens.length > 0;
-  }
-  function browserPlaceSuggest(query) {
-    if (/[A-Za-z]/.test(query) && /\d/.test(query)) return Promise.resolve([]);
-    if (/모드\s*\d+/.test(query) || /^mode/i.test(String(query || '').trim())) return Promise.resolve([]);
-    if (/^[가-힣]{2,8}\s*\d{1,5}$/.test(String(query || '').replace(/\s+/g, ' ').trim())) return Promise.resolve([]);
-    var variants = placeQueryVariants(query).slice(0, 4);
-    return Promise.all(variants.map(function (v) {
-      var url = 'https://photon.komoot.io/api/?q=' + encodeURIComponent(v) + '&limit=10&lat=37.56&lon=126.98';
-      return fetch(url, { headers: { Accept: 'application/json' } }).then(function (r) {
-        if (!r.ok) return [];
-        return r.json();
-      }).then(function (body) {
-        return (body.features || []).map(function (feat) {
-          var props = feat.properties || {};
-          if (String(props.countrycode || '').toUpperCase() && String(props.countrycode || '').toUpperCase() !== 'KR') return null;
-          var loc = feat.geometry && feat.geometry.coordinates || [];
-          return {
-            name: koreanPart(props.name) || String(props.name || '').trim(),
-            category: props.osm_value === 'school' ? '학교' : (props.osm_key === 'amenity' ? '장소' : ''),
-            roadAddress: [koreanPart(props.city), koreanPart(props.district), koreanPart(props.street), koreanPart(props.housenumber)].filter(Boolean).join(' '),
-            jibunAddress: [koreanPart(props.city), koreanPart(props.district)].filter(Boolean).join(' '),
-            x: loc[0] != null ? String(loc[0]) : '',
-            y: loc[1] != null ? String(loc[1]) : ''
-          };
-        }).filter(function (hit) {
-          if (!hit || !hit.name || /^\d+$/.test(hit.name) || hit.name === '0') return false;
-          if (!koreanPlaceHit(hit)) return false;
-          return variants.some(function (qv) { return osmHitUseful(hit, qv); });
-        });
-      }).catch(function () { return []; });
-    })).then(function (lists) {
-      return lists.reduce(function (a, b) { return mergePlaceHits(a, b); }, []);
-    });
-  }
   function bindPlaceSuggest() {
     var input = $('#place');
     if (!input) return;
@@ -800,34 +678,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       timer = setTimeout(function () {
         var mine = (S.suggestSeq || 0) + 1;
         S.suggestSeq = mine;
-        var shown = [];
-        var shopQuery = (/[A-Za-z]/.test(address) && /\d/.test(address)) ||
-          /모드\s*\d+/.test(address) || /^mode/i.test(address) ||
-          /^[가-힣]{2,8}\s*\d{1,5}$/.test(address);
-        var pending = shopQuery ? 1 : 2;
-        function paint(list, message, done) {
+        function paint(list, message) {
           if (mine !== S.suggestSeq) return;
           if (S.placeConfirmed && destinationAddress(input.value) === S.placeConfirmed) return;
-          shown = mergePlaceHits(shown, list);
-          if (done) pending -= 1;
-          if (shown.length) {
-            drawPlaceSuggest(shown, '');
-            return;
-          }
-          if (pending > 0) {
-            if (box) box.innerHTML = '';
-            if (note) note.textContent = '';
-            return;
-          }
-          drawPlaceSuggest([], message || '후보 주소가 없습니다.');
-        }
-        if (!shopQuery) {
-          browserPlaceSuggest(address).then(function (list) { paint(list, '', true); });
+          drawPlaceSuggest(list || [], message || '');
         }
         api('geocodeSuggest', { address: address }).then(function (res) {
-          paint(res.suggestions || [], res.message || '', true);
+          paint(res.suggestions || [], res.message || '');
         }).catch(function (e) {
-          paint([], e.message || '후보 주소를 불러오지 못했습니다.', true);
+          paint([], e.message || '후보 주소를 불러오지 못했습니다.');
         });
       }, 300);
     }
@@ -1048,7 +907,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return item.roadAddress || item.jibunAddress || item.name || '';
   }
   function suggestFill(item) {
-    var addr = String(item && (item.roadAddress || item.jibunAddress) || '').trim();
+    var addr = koreanAddressOnly(item && (item.roadAddress || item.jibunAddress) || '');
     var name = String(item && item.name || '').trim();
     if (name && addr && addr.indexOf(name) < 0) return addr + ' ' + name;
     return addr || name;
