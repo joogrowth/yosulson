@@ -1259,10 +1259,13 @@ function elementLongName_(hit, typeName) {
 
 function mapGeocodeHit_(hit) {
   var building = elementLongName_(hit, 'BUILDING_NAME');
+  if (building && /[A-Za-z]{2,}/.test(building) && !/[가-힣]/.test(building)) building = '';
   var road = String(hit.roadAddress || '');
   var jibun = String(hit.jibunAddress || '');
+  var name = building || streetName_(road || jibun);
+  if (/^\d+(?:-\d+)?$/.test(name)) name = streetName_(road || jibun);
   return {
-    name: building || streetName_(road || jibun),
+    name: name,
     category: building ? '건물' : (/\d/.test(road) ? '주소' : '도로명칭'),
     roadAddress: road,
     jibunAddress: jibun,
@@ -1308,23 +1311,23 @@ function geocodeSuggest_(req) {
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
   var places = placeSuggest_(query, keys);
-  if (looksLikePlaceName_(query) && places.length) {
-    return { suggestions: places, message: '' };
-  }
-  if (isShopQuery_(query)) {
+  if (looksLikePlaceName_(query) || isShopQuery_(query)) {
     return { suggestions: places, message: places.length ? '' : '후보 주소가 없습니다.' };
   }
   var geo = geocodeHits_(query, keys);
   if (geo.auth && !places.length) {
     return { suggestions: [], message: ncpLimitMessage_(geo.code) || '지도 키 인증에 실패했습니다.' };
   }
-  var list = looksLikePlaceName_(query) ? mergeSuggest_(places, geo.hits) : mergeSuggest_(geo.hits, places);
+  var list = mergeSuggest_(geo.hits, places);
   list = (list || []).map(koreanPlaceHit_).filter(Boolean);
   return { suggestions: list, message: list.length ? '' : '후보 주소가 없습니다.' };
 }
 
 function streetName_(address) {
-  var parts = String(address || '').trim().split(/\s+/);
+  var s = String(address || '').trim();
+  var m = s.match(/([가-힣0-9]+번길(?:\s*\d+(?:-\d+)?)?)/) || s.match(/([가-힣0-9]+(?:로|길)(?:\s*\d+(?:-\d+)?)?)/);
+  if (m) return m[1].replace(/\s+/g, ' ').trim();
+  var parts = s.split(/\s+/).filter(function (p) { return /[가-힣]/.test(p); });
   return parts.length ? parts[parts.length - 1] : '';
 }
 
@@ -1609,22 +1612,27 @@ function shopNameFallback_(query, keys) {
 }
 
 function koreanAddressOnly_(s) {
-  s = String(s || '').replace(/[A-Za-z][A-Za-z0-9\-'.]*/g, ' ').replace(/\s+/g, ' ').trim();
-  return /[가-힣]/.test(s) ? s : '';
+  var out = String(s || '').trim().split(/\s+/).filter(function (tok) {
+    if (!tok) return false;
+    if (/[가-힣]/.test(tok)) return true;
+    return /^\d+(?:-\d+)?$/.test(tok);
+  }).join(' ');
+  return /[가-힣]/.test(out) ? out : '';
 }
 
 function koreanPlaceHit_(hit) {
   if (!hit) return null;
   var road = koreanAddressOnly_(hit.roadAddress);
   var jibun = koreanAddressOnly_(hit.jibunAddress);
-  var name = String(hit.name || '').trim();
+  var name = String(hit.name || '').replace(/<[^>]+>/g, '').trim();
   var addr = road || jibun;
   if (!addr) return null;
-  if (/[A-Za-z]{2,}/.test(name) && !/[가-힣]/.test(name) && !/^(MODE|mode)\s*\d+$/i.test(name)) return null;
+  var cat = String(hit.category || '').trim();
+  if (/[A-Za-z]{2,}/.test(cat) && !/[가-힣]/.test(cat)) cat = '';
+  hit.name = name;
   hit.roadAddress = addr;
   hit.jibunAddress = jibun || addr;
-  var cat = String(hit.category || '').trim();
-  hit.category = /[A-Za-z]{2,}/.test(cat) ? '' : cat;
+  hit.category = cat;
   return hit;
 }
 
