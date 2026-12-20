@@ -460,8 +460,17 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<span class="lbl">도착지</span><div id="destRead">' + esc(r.destination || '장소가 비어 있습니다') + '</div>' +
       '<div class="muted" id="coordRead">좌표는 아직 없습니다.</div>' +
       '<button class="btn sub" id="geocodeBtn" type="button">좌표로 바꾸기</button>' +
+      '<div class="field"><span class="lbl">출발 시각</span>' + timeInputHTML('quoteDepart', '', '출발 시각') + '</div>' +
+      '<div class="field"><span class="lbl">복귀 출발 시각</span>' + timeInputHTML('quoteBackDepart', '', '복귀 출발 시각') + '</div>' +
       '<button class="btn" id="routeQuoteBtn" type="button">왕복 배송비 계산</button>' +
       '<pre class="msg" id="routeQuoteResult">왕복 경로와 배송비가 여기에 나옵니다.</pre></div>';
+  }
+  function addMinutes(hm, min) {
+    var m = /^(\d{1,2}):(\d{2})$/.exec(hm || '');
+    if (!m) return '';
+    var total = Number(m[1]) * 60 + Number(m[2]) + Number(min || 0);
+    total = ((total % 1440) + 1440) % 1440;
+    return pad2(Math.floor(total / 60)) + ':' + pad2(total % 60);
   }
   function coordText(label, hit) {
     if (!hit) return label + ': 좌표 없음';
@@ -545,12 +554,29 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       return;
     }
     var fee = res.fee || {};
+    var depart = readTime('quoteDepart');
+    var backDepart = readTime('quoteBackDepart');
+    var arriveEta = depart ? addMinutes(depart, res.go.min) : '';
+    if (!backDepart && arriveEta) {
+      backDepart = arriveEta;
+      var bh = $('#quoteBackDepart_h'), bm = $('#quoteBackDepart_m');
+      if (bh && bm) {
+        bh.value = arriveEta.slice(0, 2);
+        bm.value = arriveEta.slice(3, 5);
+      }
+    }
+    var backEta = backDepart ? addMinutes(backDepart, res.back.min) : '';
     el.textContent = [
+      '출발 시각: ' + (depart || '미입력'),
+      '도착 예상: ' + (arriveEta || '출발 시각을 넣어 주세요'),
       '가는 길: ' + res.go.km + 'km, ' + res.go.min + '분',
+      '복귀 출발 시각: ' + (backDepart || '미입력'),
+      '복귀 도착 예상: ' + (backEta || '복귀 출발 시각을 넣어 주세요'),
       '오는 길: ' + res.back.km + 'km, ' + res.back.min + '분',
       '왕복 거리: ' + fee.roundKm + 'km',
       '왕복 시간: ' + fee.totalMin + '분',
       '시급 13,000원 배송비: ' + money(fee.total) + '원',
+      '경로 소요 시간은 조회 시점의 디렉션 5 결과입니다. 미래 출발 시각을 지정하는 칸은 이 API에 없습니다.',
       res.demo ? '미리보기 결과입니다. 실제 지도 결과가 아닙니다.' : '실제 지도 결과입니다.'
     ].join('\n');
   }
@@ -570,7 +596,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     btn.addEventListener('click', function () {
       var place = $('#place') ? $('#place').value : '';
       busy(btn, true, '계산 중…');
-      api('routeQuote', { place: place }).then(function (res) {
+      api('routeQuote', { place: place, depart: readTime('quoteDepart'), backDepart: readTime('quoteBackDepart') }).then(function (res) {
         showRouteQuote(res);
         fillSpecsFromRoute(res);
         S.routeQuote = res;
