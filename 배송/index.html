@@ -469,6 +469,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!el) return;
     el.textContent = coordText('출발지 좌표', res && res.origin) + ' / ' + coordText('도착지 좌표', res && res.destination);
   }
+  function canStartDirections() {
+    return false;
+  }
   function bindGeocode() {
     var btn = $('#geocodeBtn');
     if (!btn) return;
@@ -480,7 +483,44 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         S.coords = { origin: res.origin, destination: res.destination };
         S.coordsPlace = destinationAddress(place);
       }).catch(function (e) {
+        S.coords = null;
         showCoords({ destination: { ok: false, message: e.message || '좌표로 바꾸지 못했습니다' } });
+      }).then(function () { busy(btn, false); });
+    });
+  }
+  function geocodeTestHTML() {
+    return '<div class="card" id="geocodeTest"><h2>지오코딩 시험</h2>' +
+      '<p class="muted">주소를 직접 넣고 변환을 실행한 뒤, 나온 좌표를 화면에서 확인합니다. 디렉션 5는 아직 없습니다.</p>' +
+      '<div class="field"><label for="geoTestAddr">시험 주소</label><textarea id="geoTestAddr" rows="2" placeholder="예: 경기도 고양시 덕양구 중앙로 472번길 65"></textarea></div>' +
+      '<button class="btn" id="geoTestBtn" type="button">변환 실행</button>' +
+      '<pre class="msg" id="geoTestResult">결과가 여기에 나옵니다.</pre></div>';
+  }
+  function showGeocodeTest(hit) {
+    var el = $('#geoTestResult');
+    if (!el) return;
+    if (!hit || !hit.ok) {
+      el.textContent = (hit && hit.message) || '좌표로 바꾸지 못했습니다.';
+      return;
+    }
+    el.textContent = [
+      '입력: ' + (hit.query || ''),
+      '도로명: ' + (hit.roadAddress || ''),
+      '지번: ' + (hit.jibunAddress || ''),
+      '경도 x: ' + hit.x,
+      '위도 y: ' + hit.y,
+      hit.demo ? '미리보기 결과입니다. 실제 지도 좌표가 아닙니다.' : '실제 지도 결과입니다.'
+    ].join('\n');
+  }
+  function bindGeocodeTest() {
+    var btn = $('#geoTestBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var address = $('#geoTestAddr') ? $('#geoTestAddr').value : '';
+      busy(btn, true, '변환 중…');
+      api('geocode', { address: address }).then(function (res) {
+        showGeocodeTest(res.result);
+      }).catch(function (e) {
+        showGeocodeTest({ ok: false, message: e.message || '좌표로 바꾸지 못했습니다.' });
       }).then(function () { busy(btn, false); });
     });
   }
@@ -489,8 +529,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!el) return routeAddresses(place);
     var r = routeAddresses(place);
     el.textContent = r.destination || '장소가 비어 있습니다';
-    var coord = $('#coordRead');
-    if (coord && S.coordsPlace !== r.destination) coord.textContent = '좌표는 아직 없습니다.';
+    if (S.coordsPlace !== r.destination) {
+      var coord = $('#coordRead');
+      if (coord) coord.textContent = '좌표는 아직 없습니다.';
+      S.coords = null;
+    }
     return r;
   }
   function calcPayload(c) {
@@ -768,6 +811,13 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       return out;
     }
     if (b.action === 'geocode') {
+      if (Object.prototype.hasOwnProperty.call(b, 'address')) {
+        var testAddr = destinationAddress(b.address);
+        out.result = testAddr
+          ? { ok: true, query: testAddr, roadAddress: testAddr, jibunAddress: '', x: '126.9000000', y: '37.5000000', totalCount: 1, demo: true }
+          : { ok: false, query: '', message: '주소가 비어 있습니다.' };
+        return out;
+      }
       var dest = destinationAddress(b.place);
       out.origin = { ok: true, query: ORIGIN_ADDRESS, roadAddress: ORIGIN_ADDRESS, x: '126.0000000', y: '37.0000000', totalCount: 1, demo: true };
       out.destination = dest
@@ -1014,9 +1064,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="chips" id="chips"></div>' +
       '<div class="btns"><button class="btn" id="newDraft" type="button">+ 견적문의</button>' +
       '<button class="btn sub" id="reload" type="button">새로고침</button></div>' +
+      geocodeTestHTML() +
       '<div class="card"><input id="q" type="search" placeholder="이름 또는 전화번호로 검색" autocomplete="off" value="' + esc(S.q) + '">' +
       '<div class="list" id="list"></div><nav class="pages" id="pages" aria-label="견적 목록 페이지"></nav></div>');
     bindTop();
+    bindGeocodeTest();
     $('#newDraft').addEventListener('click', function () { viewDraft(null); });
     $('#reload').addEventListener('click', function () {
       var b = $('#reload'); busy(b, true, '불러오는 중…');
@@ -1663,7 +1715,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
 
   /* ───────── 시작 ───────── */
-  window.__BS = { calc: calc, finalText: finalText, draftText: draftText, fmtHM: fmtHM, dateLabel: dateLabel, money: money, routeAddresses: routeAddresses, destinationAddress: destinationAddress };
+  window.__BS = { calc: calc, finalText: finalText, draftText: draftText, fmtHM: fmtHM, dateLabel: dateLabel, money: money, routeAddresses: routeAddresses, destinationAddress: destinationAddress, canStartDirections: canStartDirections };
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && S.token && S.view === 'list') {

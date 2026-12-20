@@ -1172,6 +1172,9 @@ function geocodeAddress_(address) {
 }
 
 function geocodeRoute_(req) {
+  if (req && Object.prototype.hasOwnProperty.call(req, 'address')) {
+    return { result: geocodeAddress_(req.address) };
+  }
   var destination = destinationAddress_(req && req.place);
   return {
     origin: geocodeAddress_(ORIGIN_ADDRESS),
