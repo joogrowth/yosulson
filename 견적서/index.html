@@ -3868,6 +3868,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호 || res.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 지시서번호: 연.지시서번호 || '', 내용: 연.내용 || 견적편집.내용 }, true);
         if (확정동작) 확정알림(res);
         else 저장알림(res.견적번호 || 연.견적번호);
+        if (res.배송문의실패) 저장막힘알림('견적서는 저장했습니다. 배송견적 견적문의는 만들지 못했습니다.');
         return res;
       });
     }).catch(function (e2) {

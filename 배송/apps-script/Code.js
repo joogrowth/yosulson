@@ -17,6 +17,7 @@
  *   견적문의·견적의뢰·견적완료의 네이버 버튼은 대표님·팀장님 모두 누른다. 대표님은 네이버에 로그인하지 않는다.
  *   일정은 요술손일정(26년)에만 넣는다. 캘린더 번호는 스크립트 속성 NAVER_CALENDAR_ID. 없거나 내 캘린더 값이면 넣지 않는다.
  *   관리자 비밀번호를 잊었을 때: 프로젝트 설정 > 스크립트 속성에서 ADMIN_HASH, ADMIN_SALT 를 지우면 등록 화면이 다시 나온다.
+ *   견적서 연결: 배송_견적서연결비밀, 배송_견적서웹앱. 값은 스크립트 속성에만 둔다.
  *
  * 시트 구조
  *   연도 탭 '2026', '2027' …  한 탭에 그 해에 받은 주문 전부 (1행 묶음 이름, 2행 칸 이름, 3행부터 데이터)
@@ -76,12 +77,14 @@ var COLUMNS = [
   { key: 'total11',     head: '합계11000',           group: '금액', num: true },
   { key: 'total12',     head: '합계12000',           group: '금액', num: true },
   { key: 'total13',     head: '합계13000',           group: '금액', num: true },
-  { key: 'text',        head: '최종견적글',           group: '글', text: true }
+  { key: 'text',        head: '최종견적글',           group: '글', text: true },
+  { key: 'quoteId',     head: '견적서번호',           group: '연결', text: true },
+  { key: 'fee',         head: '배송비',               group: '연결', num: true }
 ];
 var ROW_HEIGHT = 21;                // 데이터 줄은 한 줄 높이로 고정한다(긴 글은 잘라서 보이고, 칸을 누르면 전체가 보인다)
 var UPKEEP_HEAD_COLOR = '#f2b36f'; // 차량유지비(인건비 제외) 칸을 다른 금액 칸과 구분하는 색
 var UPKEEP_CELL_COLOR = '#fdebd5';
-var GROUP_COLORS = { '관리': '#e3e6ea', '가안': '#d6e4f7', '제원': '#d8f0dc', '금액': '#fbeccb', '글': '#ead9f2' };
+var GROUP_COLORS = { '관리': '#e3e6ea', '가안': '#d6e4f7', '제원': '#d8f0dc', '금액': '#fbeccb', '글': '#ead9f2', '연결': '#e7eef8' };
 
 var DRAFT_KEYS = ['sang', 'type', 'name', 'org', 'date', 'arrive', 'eventTime', 'place', 'contactName', 'phone', 'notes'];
 var SPEC_KEYS = ['depart', 'km', 'fuel', 'toll', 'park', 'goMin', 'backMin'];
@@ -507,6 +510,7 @@ function handle_(req) {
   var action = String(req.action || '');
 
   // 로그인 전에도 쓰는 요청
+  if (action === 'quoteInquiry') return quoteInquiry_(req);
   if (action === 'status') return { ok: true, adminRegistered: adminRegistered_(), ownerRegistered: ownerRegistered_() };
   if (action === 'registerAdmin') return registerAdmin_(req);
   if (action === 'registerOwner') return registerOwner_(req);
@@ -522,6 +526,18 @@ function handle_(req) {
   else if (action === 'finalize') out = finalize_(req);
   else if (action === 'setStatus') out = setStatus_(req);
   else if (action === 'naverCalendar') out = naverCalendar_(req);
+  else if (action === 'quoteFeeCheck') {
+    requireAdmin_(role, '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
+    out = quoteFeeCheck_(req);
+  } else if (action === 'quoteFeeSend') {
+    requireAdmin_(role, '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
+    out = quoteFeeSend_(req);
+    if (out && out.ok === false) {
+      out.role = role;
+      out.token = issueToken_(role);
+      return out;
+    }
+  }
   else if (action === 'ownerAccount') {
     requireAdmin_(role);
     out = { account: ownerAccount_() };
@@ -1057,6 +1073,7 @@ function nextId_(sh, year) {
 }
 
 function findRow_(id) {
+  ensureLinkColumns_();
   var m = /^(\d{2})-\d+$/.exec(String(id || ''));
   if (!m) return null;
   var sheets = [];
@@ -1107,7 +1124,15 @@ function countStatus_(rows) {
   return counts;
 }
 
+function ensureLinkColumns_() {
+  yearSheets_().forEach(function (sh) {
+    var head = sh.getLastColumn() >= COLUMNS.length ? String(sh.getRange(2, COLUMNS.length).getValue() || '') : '';
+    if (sh.getLastColumn() < COLUMNS.length || head !== COLUMNS[COLUMNS.length - 1].head) writeHeaders_(sh);
+  });
+}
+
 function list_(role) {
+  ensureLinkColumns_();
   var rows = [];
   yearSheets_().forEach(function (sh) { rows = rows.concat(readRows_(sh)); });
   var out = rows.map(function (r) { return adminView_(r); });
@@ -1314,4 +1339,140 @@ function upsertCustomer_(d) {
   sh.getRange(last + 1, 1, 1, CUSTOMER_HEADERS.length).setValues([[
     safe(d.name), safe(d.org || ''), safe(d.phone || ''), safe(addr), ''
   ]]);
+}
+
+function 연결비밀_() {
+  return String(props_().getProperty('배송_견적서연결비밀') || '');
+}
+
+function 견적서주소_() {
+  return String(props_().getProperty('배송_견적서웹앱') || '');
+}
+
+function 비밀맞나_(받은) {
+  var 저장 = 연결비밀_();
+  return !!저장 && 저장 === String(받은 || '');
+}
+
+function 숫자만_(값) {
+  return String(값 || '').replace(/\D/g, '');
+}
+
+function findQuoteRow_(quoteId) {
+  ensureLinkColumns_();
+  var id = String(quoteId || '');
+  if (!id) return null;
+  var sheets = yearSheets_();
+  for (var s = 0; s < sheets.length; s++) {
+    var rows = readRows_(sheets[s]);
+    for (var i = 0; i < rows.length; i++) {
+      if (String(rows[i].quoteId || '') === id) {
+        var loc = findRow_(rows[i].id);
+        if (loc) return loc;
+      }
+    }
+  }
+  return null;
+}
+
+function quoteInquiry_(req) {
+  if (!비밀맞나_(req.secret)) fail_('auth', '연결을 확인하지 못했습니다.');
+  var quoteId = line_(req.quoteId, 80);
+  if (!quoteId) fail_('bad', '견적서를 찾지 못했습니다.');
+  var d = cleanDraft_(req.draft || {}, { loose: true });
+  return withLock_(function () {
+    var loc = findQuoteRow_(quoteId);
+    if (loc) {
+      if (loc.obj.status === STATUS_WRITING) {
+        DRAFT_KEYS.forEach(function (k) { loc.obj[k] = d[k]; });
+        loc.obj.quoteId = quoteId;
+        writeRow_(loc.sheet, loc.row, loc.obj);
+        upsertCustomer_(d);
+      }
+      return { ok: true, id: loc.obj.id, updated: loc.obj.status === STATUS_WRITING };
+    }
+    var sh = ensureYearSheet_(currentYear_());
+    var row = Math.max(sh.getLastRow() + 1, DATA_START);
+    var obj = {};
+    obj.id = nextId_(sh, currentYear_());
+    obj.status = STATUS_WRITING;
+    obj.review = '';
+    DRAFT_KEYS.forEach(function (k) { obj[k] = d[k]; });
+    obj.quoteId = quoteId;
+    obj.fee = '';
+    writeRow_(sh, row, obj);
+    upsertCustomer_(d);
+    return { ok: true, id: obj.id, updated: false };
+  });
+}
+
+function feeAmount_(값) {
+  var 글 = String(값 == null ? '' : 값).replace(/,/g, '').trim();
+  if (!/^\d+$/.test(글)) fail_('bad', '배송비를 숫자로 적어 주세요.');
+  return Number(글);
+}
+
+function quoteCall_(본문) {
+  var 주소 = 견적서주소_();
+  var 비밀 = 연결비밀_();
+  if (!주소 || !비밀) fail_('error', '견적서 연결이 아직 준비되지 않았습니다.');
+  본문.비밀 = 비밀;
+  var 응답 = UrlFetchApp.fetch(주소, {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(본문),
+    muteHttpExceptions: true,
+    followRedirects: true
+  });
+  try { return JSON.parse(응답.getContentText() || '{}'); } catch (e) { return { ok: false, message: '견적서에 연결하지 못했습니다.' }; }
+}
+
+function quoteLookup_(loc, req) {
+  return {
+    action: req.action === 'quoteFeeSend' ? '배송비 반영' : '배송비 확인',
+    내부번호: String((req && req.quoteId) || loc.obj.quoteId || ''),
+    연락처: String(loc.obj.phone || ''),
+    행사일: String(loc.obj.date || ''),
+    배송비: req && req.fee,
+    확인: !!(req && req.confirm)
+  };
+}
+
+function quoteFeeCheck_(req) {
+  var id = String(req.id || '');
+  if (!id) fail_('bad', '건을 지정해 주세요.');
+  var loc = findRow_(id);
+  if (!loc) fail_('notfound', '해당 건을 찾을 수 없습니다.');
+  if (loc.obj.status !== STATUS_DONE) fail_('bad', '견적완료에서만 배송비를 넣을 수 있습니다.');
+  var 답 = quoteCall_(quoteLookup_(loc, { action: 'quoteFeeCheck', quoteId: req.quoteId }));
+  if (!답 || !답.ok) fail_(답 && 답.error || 'error', (답 && 답.message) || '견적서를 확인하지 못했습니다.');
+  return { fee: loc.obj.fee === '' || loc.obj.fee == null ? '' : loc.obj.fee, 후보: 답.후보 || [] };
+}
+
+function quoteFeeSend_(req) {
+  var id = String(req.id || '');
+  if (!id) fail_('bad', '건을 지정해 주세요.');
+  var fee = feeAmount_(req.fee);
+  var loc = withLock_(function () {
+    var found = findRow_(id);
+    if (!found) fail_('notfound', '해당 건을 찾을 수 없습니다.');
+    if (found.obj.status !== STATUS_DONE) fail_('bad', '견적완료에서만 배송비를 넣을 수 있습니다.');
+    found.obj.fee = fee;
+    writeRow_(found.sheet, found.row, found.obj);
+    return found;
+  });
+  var 답 = quoteCall_(quoteLookup_(loc, req));
+  if (답 && 답.error === 'many') return { ok: false, error: 'many', message: 답.message, 후보: 답.후보 || [], fee: fee };
+  if (답 && 답.error === 'draft') return { ok: false, error: 'draft', message: 답.message, 내부번호: 답.내부번호, fee: fee };
+  if (!답 || !답.ok) fail_(답 && 답.error || 'error', (답 && 답.message) || '견적서에 배송비를 넣지 못했습니다.');
+  if (답.내부번호 && String(loc.obj.quoteId || '') !== String(답.내부번호)) {
+    withLock_(function () {
+      var again = findRow_(id);
+      if (!again) return;
+      again.obj.quoteId = 답.내부번호;
+      again.obj.fee = fee;
+      writeRow_(again.sheet, again.row, again.obj);
+    });
+  }
+  return { fee: fee, 내부번호: 답.내부번호, 최종금액: 답.최종금액, 시트반영: 답.시트반영 !== false, row: adminView_(findRow_(id).obj) };
 }
