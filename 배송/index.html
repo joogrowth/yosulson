@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<!-- place-search-live-v74-20261221 -->
+<!-- place-search-live-v75-20261221 -->
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>배송견적</title>
@@ -567,7 +567,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return String(place || '').replace(/(\d+\s*동\s*\d+\s*호|\d{3,}\s*동|\d+\s*호)\s*$/, '').replace(/\s+/g, ' ').trim();
   }
   function placeSearchText(place) {
-    return stripDongHo(placeQuery(place));
+    return placeQuery(place);
   }
   function routeAddresses(place) {
     return {

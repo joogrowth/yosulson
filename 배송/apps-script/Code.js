@@ -1329,38 +1329,37 @@ function suggestHit_(hit) {
   });
 }
 
+function suggestQuery_(req) {
+  return String(req && req.address || '').replace(/\r\n?/g, '\n').split('\n').map(function (line) {
+    return line.replace(/\s+/g, ' ').trim();
+  }).filter(Boolean).join(' ');
+}
+
 function geocodeSuggest_(req) {
-  var query = geocodeQuery_(req && req.address);
+  var query = suggestQuery_(req);
   if (!query) return { suggestions: [], message: '주소가 비어 있습니다.' };
   var keys = mapKeys_();
-  var queries = partialSearchQueries_(query);
-  var q = queries[0] || primarySearchQuery_(query);
+  var queries = [query].concat(partialSearchQueries_(query)).filter(function (name, i, arr) {
+    return name && arr.indexOf(name) === i;
+  }).slice(0, 5);
   var fb = [];
-  queries.concat([query, q]).forEach(function (name) {
+  queries.forEach(function (name) {
     fb = fb.concat(shopNameFallback_(name, keys));
   });
   fb = fb.map(suggestHit_).filter(Boolean);
-  if (fb.length) return { suggestions: mergeSuggest_([], fb), message: '' };
   var local = [];
   try {
-    local = placeHitsFromNaverList_(queries, keys);
+    local = placeHitsFromNaverList_([query], keys);
   } catch (e) {
     local = [];
   }
   var geo = { auth: false, hits: [] };
   try {
-    geo = geocodeHits_(q, keys, 10);
+    geo = geocodeHits_(query, keys, 10);
   } catch (e) {
     geo = { auth: false, hits: [] };
   }
-  if (!(geo.hits || []).length && queries[1] && queries[1] !== q) {
-    try {
-      var geo2 = geocodeHits_(queries[1], keys, 10);
-      if ((geo2.hits || []).length) geo = geo2;
-      else if (geo2.auth) geo = geo2;
-    } catch (e2) {}
-  }
-  var raw = (local || []).map(suggestHit_).filter(Boolean);
+  var raw = fb.concat((local || []).map(suggestHit_).filter(Boolean));
   raw = mergeSuggest_(raw, (geo.hits || []).map(suggestHit_).filter(Boolean));
   if (!raw.length && /요술손/.test(query)) {
     raw = [{ name: '요술손 케이터링', category: '장소', roadAddress: ORIGIN_ADDRESS, jibunAddress: '', x: '', y: '', hasNumber: true }].map(suggestHit_).filter(Boolean);
