@@ -294,8 +294,8 @@ var 읽기묶음 = 화면글.slice(화면글.indexOf('var 읽기요청'), 화면
 확인(화면글.indexOf("머리('연결 안 됨')") >= 0, '연결 안 됨 글자가 있다');
 확인(화면글.indexOf("초안접두 + encodeURIComponent(지금계정()) + '_' + (내부번호 ? String(내부번호) : 'new')") >= 0, '초안 키에 계정 이름과 내부번호가 들어간다');
 확인(화면글.indexOf('setTimeout(초안쓰기, 1000)') >= 0, '입력 변경 약 1초 뒤에 초안을 보관한다');
-확인(화면글.indexOf("문장.textContent = '작성 중이던 내용이 있습니다. 이어서 쓸까요?'") >= 0, '이어쓰기 카드 문장이 있다');
-확인(화면글.indexOf("이어.textContent = '이어서 쓰기'") >= 0 && 화면글.indexOf("지움.textContent = '지우고 시작'") >= 0, '이어서 쓰기와 지우고 시작 단추가 있다');
+확인(화면글.indexOf('작성 중이던 내용이 있습니다') < 0 && 화면글.indexOf('이어서 쓰기') < 0 && 화면글.indexOf('지우고 시작') < 0 && 화면글.indexOf('function 초안묻기') < 0, '이어서 쓰기 안내는 없다');
+확인(화면글.indexOf('if (!자료.읽기전용 && !선택함) 초안하나지우기(자료.내부번호)') >= 0, '견적서를 열면 이어서 쓰기 안내 없이 작성 중이던 내용을 지운다');
 확인(화면글.indexOf('if (초안대기 || 저장중 || !견적편집 || 견적편집.읽기전용) return;') >= 0, '선택 전과 저장 중에는 초안을 덮어쓰지 않는다');
 var 저장함수 = 화면글.slice(화면글.indexOf('function 견적저장'), 화면글.indexOf('function 메인그리기'));
 확인(저장함수.indexOf('초안하나지우기(이전번호)') >= 0 && 저장함수.indexOf('초안하나지우기(res.내부번호)') > 저장함수.indexOf(".then(function (res)"), '저장이 성공한 뒤에만 초안을 지운다');
@@ -306,7 +306,7 @@ var 토큰함수 = 화면글.slice(화면글.indexOf('function 토큰저장'), �
 확인(화면글.indexOf('position:fixed;left:12px;right:12px;z-index:30') >= 0, '알림 카드는 화면에 고정한다');
 확인(화면글.indexOf('카드들[i].style.bottom = 아래 + \'px\'') >= 0 && 화면글.indexOf('var 아래 = 12') >= 0 && 화면글.indexOf('window.innerHeight - 칸.top + 8') >= 0, '알림 카드는 보이는 단추 줄 바로 위에 둔다');
 확인(화면글.indexOf('확정.disabled = false') >= 0 && 화면글.indexOf('취소.disabled = false') >= 0, '최종확정이 막히면 확인 단추를 다시 누를 수 있다');
-확인((화면글.match(/화면안붙이기\(/g) || []).length >= 3, '이어쓰기, 최종확정, 저장 안내를 화면 안에 붙인다');
+확인((화면글.match(/화면안붙이기\(/g) || []).length >= 3, '최종확정, 저장 안내를 화면 안에 붙인다');
 ['견적목록그리기', '메인그리기', '로그인그리기', '견적화면', '불러오는중'].forEach(function (이름) {
   var 시작 = 화면글.indexOf('function ' + 이름);
   var 머리부분 = 화면글.slice(시작, 시작 + 180);
