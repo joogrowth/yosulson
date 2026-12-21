@@ -397,15 +397,18 @@ body:has(.wrap.quote){background:#f6f2ec}
 .action-row .btn{flex:1 1 calc(50% - 4px);min-width:calc(50% - 4px);white-space:normal;height:auto;min-height:48px;font-size:15px;padding:8px 6px;line-height:1.25}
 .action-row.one .btn{flex:1 1 100%;min-width:100%}
 .action-row .btn.wide{flex:1 1 100%;min-width:100%}
-.action-row.pair>.action-group{flex:1 1 calc(50% - 4px);min-width:0}
+.action-row.pair>.action-group,.action-row.trio>.action-group{flex:1 1 0;min-width:0}
+.action-row.trio{align-items:stretch}
+.action-row.trio>.action-group{align-self:stretch}
+.action-row.trio .action-row.one{flex:1 1 auto;align-items:stretch}
+.action-row.trio .btn{flex:1 1 100%;min-width:0;width:100%;height:100%;align-self:stretch}
 .btn.del{background:#fff;color:var(--danger);border:1.5px solid var(--danger)}
 .btn.delall{background:var(--danger);color:#fff;border:0}
-.btn.revert,.action-row.one .btn.revert{background:#eef7f6;color:#0f766e;border:1.5px solid #0f766e;min-height:44px;font-size:14px;padding:6px 14px;flex:0 0 auto;min-width:0;width:auto;align-self:flex-start}
+.btn.revert{background:#eef7f6;color:#0f766e;border:1.5px solid #0f766e}
 @media (min-width:768px){
   .action-row .btn{flex:1 1 0;min-width:0}
   .action-row .btn.wide{flex:1 1 0;min-width:0}
-  .action-row.pair>.action-group{flex:1 1 0}
-  .action-row .btn.revert,.action-row.one .btn.revert{flex:0 0 auto;min-width:180px;width:auto}
+  .action-row.pair>.action-group,.action-row.trio>.action-group{flex:1 1 0}
 }
 #quoteList{display:flex;flex-direction:column;gap:8px;min-width:0}
 #quoteList .btn{width:100%;height:auto;min-height:48px;white-space:normal;text-align:left;line-height:1.35}
@@ -2982,19 +2985,27 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         칸.appendChild(줄);
         return { 칸: 칸, 줄: 줄 };
       }
-      var 저장줄 = document.createElement('div');
-      저장줄.className = 'action-row pair';
-      동작.appendChild(저장줄);
-      var 저장칸 = 칸묶음('저장');
-      저장줄.appendChild(저장칸.칸);
-      var 오른쪽 = 칸묶음(견적편집.상태 === '최종확정' ? '생성' : '확정');
-      저장줄.appendChild(오른쪽.칸);
       if (견적편집.상태 === '최종확정') {
-        단추(저장칸.줄, '저장', 'btn', function () { 견적저장('최종확정', true); });
-        단추(오른쪽.줄, '지시서 생성', 'btn sub', 지시서묻기);
-        var 되돌림 = 묶음('상태', true);
-        단추(되돌림, '입금으로 되돌리기', 'btn revert', 되돌리기묻기);
+        var 확정줄 = document.createElement('div');
+        확정줄.className = 'action-row trio';
+        동작.appendChild(확정줄);
+        var 확정저장 = 칸묶음('저장');
+        var 되돌림칸 = 칸묶음('상태');
+        var 생성칸 = 칸묶음('생성');
+        확정줄.appendChild(확정저장.칸);
+        확정줄.appendChild(되돌림칸.칸);
+        확정줄.appendChild(생성칸.칸);
+        단추(확정저장.줄, '저장', 'btn', function () { 견적저장('최종확정', true); });
+        단추(되돌림칸.줄, '입금으로 되돌리기', 'btn revert', 되돌리기묻기);
+        단추(생성칸.줄, '지시서 생성', 'btn sub', 지시서묻기);
       } else {
+        var 저장줄 = document.createElement('div');
+        저장줄.className = 'action-row pair';
+        동작.appendChild(저장줄);
+        var 저장칸 = 칸묶음('저장');
+        저장줄.appendChild(저장칸.칸);
+        var 오른쪽 = 칸묶음('확정');
+        저장줄.appendChild(오른쪽.칸);
         단추(저장칸.줄, 진행중저장글(), 'btn', function () { 견적저장('진행중'); });
         단추(오른쪽.줄, '최종확정', 'btn sub', 확정묻기);
       }
