@@ -101,6 +101,7 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 .li .t{min-width:0}
 .li .t b{display:block;overflow-wrap:anywhere}
 .li .t small{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.li .dday{flex:0 0 auto;font-size:12px;font-weight:700;white-space:nowrap;color:var(--accent)}
 pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radius:12px;padding:12px;font-family:var(--mono);font-size:13px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
 .dur{gap:6px}
 .dur .read{text-align:center;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -277,6 +278,30 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!m) return '';
     var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     return m[1].slice(2) + '.' + m[2] + '.' + m[3] + '(' + WD[d.getDay()] + ')';
+  }
+  function eventDate(row) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(row && row.date) ? row.date : '';
+  }
+  function ddayText(iso, today) {
+    if (!eventDate({ date: iso })) return '';
+    var a = String(iso).split('-').map(Number);
+    var b = String(today).split('-').map(Number);
+    var days = Math.round((Date.UTC(a[0], a[1] - 1, a[2]) - Date.UTC(b[0], b[1] - 1, b[2])) / 86400000);
+    if (days === 0) return 'D-Day';
+    if (days > 0) return 'D-' + days;
+    return 'D+' + (-days);
+  }
+  function sortListRows(rows, filter) {
+    var past = filter === 'past';
+    return rows.slice().sort(function (a, b) {
+      var da = eventDate(a);
+      var db = eventDate(b);
+      if (!da && !db) return String(a.id).localeCompare(String(b.id));
+      if (!da) return 1;
+      if (!db) return -1;
+      if (da !== db) return past ? (da < db ? 1 : -1) : (da < db ? -1 : 1);
+      return String(a.id).localeCompare(String(b.id));
+    });
   }
   function money(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   function numStr(n) { return String(Math.round(n * 10) / 10); }
@@ -1021,9 +1046,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         $('#chips [aria-pressed="true"]').focus();
       });
     });
-    var rows = groups[S.filter].filter(function (row) { return matches(row, S.q); });
-    var descending = S.filter === 'done' || S.filter === 'past';
-    rows.sort(function (a, b) { return descending ? b.id.localeCompare(a.id) : a.id.localeCompare(b.id); });
+    var rows = sortListRows(groups[S.filter].filter(function (row) { return matches(row, S.q); }), S.filter);
     var totalPages = Math.ceil(rows.length / PAGE_SIZE);
     S.page = Math.min(S.page, Math.max(1, totalPages));
     drawPages(totalPages);
@@ -1033,8 +1056,10 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (!rows.length) { el.innerHTML = '<p class="muted">' + (S.rows.length ? '찾는 건이 없습니다.' : '아직 건이 없습니다. “+ 견적문의”로 시작하세요.') + '</p>'; return; }
     el.innerHTML = rows.map(function (r) {
       var sub = [r.date ? dateLabel(r.date) : '날짜 미정', firstLine(r.place)].filter(Boolean).join(' · ');
+      var dday = S.filter === 'past' ? '' : ddayText(r.date, today);
       return '<div class="li" data-id="' + esc(r.id) + '"><button class="ghost" type="button" data-open="' + esc(r.id) + '" style="flex:1;min-width:0;justify-content:flex-start;text-align:left;border:0;padding:0"><span class="t"><b>' + rowTitle(r) + '</b><small>' + esc(sub) + '</small></span></button>' +
         statusChip(r.status) +
+        (dday ? '<span class="dday">' + esc(dday) + '</span>' : '') +
         '<button class="ghost" type="button" data-del="' + esc(r.id) + '">삭제</button>' +
         '</div><div id="delBox-' + esc(r.id) + '"></div>';
     }).join('');
@@ -1592,7 +1617,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
 
   /* ───────── 시작 ───────── */
-  window.__BS = { calc: calc, finalText: finalText, draftText: draftText, fmtHM: fmtHM, dateLabel: dateLabel, money: money };
+  window.__BS = { calc: calc, finalText: finalText, draftText: draftText, fmtHM: fmtHM, dateLabel: dateLabel, money: money, ddayText: ddayText, sortListRows: sortListRows };
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && S.token && S.view === 'list') {
