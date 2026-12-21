@@ -783,6 +783,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     내용.전체입금 = 내용.전체입금 === '입금' ? '입금' : '미수';
     내용.문서이름 = 문서이름정리(내용.문서이름);
     if (내용.맞출금액 == null) 내용.맞출금액 = '';
+    if (내용.출발시간 == null) 내용.출발시간 = '';
     return 내용;
   }
   function 구성정리(목록) {
@@ -3831,20 +3832,36 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     화면안붙이기(상자);
   }
-  function 지시서만들기(확인함) {
+  function 견적출발글() {
+    var 값 = String((견적편집 && 견적편집.내용 && 견적편집.내용.출발시간) || '').trim();
+    var 맞음 = 값.match(/^(\d{1,2}):(\d{2})$/);
+    if (!맞음) return '';
+    var 시 = Number(맞음[1]);
+    var 분 = Number(맞음[2]);
+    if (시 > 23 || 분 > 59) return '';
+    return (시 < 10 ? '0' : '') + 시 + ':' + 맞음[2];
+  }
+  function 지시서만들기(확인함, 출발확인) {
     if (저장중 || !견적편집 || !견적편집.내부번호) return;
     저장중 = true;
     견적금액그리기();
-    요청('지시서 만들기', { 내부번호: 견적편집.내부번호, 확인함: !!확인함 }).then(function (res) {
+    요청('지시서 만들기', { 내부번호: 견적편집.내부번호, 확인함: !!확인함, 출발확인: !!출발확인 }).then(function (res) {
       저장중 = false;
       견적금액그리기();
       if (res.확인필요) {
         지시서확인(res.빈재료 || []);
         return;
       }
+      if (res.출발확인필요) {
+        출발덮기묻기(res, 확인함);
+        return;
+      }
       견적편집.지시서번호 = res.시트번호 || 견적편집.지시서번호 || '';
       목록지시서번호넣기(견적편집.지시서번호);
-      지시서알림(res.이미 ? '이미 만든 지시서가 있습니다.' : '지시서를 만들었습니다.', res.주소 || '');
+      var 글 = res.이미
+        ? (res.출발넣음 ? '이미 만든 지시서에 출발을 넣었습니다.' : '이미 만든 지시서가 있습니다.')
+        : '지시서를 만들었습니다.';
+      지시서알림(글, res.주소 || '');
     }).catch(function (e2) {
       저장중 = false;
       견적금액그리기();
@@ -3852,6 +3869,33 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 곳 = document.getElementById('quoteErr');
       if (곳) 곳.textContent = (e2 && e2.message) || '지시서를 만들지 못했습니다.';
     });
+  }
+  function 출발덮기묻기(결과, 확인함) {
+    if (document.getElementById('confirmCard')) return;
+    var 카드 = document.createElement('section');
+    카드.id = 'confirmCard';
+    var 문장 = document.createElement('p');
+    문장.textContent = '출발이 ' + (결과.현재출발 || '') + '인데 ' + (결과.새출발 || '') + '으로 바꿀까요?';
+    var 줄 = document.createElement('div');
+    줄.className = 'btns';
+    var 만들기 = document.createElement('button');
+    만들기.type = 'button';
+    만들기.className = 'btn';
+    만들기.textContent = '바꾸기';
+    만들기.addEventListener('click', function () {
+      카드.remove();
+      지시서만들기(확인함, true);
+    });
+    var 취소 = document.createElement('button');
+    취소.type = 'button';
+    취소.className = 'btn sub';
+    취소.textContent = '그대로';
+    취소.addEventListener('click', function () { 카드.remove(); });
+    줄.appendChild(만들기);
+    줄.appendChild(취소);
+    카드.appendChild(문장);
+    카드.appendChild(줄);
+    화면안붙이기(카드);
   }
   function 지시서확인(빈재료) {
     if (document.getElementById('confirmCard')) return;
@@ -3970,7 +4014,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 카드 = document.createElement('section');
     카드.id = 'confirmCard';
     var 문장 = document.createElement('p');
-    문장.textContent = '기본양식을 복사해 작업지시서 탭을 만듭니다. 인원 스케줄과 출발시간은 비워 둡니다. 만들까요?';
+    var 출발 = 견적출발글();
+    문장.textContent = 출발
+      ? ('출발 ' + 출발 + '을 작업지시서에 넣습니다. 만들까요?')
+      : '기본양식을 복사해 작업지시서 탭을 만듭니다. 인원 스케줄과 출발시간은 비워 둡니다. 만들까요?';
     var 줄 = document.createElement('div');
     줄.className = 'btns';
     var 만들기 = document.createElement('button');

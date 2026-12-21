@@ -1434,7 +1434,9 @@ function quoteLookup_(loc, req) {
     연락처: String(loc.obj.phone || ''),
     행사일: String(loc.obj.date || ''),
     배송비: req && req.fee,
-    확인: !!(req && req.confirm)
+    확인: !!(req && req.confirm),
+    출발시간: String(loc.obj.depart || ''),
+    출발확인: !!(req && req.출발확인)
   };
 }
 
@@ -1474,5 +1476,15 @@ function quoteFeeSend_(req) {
       writeRow_(again.sheet, again.row, again.obj);
     });
   }
-  return { fee: fee, 내부번호: 답.내부번호, 최종금액: 답.최종금액, 시트반영: 답.시트반영 !== false, row: adminView_(findRow_(id).obj) };
+  return {
+    fee: fee,
+    내부번호: 답.내부번호,
+    최종금액: 답.최종금액,
+    시트반영: 답.시트반영 !== false,
+    출발시간: 답.출발시간 || '',
+    출발다름: !!답.출발다름,
+    현재출발: 답.현재출발 || '',
+    새출발: 답.새출발 || '',
+    row: adminView_(findRow_(id).obj)
+  };
 }
