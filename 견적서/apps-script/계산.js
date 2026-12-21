@@ -70,6 +70,16 @@ var 계산 = (function () {
     return { 공급: 목표공급, 됨: true };
   }
 
+  function 맞출단가(품목, 줄, 맞출금액, 됨) {
+    if (!됨) return;
+    var 글 = String(맞출금액 == null ? '' : 맞출금액).replace(/,/g, '').trim();
+    if (!글) return;
+    if (!품목.length || !줄.length) return;
+    var 수량 = 숫자(품목[0].수량);
+    if (!수량) return;
+    품목[0].단가 = String(Math.floor(줄[0] / 수량));
+  }
+
   function 입구(요청) {
     요청 = 요청 || {};
     var 품목 = 요청.품목 || [];
@@ -91,6 +101,7 @@ var 계산 = (function () {
     var 방식 = String(요청.부가세 || '10');
     var 맞춤 = 맞출넣기(줄, 공급, 요청.맞출금액, 방식);
     if (맞춤.됨) 공급 = 맞춤.공급;
+    맞출단가(품목, 줄, 요청.맞출금액, 맞춤.됨);
     if (방식 === '현금가') {
       return { 됨: true, 줄: 줄, 공급가액: null, 세액: null, 최종금액: 공급, 부가세: '현금가' };
     }
