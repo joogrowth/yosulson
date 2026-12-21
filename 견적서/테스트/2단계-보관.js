@@ -304,7 +304,7 @@ var 토큰함수 = 화면글.slice(화면글.indexOf('function 토큰저장'), �
 확인(토큰함수.indexOf('초안모두지우기()') >= 0, '로그아웃과 만료로 토큰을 지울 때 초안도 지운다');
 확인(화면글.indexOf("글.textContent = 번호 ? '저장했습니다 · 견적 번호 ' + 번호 : '저장했습니다'") >= 0 && 화면글.indexOf("버튼.textContent = '저장 중'") >= 0 && 화면글.indexOf('function 저장막힘알림') >= 0 && 화면글.indexOf("상태 === '최종확정' && !String(머리값.행사일자") >= 0, '저장 중과 막힌 이유와 저장 성공을 아래 단추 위에 보여 주고 미입금 저장은 빈 행사일을 허용한다');
 확인(화면글.indexOf('position:fixed;left:12px;right:12px;z-index:30') >= 0, '알림 카드는 화면에 고정한다');
-확인(화면글.indexOf('카드들[i].style.bottom = 아래 + \'px\'') >= 0 && 화면글.indexOf('var 아래 = 높이 + 8') >= 0, '알림 카드는 아래 고정 줄 바로 위에 둔다');
+확인(화면글.indexOf('카드들[i].style.bottom = 아래 + \'px\'') >= 0 && 화면글.indexOf('var 아래 = 12') >= 0 && 화면글.indexOf('window.innerHeight - 칸.top + 8') >= 0, '알림 카드는 보이는 단추 줄 바로 위에 둔다');
 확인(화면글.indexOf('확정.disabled = false') >= 0 && 화면글.indexOf('취소.disabled = false') >= 0, '최종확정이 막히면 확인 단추를 다시 누를 수 있다');
 확인((화면글.match(/화면안붙이기\(/g) || []).length >= 3, '이어쓰기, 최종확정, 저장 안내를 화면 안에 붙인다');
 ['견적목록그리기', '메인그리기', '로그인그리기', '견적화면', '불러오는중'].forEach(function (이름) {

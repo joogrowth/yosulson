@@ -219,7 +219,7 @@ textarea.grow{height:48px;min-height:48px;padding:12px 12px;overflow:hidden;resi
 .money{height:48px;margin:0;display:flex;align-items:center;justify-content:flex-end;font-weight:700;background:var(--box);border:1px solid var(--line);border-radius:10px;padding:0 12px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .addline{width:100%;margin-top:12px}
 .mini{min-height:48px;height:48px;padding:0 10px;font-size:16px}
-.quote{padding-bottom:calc(236px + env(safe-area-inset-bottom))}
+.quote{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
 .quote .card{padding:0;border:0;background:transparent;gap:18px}
 .quote .sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px}
 .quote .sheet h2,.quote .part-title{font-size:16px;margin:0}
@@ -329,16 +329,8 @@ body:has(.wrap.quote){background:#f6f2ec}
   .catbox summary{cursor:pointer}
 }
 .dock{
-  position:fixed;left:0;right:0;bottom:0;width:100%;z-index:20;box-sizing:border-box;
-  background:var(--card);border-top:1px solid var(--line);
-  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-}
-@media (min-width:768px){
-  .dock{
-    left:50%;right:auto;width:min(720px, calc(100% - 32px));
-    transform:translateX(-50%);
-    border:1px solid var(--line);border-bottom:0;border-radius:14px 14px 0 0;
-  }
+  position:static;width:100%;box-sizing:border-box;
+  margin:0;padding:0;background:transparent;border:0;
 }
 .dock-sum{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:baseline;gap:4px 8px;min-width:0}
 .dock-sub{margin:0;font-size:12px;line-height:1.3;color:var(--muted);min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -401,7 +393,6 @@ body:has(.wrap.quote){background:#f6f2ec}
 .dock-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .dock-actions .btn{flex:1 1 calc(50% - 8px);min-width:calc(50% - 8px);white-space:normal;height:auto;min-height:48px;font-size:15px;padding:8px 6px;line-height:1.25}
 @media (min-width:768px){
-  .quote{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
   .dock-actions .btn{flex:1 1 auto;min-width:max-content}
 }
 #quoteList{display:flex;flex-direction:column;gap:8px;min-width:0}
@@ -958,9 +949,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         숫자안내(묶음, 판정.됨 ? '' : 판정.이유);
         if (!판정.됨) {
           바꾸기(null);
-          var 고정줄 = document.querySelector('.dock');
-          var 한계 = 고정줄 ? 고정줄.getBoundingClientRect().top : window.innerHeight;
-          if (묶음.getBoundingClientRect().bottom > 한계 - 8) 묶음.scrollIntoView({ block: 'center' });
+          if (묶음.getBoundingClientRect().bottom > window.innerHeight - 8) 묶음.scrollIntoView({ block: 'center' });
           return;
         }
         바꾸기(판정.값 === '' ? '' : String(판정.값));
@@ -1577,8 +1566,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       '<p class="err" id="quoteErr" role="alert"></p>' +
       '<div id="quoteHead"></div>' +
       '<div class="sheethead"><h2 class="part-title">견적 줄</h2><button class="dash" id="addLineTop" type="button">+ 줄 추가</button></div>' +
-      '<div id="quoteItems"></div><div id="quotePay"></div></section>' +
-      '<div class="dock"><div class="dock-actions" id="quoteActions"></div></div>';
+      '<div id="quoteItems"></div><div id="quotePay"></div>' +
+      '<div class="dock"><div class="dock-actions" id="quoteActions"></div></div></section>';
     document.getElementById('backList').addEventListener('click', 견적목록그리기);
     견적머리그리기();
     견적품목그리기();
@@ -1601,9 +1590,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     Array.prototype.forEach.call(알림, function (카드) { 카드.remove(); });
   }
   function 알림자리맞추기() {
-    var 고정줄 = document.querySelector('.dock');
-    var 높이 = 고정줄 ? 고정줄.offsetHeight : 104;
-    var 아래 = 높이 + 8;
+    var 아래 = 12;
+    var 단추줄 = document.querySelector('.dock');
+    if (단추줄) {
+      var 칸 = 단추줄.getBoundingClientRect();
+      if (칸.top < window.innerHeight && 칸.bottom > 0) 아래 = Math.max(12, Math.round(window.innerHeight - 칸.top + 8));
+    }
     var 카드들 = document.querySelectorAll('.notice');
     for (var i = 카드들.length - 1; i >= 0; i--) {
       카드들[i].style.bottom = 아래 + 'px';
@@ -1615,6 +1607,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     document.body.appendChild(카드);
     알림자리맞추기();
     window.addEventListener('resize', 알림자리맞추기);
+    window.addEventListener('scroll', 알림자리맞추기);
   }
   function 초안묻기(초안) {
     var 카드 = document.createElement('section');
@@ -2446,8 +2439,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           else if (칸.bottom > 목록.bottom) 제안.scrollTop += 칸.bottom - 목록.bottom;
         }
         function 목록열기() {
-          var 막대 = document.querySelector('.dock');
-          function 바닥() { return 막대 ? 막대.getBoundingClientRect().top : window.innerHeight; }
+          function 바닥() { return window.innerHeight; }
           if (document.activeElement === 입력) {
             var 상자 = 입력.getBoundingClientRect();
             if (상자.top < 8) window.scrollBy(0, 상자.top - 8);
