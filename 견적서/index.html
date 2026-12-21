@@ -822,14 +822,22 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     줄[0] += 차;
     return { 공급: 목표공급, 됨: true };
   }
+  function 맞출금액글(맞출금액) {
+    return String(맞출금액 == null ? '' : 맞출금액).replace(/,/g, '').trim();
+  }
+  function 맞출단가비우기(품목, 맞출금액) {
+    if (!품목.length || 맞출금액글(맞출금액) || !품목[0].단가맞춤) return;
+    품목[0].단가 = '';
+    품목[0].단가맞춤 = false;
+  }
   function 맞출단가(품목, 줄, 맞출금액, 됨) {
     if (!됨) return;
-    var 글 = String(맞출금액 == null ? '' : 맞출금액).replace(/,/g, '').trim();
-    if (!글) return;
+    if (!맞출금액글(맞출금액)) return;
     if (!품목.length || !줄.length) return;
     var 수량 = Number(숫자읽기(품목[0].수량)) || 0;
     if (!수량) return;
     품목[0].단가 = String(Math.floor(줄[0] / 수량));
+    품목[0].단가맞춤 = true;
   }
   function 할인율판정(값) {
     if (값 == null || String(값).trim() === '') return { 됨: true, 값: '' };
@@ -843,6 +851,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 공급 = 0;
     var 줄금액 = [];
     var 품목들 = 내용.품목 || [];
+    맞출단가비우기(품목들, 내용.맞출금액);
     for (var i = 0; i < 품목들.length; i++) {
       var 곱 = (Number(숫자읽기(품목들[i].수량)) || 0) * (Number(숫자읽기(품목들[i].단가)) || 0);
       var 금액 = 원단위(곱);
@@ -1085,7 +1094,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       (품목.제품구성 || []).forEach(function (메뉴) {
         if (메뉴 && 메뉴.이름) 구성.push(메뉴.이름);
       });
-      줄.push({ 구분: '견적', 내용: 견적서내용(품목), 구성: 구성, 수량: 품목.수량, 단가: 품목.단가, 금액: 돈.됨 ? 돈.줄[번호] : null });
+      var 단가글 = String(품목.단가 == null ? '' : 품목.단가).replace(/,/g, '').trim();
+      줄.push({ 구분: '견적', 내용: 견적서내용(품목), 구성: 구성, 수량: 품목.수량, 단가: 품목.단가, 금액: 돈.됨 && 단가글 !== '' ? 돈.줄[번호] : null });
     });
     (내용.자유줄 || []).forEach(function (자유) {
       if (자유.종류 !== '할인') return;
@@ -3013,7 +3023,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     var 줄금액 = document.querySelectorAll('[data-line]');
     (견적편집.내용.품목 || []).forEach(function (품목, index) {
-      if (줄금액[index]) 줄금액[index].textContent = 돈.됨 && 돈.줄[index] != null ? 돈보이기(돈.줄[index]) : '';
+      var 단가글 = String(품목.단가 == null ? '' : 품목.단가).replace(/,/g, '').trim();
+      if (줄금액[index]) 줄금액[index].textContent = 돈.됨 && 단가글 !== '' && 돈.줄[index] != null ? 돈보이기(돈.줄[index]) : '';
       var 단가묶음 = document.querySelector('[data-unit="' + index + '"]');
       var 단가입력 = 단가묶음 && 단가묶음.querySelector('input');
       if (단가입력 && document.activeElement !== 단가입력) {
@@ -4077,6 +4088,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     (견적편집.내용.품목 || []).forEach(function (품목) {
       품목.수량 = 보낼숫자(품목.수량);
       품목.단가 = 보낼숫자(품목.단가);
+      delete 품목.단가맞춤;
     });
     (견적편집.내용.자유줄 || []).forEach(function (줄) {
       if (줄.종류 === '할인') {
