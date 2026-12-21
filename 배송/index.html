@@ -719,10 +719,10 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       return out;
     }
     if (b.action === 'quoteFeeCheck' || b.action === 'quoteFeeSend') {
-      if (role !== 'admin') return bad('forbidden', '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
+      if (role !== 'admin') return bad('forbidden', '운송비는 팀장님만 견적서에 넣을 수 있습니다.');
       var feeRow = rows.filter(function (x) { return x.id === b.id; })[0];
       if (!feeRow) return bad('notfound', '해당 건을 찾을 수 없습니다.');
-      if (canonStatus(feeRow.status) !== STATUS_DONE) return bad('bad', '견적완료에서만 배송비를 넣을 수 있습니다.');
+      if (canonStatus(feeRow.status) !== STATUS_DONE) return bad('bad', '견적완료에서만 운송비를 넣을 수 있습니다.');
       if (b.action === 'quoteFeeCheck') {
         out.fee = feeRow.fee || '';
         out.후보 = [];
@@ -1315,8 +1315,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div id="delDraftBox"></div></div>' +
       (S.role === 'admin'
         ? '<div class="card"><div class="field"><label for="quoteFee">배송비 (원)</label><input id="quoteFee" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r.fee == null ? '' : r.fee) + '"></div>' +
-          '<div class="btns"><button class="btn" id="sendFee" type="button">견적서에 배송비 넣기</button></div>' +
-          '<p class="muted" id="feeHint">배송비는 견적서 줄, 출발은 작업지시서 출발 칸</p>' +
+          '<div class="btns"><button class="btn" id="sendFee" type="button">견적서에 운송비 넣기</button></div>' +
+          '<p class="muted" id="feeHint">출발시간은 작업지시서 출발 칸에 자동기입</p>' +
           '<p class="muted" id="feeNote"></p><div id="feePick"></div></div>'
         : ''));
     bindTop();
@@ -1348,9 +1348,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     function feePutNote(fee, depart, kept, sheetOk) {
       var 금액글 = Number(fee).toLocaleString('ko-KR') + '원';
       var 글;
-      if (kept && depart) 글 = '배송비 ' + 금액글 + '. 출발은 ' + depart + ' 그대로입니다.';
-      else if (depart) 글 = '배송비 ' + 금액글 + ', 출발 ' + depart + '. 지시서를 만들면 출발 칸에 들어갑니다.';
-      else 글 = '배송비 ' + 금액글 + '을 넣었습니다.';
+      if (kept && depart) 글 = '운송비 ' + 금액글 + '. 출발은 ' + depart + ' 그대로입니다.';
+      else if (depart) 글 = '운송비 ' + 금액글 + ', 출발 ' + depart + '. 지시서를 만들면 출발 칸에 들어갑니다.';
+      else 글 = '운송비 ' + 금액글 + '를 넣었습니다.';
       if (sheetOk === false) 글 += ' 구글시트는 다시 열어 확인해 주세요.';
       return 글;
     }
@@ -1381,16 +1381,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
             return;
           }
           note(feePutNote(fee, res.현재출발, true, res.시트반영));
-          toast('견적서에 배송비를 넣었습니다');
+          toast('견적서에 운송비를 넣었습니다');
           return;
         }
         note(feePutNote(fee, res.출발시간, false, res.시트반영));
-        toast('견적서에 배송비를 넣었습니다');
+        toast('견적서에 운송비를 넣었습니다');
       }).catch(function (e) {
         if (e.code === 'draft') {
           var draftId = (e.res && e.res.내부번호) || quoteId;
-          if (window.confirm('이 견적서는 가견적입니다. 최신 배송비로 바꿀까요?')) send(draftId, true, departConfirmed);
-          else note('가견적 배송비는 바꾸지 않았습니다.');
+          if (window.confirm('이 견적서는 가견적입니다. 최신 운송비로 바꿀까요?')) send(draftId, true, departConfirmed);
+          else note('가견적 운송비는 바꾸지 않았습니다.');
           return;
         }
         if (e.code === 'many') {
@@ -1398,7 +1398,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           picks((e.res && e.res.후보) || []);
           return;
         }
-        note(e.message || '견적서에 배송비를 넣지 못했습니다.');
+        note(e.message || '견적서에 운송비를 넣지 못했습니다.');
         fail(e);
       }).finally(function () { busy(btn, false); });
     }

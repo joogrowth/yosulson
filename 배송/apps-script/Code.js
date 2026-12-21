@@ -527,10 +527,10 @@ function handle_(req) {
   else if (action === 'setStatus') out = setStatus_(req);
   else if (action === 'naverCalendar') out = naverCalendar_(req);
   else if (action === 'quoteFeeCheck') {
-    requireAdmin_(role, '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
+    requireAdmin_(role, '운송비는 팀장님만 견적서에 넣을 수 있습니다.');
     out = quoteFeeCheck_(req);
   } else if (action === 'quoteFeeSend') {
-    requireAdmin_(role, '배송비는 팀장님만 견적서에 넣을 수 있습니다.');
+    requireAdmin_(role, '운송비는 팀장님만 견적서에 넣을 수 있습니다.');
     out = quoteFeeSend_(req);
     if (out && out.ok === false) {
       out.role = role;
@@ -1445,7 +1445,7 @@ function quoteFeeCheck_(req) {
   if (!id) fail_('bad', '건을 지정해 주세요.');
   var loc = findRow_(id);
   if (!loc) fail_('notfound', '해당 건을 찾을 수 없습니다.');
-  if (loc.obj.status !== STATUS_DONE) fail_('bad', '견적완료에서만 배송비를 넣을 수 있습니다.');
+  if (loc.obj.status !== STATUS_DONE) fail_('bad', '견적완료에서만 운송비를 넣을 수 있습니다.');
   var 답 = quoteCall_(quoteLookup_(loc, { action: 'quoteFeeCheck', quoteId: req.quoteId }));
   if (!답 || !답.ok) fail_(답 && 답.error || 'error', (답 && 답.message) || '견적서를 확인하지 못했습니다.');
   return { fee: loc.obj.fee === '' || loc.obj.fee == null ? '' : loc.obj.fee, 후보: 답.후보 || [] };
@@ -1458,7 +1458,7 @@ function quoteFeeSend_(req) {
   var loc = withLock_(function () {
     var found = findRow_(id);
     if (!found) fail_('notfound', '해당 건을 찾을 수 없습니다.');
-    if (found.obj.status !== STATUS_DONE) fail_('bad', '견적완료에서만 배송비를 넣을 수 있습니다.');
+    if (found.obj.status !== STATUS_DONE) fail_('bad', '견적완료에서만 운송비를 넣을 수 있습니다.');
     found.obj.fee = fee;
     writeRow_(found.sheet, found.row, found.obj);
     return found;
@@ -1466,7 +1466,7 @@ function quoteFeeSend_(req) {
   var 답 = quoteCall_(quoteLookup_(loc, req));
   if (답 && 답.error === 'many') return { ok: false, error: 'many', message: 답.message, 후보: 답.후보 || [], fee: fee };
   if (답 && 답.error === 'draft') return { ok: false, error: 'draft', message: 답.message, 내부번호: 답.내부번호, fee: fee };
-  if (!답 || !답.ok) fail_(답 && 답.error || 'error', (답 && 답.message) || '견적서에 배송비를 넣지 못했습니다.');
+  if (!답 || !답.ok) fail_(답 && 답.error || 'error', (답 && 답.message) || '견적서에 운송비를 넣지 못했습니다.');
   if (답.내부번호 && String(loc.obj.quoteId || '') !== String(답.내부번호)) {
     withLock_(function () {
       var again = findRow_(id);
