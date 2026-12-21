@@ -1316,6 +1316,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       (S.role === 'admin'
         ? '<div class="card"><div class="field"><label for="quoteFee">배송비 (원)</label><input id="quoteFee" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r.fee == null ? '' : r.fee) + '"></div>' +
           '<div class="btns"><button class="btn" id="sendFee" type="button">견적서에 배송비 넣기</button></div>' +
+          '<p class="muted" id="feeHint">배송비는 견적서 줄, 출발은 작업지시서 출발 칸</p>' +
           '<p class="muted" id="feeNote"></p><div id="feePick"></div></div>'
         : ''));
     bindTop();
@@ -1344,6 +1345,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     var btn = $('#sendFee');
     if (!btn) return;
     function note(text) { var el = $('#feeNote'); if (el) el.textContent = text || ''; }
+    function feePutNote(fee, depart, kept, sheetOk) {
+      var 금액글 = Number(fee).toLocaleString('ko-KR') + '원';
+      var 글;
+      if (kept && depart) 글 = '배송비 ' + 금액글 + '. 출발은 ' + depart + ' 그대로입니다.';
+      else if (depart) 글 = '배송비 ' + 금액글 + ', 출발 ' + depart + '. 지시서를 만들면 출발 칸에 들어갑니다.';
+      else 글 = '배송비 ' + 금액글 + '을 넣었습니다.';
+      if (sheetOk === false) 글 += ' 구글시트는 다시 열어 확인해 주세요.';
+      return 글;
+    }
     function picks(list) {
       var box = $('#feePick');
       if (!box) return;
@@ -1355,22 +1365,31 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         b.addEventListener('click', function () { send(b.getAttribute('data-quote'), false); });
       });
     }
-    function send(quoteId, confirmed) {
+    function send(quoteId, confirmed, departConfirmed) {
       var fee = String($('#quoteFee').value || '').replace(/,/g, '').trim();
       if (!/^\d+$/.test(fee)) { note('배송비를 숫자로 적어 주세요.'); return; }
       busy(btn, true);
       note('');
-      api('quoteFeeSend', { id: r.id, fee: fee, quoteId: quoteId || r.quoteId || '', confirm: !!confirmed }).then(function (res) {
+      api('quoteFeeSend', { id: r.id, fee: fee, quoteId: quoteId || r.quoteId || '', confirm: !!confirmed, 출발확인: !!departConfirmed }).then(function (res) {
         if (res.row) upsertRow(res.row);
         r.fee = fee;
         if (res.내부번호) r.quoteId = res.내부번호;
         picks([]);
-        note(res.시트반영 === false ? '견적서에 배송비를 넣었습니다. 구글시트는 다시 열어 확인해 주세요.' : '견적서에 배송비를 넣었습니다.');
+        if (res.출발다름) {
+          if (window.confirm('출발이 ' + res.현재출발 + '인데 ' + res.새출발 + '으로 바꿀까요?')) {
+            send(quoteId || r.quoteId || '', confirmed, true);
+            return;
+          }
+          note(feePutNote(fee, res.현재출발, true, res.시트반영));
+          toast('견적서에 배송비를 넣었습니다');
+          return;
+        }
+        note(feePutNote(fee, res.출발시간, false, res.시트반영));
         toast('견적서에 배송비를 넣었습니다');
       }).catch(function (e) {
         if (e.code === 'draft') {
           var draftId = (e.res && e.res.내부번호) || quoteId;
-          if (window.confirm('이 견적서는 가견적입니다. 최신 배송비로 바꿀까요?')) send(draftId, true);
+          if (window.confirm('이 견적서는 가견적입니다. 최신 배송비로 바꿀까요?')) send(draftId, true, departConfirmed);
           else note('가견적 배송비는 바꾸지 않았습니다.');
           return;
         }
