@@ -765,7 +765,7 @@ var 쪽나눔 = 목록도구.목록쪽나누기([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 
 var 지우기함수 = 화면글.slice(화면글.indexOf("getElementById('quoteDayClear').addEventListener('click'"), 화면글.indexOf("getElementById('listBack')"));
 확인(지우기함수.indexOf("getElementById('quoteFind').value = ''") >= 0 && 지우기함수.indexOf("getElementById('quoteDay').value = ''") >= 0 && 지우기함수.indexOf('목록채우기();') >= 0 && 지우기함수.indexOf('목록필터') < 0 && 지우기함수.indexOf('quoteKind') < 0, '지우기는 이름·전화번호와 행사일을 함께 비우고 목록을 다시 그린다');
 확인(화면글.indexOf('.pill.unpaid{background:#FCEBEB;color:#791F1F}') >= 0 && 화면글.indexOf('.pill.paid{background:#FAEEDA;color:#633806}') >= 0 && 화면글.indexOf('.pill.confirmed{background:#EAF3DE;color:#27500A}') >= 0, '상태 알약 색이 지정 값이다');
-확인(화면글.indexOf('.pill.ji{') >= 0 && 화면글.indexOf("지.className = 'pill ji'") >= 0 && 화면글.indexOf("지.textContent = '지'") >= 0 && 화면글.indexOf("String(행.지시서번호 || '').trim()") >= 0 && 화면글.indexOf('id="quoteJi"') >= 0 && 화면글.indexOf('function 지시서구슬그리기') >= 0, '지시서가 있으면 목록과 견적 제목에 지 구슬을 둔다');
+확인(화면글.indexOf('.pill.ji{') >= 0 && 화면글.indexOf("지.className = 'pill ji'") >= 0 && 화면글.indexOf("지.textContent = '지'") >= 0 && 화면글.indexOf("String(행.지시서번호 || '').trim()") >= 0 && 화면글.indexOf('id="quoteJi"') < 0 && 화면글.indexOf('function 지시서구슬그리기') < 0, '지시서가 있으면 목록 카드에만 지 구슬을 둔다');
 확인(화면글.indexOf("console.info('목록 시간', res.시간)") >= 0, '목록 시간은 화면에 보이지 않고 기록만 남긴다');
 확인(보관기.보관.견적칸.length === 18 && 보관기.보관.견적칸[15] === '입금상태' && 보관기.보관.견적칸[16] === '지시서번호' && 보관기.보관.견적칸[17] === '전체입금', '견적서 표는 18칸이고 지시서번호 다음이 전체입금이다');
 
