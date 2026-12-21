@@ -1636,11 +1636,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     로우메뉴불러오기();
     금액상자그리기();
     견적금액그리기();
-    var 초안 = (!자료.읽기전용 && !선택함) ? 초안읽기(자료.내부번호) : null;
-    if (초안) {
-      초안대기 = true;
-      초안묻기(초안);
-    } else 초안대기 = false;
+    if (!자료.읽기전용 && !선택함) 초안하나지우기(자료.내부번호);
+    초안대기 = false;
   }
   function 안내지우기() {
     견적서창닫기();
@@ -1667,42 +1664,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     window.addEventListener('resize', 알림자리맞추기);
     window.addEventListener('scroll', 알림자리맞추기);
   }
-  function 초안묻기(초안) {
-    var 카드 = document.createElement('section');
-    카드.id = 'draftAsk';
-    var 문장 = document.createElement('p');
-    문장.textContent = '작성 중이던 내용이 있습니다. 이어서 쓸까요?';
-    var 줄 = document.createElement('div');
-    줄.className = 'btns';
-    var 이어 = document.createElement('button');
-    이어.type = 'button';
-    이어.className = 'btn';
-    이어.textContent = '이어서 쓰기';
-    이어.addEventListener('click', function () {
-      견적편집.내용 = 내용손질(초안.내용);
-      초안대기 = false;
-      카드.remove();
-      견적머리그리기();
-      견적품목그리기();
-      금액상자그리기();
-      견적금액그리기();
-    });
-    var 지움 = document.createElement('button');
-    지움.type = 'button';
-    지움.className = 'btn sub';
-    지움.textContent = '지우고 시작';
-    지움.addEventListener('click', function () {
-      초안하나지우기(견적편집.내부번호);
-      초안대기 = false;
-      카드.remove();
-    });
-    줄.appendChild(이어);
-    줄.appendChild(지움);
-    카드.appendChild(문장);
-    카드.appendChild(줄);
-    화면안붙이기(카드);
-  }
-
   function 요일글(값) {
     var 글 = 입력값('date', 값);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(글)) return '';
