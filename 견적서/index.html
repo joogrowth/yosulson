@@ -2962,7 +2962,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '입금으로 되돌리기' || 글 === '견적서 삭제' || 글 === '지시서 삭제' || 글 === '견적서와 지시서 삭제' || 글 === '배송 견적 문의')) {
+      if (저장중 && (글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '되돌리기' || 글 === '견적서 삭제' || 글 === '지시서 삭제' || 글 === '견적서와 지시서 삭제' || 글 === '배송 견적 문의')) {
         버튼.disabled = true;
         if (글 === '저장') 버튼.textContent = '저장 중';
       }
@@ -2996,7 +2996,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         확정줄.appendChild(되돌림칸.칸);
         확정줄.appendChild(생성칸.칸);
         단추(확정저장.줄, '저장', 'btn', function () { 견적저장('최종확정', true); });
-        단추(되돌림칸.줄, '입금으로 되돌리기', 'btn revert', 되돌리기묻기);
+        단추(되돌림칸.줄, '되돌리기', 'btn revert', 되돌리기묻기);
         단추(생성칸.줄, '지시서 생성', 'btn sub', 지시서묻기);
       } else {
         var 저장줄 = document.createElement('div');
@@ -3801,7 +3801,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 되돌림 = document.createElement('button');
     되돌림.type = 'button';
     되돌림.className = 'btn';
-    되돌림.textContent = '입금으로 되돌리기';
+    되돌림.textContent = '되돌리기';
     되돌림.addEventListener('click', function () {
       문장.textContent = '입금으로 되돌리는 중입니다. 10~20초 걸릴 수 있어요. 이 창을 닫지 말고 기다려 주세요.';
       되돌림.disabled = true;
