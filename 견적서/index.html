@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<title>견적서 프로그램</title>
+<title>상담견적</title>
 <style>
 :root{
   color-scheme:light;
@@ -21,11 +21,9 @@ body{
 .wrap{width:100%;max-width:720px;margin:0 auto;min-width:0}
 .wrap.wide{max-width:720px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;height:48px;min-width:0}
+.topbar{display:flex;align-items:center;justify-content:flex-start;gap:8px;height:48px;min-width:0}
 .topbar h1{font-size:16px;line-height:1.2;margin:0;white-space:nowrap}
-.topbar .where{margin:0;font-size:13px;font-weight:700;white-space:nowrap;min-width:0}
 h1{font-size:22px;margin:0}
-.where{margin:0;font-size:15px;font-weight:700}
 h2{font-size:16px;margin:8px 0 0}
 .who{margin:0;font-size:18px;font-weight:700}
 .note{margin:0;color:var(--muted);font-size:14px}
@@ -524,7 +522,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return err;
   }
   function 머리(화면이름) {
-    return '<header class="topbar"><h1>견적서 프로그램</h1><p class="where">지금 화면: ' + 화면이름 + '</p></header>';
+    return '<header class="topbar"><h1>상담견적</h1></header>';
   }
 
   /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
