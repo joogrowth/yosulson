@@ -765,6 +765,7 @@ var 쪽나눔 = 목록도구.목록쪽나누기([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 
 var 지우기함수 = 화면글.slice(화면글.indexOf("getElementById('quoteDayClear').addEventListener('click'"), 화면글.indexOf("getElementById('listBack')"));
 확인(지우기함수.indexOf("getElementById('quoteFind').value = ''") >= 0 && 지우기함수.indexOf("getElementById('quoteDay').value = ''") >= 0 && 지우기함수.indexOf('목록채우기();') >= 0 && 지우기함수.indexOf('목록필터') < 0 && 지우기함수.indexOf('quoteKind') < 0, '지우기는 이름·전화번호와 행사일을 함께 비우고 목록을 다시 그린다');
 확인(화면글.indexOf('.pill.unpaid{background:#FCEBEB;color:#791F1F}') >= 0 && 화면글.indexOf('.pill.paid{background:#FAEEDA;color:#633806}') >= 0 && 화면글.indexOf('.pill.confirmed{background:#EAF3DE;color:#27500A}') >= 0, '상태 알약 색이 지정 값이다');
+확인(화면글.indexOf('.pill.ji{') >= 0 && 화면글.indexOf("지.className = 'pill ji'") >= 0 && 화면글.indexOf("지.textContent = '지'") >= 0 && 화면글.indexOf("String(행.지시서번호 || '').trim()") >= 0 && 화면글.indexOf('id="quoteJi"') >= 0 && 화면글.indexOf('function 지시서구슬그리기') >= 0, '지시서가 있으면 목록과 견적 제목에 지 구슬을 둔다');
 확인(화면글.indexOf("console.info('목록 시간', res.시간)") >= 0, '목록 시간은 화면에 보이지 않고 기록만 남긴다');
 확인(보관기.보관.견적칸.length === 18 && 보관기.보관.견적칸[15] === '입금상태' && 보관기.보관.견적칸[16] === '지시서번호' && 보관기.보관.견적칸[17] === '전체입금', '견적서 표는 18칸이고 지시서번호 다음이 전체입금이다');
 
@@ -798,6 +799,8 @@ var 전체줄목록 = 보관기.보관.입구({ 종류: '목록' }, 입금표).�
 전체본.머리.메모 = '지시서유지';
 보관기.보관.입구({ 종류: '저장', 내부번호: 전체저장.내부번호, 사람이름: '시험사람', 상태: '최종확정', 내용: 전체본 }, 입금표);
 확인(입금표.표.견적서.filter(function (행) { return 행[0] === 전체저장.내부번호; })[0][16] === '77', '다시 저장해도 지시서번호는 남는다');
+var 지시목록 = 보관기.보관.입구({ 종류: '목록' }, 입금표).목록.filter(function (행) { return 행.내부번호 === 전체저장.내부번호; })[0];
+확인(지시목록 && 지시목록.지시서번호 === '77', '목록에도 지시서번호가 있다');
 
 var 옛칸표 = 가짜표();
 var 옛칸저장 = 보관기.보관.입구({ 종류: '저장', 사람이름: '시험사람', 상태: '진행중', 내용: 입금본 }, 옛칸표);

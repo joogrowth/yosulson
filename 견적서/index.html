@@ -129,6 +129,7 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 .quotecard .day{flex:1;min-width:0;margin:0;font-size:13px;color:var(--muted)}
 .quotecard .money{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .quotecard .pill{box-sizing:border-box;border:1px solid transparent;flex:0 0 auto;min-height:26px;padding:0 7px;font-size:12px}
+.quotecard .pill.ji{width:26px;min-width:26px;padding:0}
 .quotecard .dday{margin:0;font-size:12px;color:var(--muted);flex:0 0 auto}
 .pill.unpaid{background:#FCEBEB;color:#791F1F}
 .pill.paid{background:#FAEEDA;color:#633806}
@@ -248,7 +249,10 @@ body:has(.wrap.quote){background:#f6f2ec}
 .quote{--bg:#f6f2ec;--card:#fffdf9;--accent:#d9607c;--accent-fg:#ffffff;--box:#fffdf9;--line:#eadfd4;--block:18px;--after-title:12px;--label:6px}
 .qtitle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .qtitle h1{font-size:22px;color:#d9607c}
+.qtitle .qmarks{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:0}
 .pill{display:inline-flex;align-items:center;min-height:28px;padding:0 10px;border-radius:999px;background:#d9607c;color:#fff;font-size:13px;font-weight:700;white-space:nowrap}
+.pill.ji{box-sizing:border-box;justify-content:center;width:26px;min-width:26px;padding:0;border:1.5px solid #2F7D32;background:#D7F0D0;color:#1E5B2A}
+.qtitle .pill.ji{width:28px;min-width:28px;min-height:28px}
 .chiprow{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .chip{min-height:36px;height:auto;padding:6px 12px;border-radius:999px;border:1px solid #eadfd4;background:#fff;color:var(--fg);font-size:14px}
 .chip.on{background:#d9607c;color:#fff;border-color:#d9607c}
@@ -1527,6 +1531,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       윗줄.appendChild(방식);
       윗줄.appendChild(이름);
       윗줄.appendChild(상태);
+      if (String(행.지시서번호 || '').trim()) {
+        var 지 = document.createElement('span');
+        지.className = 'pill ji';
+        지.textContent = '지';
+        윗줄.appendChild(지);
+      }
       var 돈글 = 목록돈표시(행, 칸키);
       if (돈글.length) {
         var 돈줄 = document.createElement('div');
@@ -1703,7 +1713,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     자정예약();
     app.innerHTML = '<section class="card">' +
       '<button class="btn sub" id="backList" type="button">← 목록</button>' +
-      '<div class="qtitle"><h1>견적서</h1><p class="pill" id="quoteMark"></p></div>' +
+      '<div class="qtitle"><h1>견적서</h1><div class="qmarks"><p class="pill" id="quoteMark"></p><p class="pill ji" id="quoteJi" hidden>지</p></div></div>' +
       '<p class="err" id="quoteErr" role="alert"></p>' +
       '<div id="quoteHead"></div>' +
       '<div class="sheethead"><h2 class="part-title">견적 줄</h2><button class="dash" id="addLineTop" type="button">+ 줄 추가</button></div>' +
@@ -1798,11 +1808,24 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!견적편집.내부번호 && !견적편집.견적번호) return '새 견적서';
     return (견적편집.견적번호 || '번호 없음') + ' · ' + (견적편집.상태 || '');
   }
+  function 지시서구슬그리기() {
+    var 칸 = document.getElementById('quoteJi');
+    if (!칸) return;
+    칸.hidden = !(견적편집 && String(견적편집.지시서번호 || '').trim());
+  }
+  function 목록지시서번호넣기(번호) {
+    var 키 = 견적편집 && 견적편집.내부번호;
+    if (!키) return;
+    목록원본.forEach(function (행) {
+      if (행.내부번호 === 키) 행.지시서번호 = 번호 || '';
+    });
+  }
   function 견적머리그리기() {
     var 머리값 = 견적편집.내용.머리;
     var 잠금 = 견적편집.읽기전용;
     var 표기 = document.getElementById('quoteMark');
     if (표기) 표기.textContent = 견적표기();
+    지시서구슬그리기();
     var 상자 = document.getElementById('quoteHead');
     var 있던 = 상자.querySelector('details.fold');
     var 열림 = 있던 ? 있던.open : true;
@@ -3828,6 +3851,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         return;
       }
       견적편집.지시서번호 = res.시트번호 || 견적편집.지시서번호 || '';
+      목록지시서번호넣기(견적편집.지시서번호);
+      지시서구슬그리기();
       지시서알림(res.이미 ? '이미 만든 지시서가 있습니다.' : '지시서를 만들었습니다.', res.주소 || '');
     }).catch(function (e2) {
       저장중 = false;
