@@ -7,9 +7,9 @@
  * 계정 (모두 스크립트 속성에 저장. 코드와 GitHub에는 없다)
  *   관리자(팀장님): 아이디는 admin 고정. 로그인 화면에서 처음 한 번 비밀번호와 비밀번호 확인으로 등록한다.
  *                   저장은 암호처럼 바꾼 값(ADMIN_HASH)만 한다. 아무도 원래 비밀번호를 볼 수 없다.
- *   대표님:         로그인 화면의 '새 계정 만들기'로 원하는 아이디와 비밀번호를 직접 등록한다.
- *                   관리자가 볼 수 있어야 하므로 읽을 수 있는 글자로 저장한다(OWNER_ID, OWNER_PW).
- *                   관리자는 대표님 계정을 보고, 수정하고, 삭제할 수 있다. 삭제하면 등록이 다시 열린다.
+ *   가입:           로그인 화면의 '가입 신청'으로 이름(한글·영어)과 비밀번호를 넣는다. 승인 전에는 로그인되지 않는다.
+ *                   사람 목록은 PEOPLE 속성에 해시만 둔다. admin 이름은 쓸 수 없다.
+ *   예전 대표님:     OWNER_ID·OWNER_PW 가 있으면 그대로 로그인된다. 관리자가 계정 화면에서 보고·고치고·지울 수 있다.
  *   SHEET_ID       (시트에 묶이지 않은 스크립트일 때만) 데이터 구글시트의 ID
  *   TOKEN_SECRET 은 처음 로그인할 때 자동으로 만들어진다.
  *   네이버 동의: NAVER_CLIENT_ID, NAVER_CLIENT_SECRET 은 스크립트 속성에만 둔다.
@@ -25,8 +25,8 @@
  *   '복기' 칸은 시트에서만 고른다(확정 / 보류 / 취소). 이 코드는 값을 지우지 않는다.
  *
  * 권한
- *   owner(대표님)·admin(팀장님): 견적문의·제원·최종저장·상태 변경·삭제 (견적 기능 동일)
- *   admin(팀장님)만: 대표님 계정 보기·수정·삭제, 시트 `복기` 드롭다운은 시트에서만
+ *   승인한 사람·예전 대표님·admin(팀장님): 견적문의·제원·최종저장·상태 변경·삭제 (견적 기능 동일)
+ *   admin(팀장님)만: 가입 승인·거절·삭제, 예전 대표 계정 보기·수정·삭제, 시트 `복기` 드롭다운은 시트에서만
  */
 
 var TZ = 'Asia/Seoul';
@@ -511,13 +511,15 @@ function handle_(req) {
 
   // 로그인 전에도 쓰는 요청
   if (action === 'quoteInquiry') return quoteInquiry_(req);
-  if (action === 'status') return { ok: true, adminRegistered: adminRegistered_(), ownerRegistered: ownerRegistered_() };
+  if (action === 'status') return { ok: true, adminRegistered: adminRegistered_() };
   if (action === 'registerAdmin') return registerAdmin_(req);
-  if (action === 'registerOwner') return registerOwner_(req);
+  if (action === 'registerOwner') fail_('gone', '가입 신청으로 해 주세요.');
+  if (action === 'registerUser') return registerUser_(req);
   if (action === 'login') return login_(req);
 
-  var role = verifyToken_(req.token);
-  if (!role) fail_('auth', '로그인이 필요합니다.');
+  var sess = verifyToken_(req.token);
+  if (!sess) fail_('auth', '로그인이 필요합니다.');
+  var role = publicRole_(sess);
 
   var out;
   if (action === 'list') out = list_(role);
@@ -527,36 +529,54 @@ function handle_(req) {
   else if (action === 'setStatus') out = setStatus_(req);
   else if (action === 'naverCalendar') out = naverCalendar_(req);
   else if (action === 'quoteFeeCheck') {
-    requireAdmin_(role, '운송비는 팀장님만 견적서에 넣을 수 있습니다.');
+    requireAdmin_(sess, '운송비는 팀장님만 견적서에 넣을 수 있습니다.');
     out = quoteFeeCheck_(req);
   } else if (action === 'quoteFeeSend') {
-    requireAdmin_(role, '운송비는 팀장님만 견적서에 넣을 수 있습니다.');
+    requireAdmin_(sess, '운송비는 팀장님만 견적서에 넣을 수 있습니다.');
     out = quoteFeeSend_(req);
     if (out && out.ok === false) {
       out.role = role;
-      out.token = issueToken_(role);
+      out.name = sess.이름;
+      out.token = issueToken_(sess);
       return out;
     }
   }
-  else if (action === 'ownerAccount') {
-    requireAdmin_(role);
+  else if (action === 'peopleList') {
+    requireAdmin_(sess);
+    out = { 목록: peopleList_() };
+  } else if (action === 'approveUser') {
+    requireAdmin_(sess);
+    out = peopleAct_('승인', req);
+  } else if (action === 'rejectUser') {
+    requireAdmin_(sess);
+    out = peopleAct_('거절', req);
+  } else if (action === 'deleteUser') {
+    requireAdmin_(sess);
+    out = peopleAct_('삭제', req);
+  } else if (action === 'ownerAccount') {
+    requireAdmin_(sess);
     out = { account: ownerAccount_() };
   } else if (action === 'updateOwner') {
-    requireAdmin_(role);
+    requireAdmin_(sess);
     out = updateOwner_(req);
   } else if (action === 'deleteOwner') {
-    requireAdmin_(role);
+    requireAdmin_(sess);
     out = deleteOwner_();
   } else fail_('bad', '알 수 없는 요청입니다.');
 
   out.ok = true;
   out.role = role;
-  out.token = issueToken_(role); // 쓸 때마다 24시간 연장
+  out.name = sess.이름;
+  out.token = issueToken_(sess);
   return out;
 }
 
-function requireAdmin_(role, message) {
-  if (role !== 'admin') fail_('forbidden', message || '팀장님만 할 수 있습니다.');
+function requireAdmin_(sess, message) {
+  if (!sess || sess.역할 !== 'admin') fail_('forbidden', message || '팀장님만 할 수 있습니다.');
+}
+
+function publicRole_(sess) {
+  return sess && sess.역할 === 'admin' ? 'admin' : 'owner';
 }
 
 // ───────────────────────── 로그인 · 토큰 ─────────────────────────
@@ -613,44 +633,83 @@ function registerAdmin_(req) {
   });
 }
 
-// 대표님 등록: 관리자가 등록된 뒤, 대표님 계정이 아직 없을 때만 된다.
-function registerOwner_(req) {
+function peopleDeps_() {
+  var p = props_();
+  var cache = CacheService.getScriptCache();
+  return {
+    읽기: function () { return p.getProperty('PEOPLE') || '[]'; },
+    쓰기: function (s) { p.setProperty('PEOPLE', s); },
+    옛대표: function () { return ownerRegistered_() ? String(p.getProperty('OWNER_ID') || '') : ''; },
+    옛대표맞음: function (pw) {
+      return ownerRegistered_() && safeEq_(String(pw || ''), String(p.getProperty('OWNER_PW') || ''));
+    },
+    옛대표삭제: function () {
+      p.deleteProperty('OWNER_ID');
+      p.deleteProperty('OWNER_PW');
+      bumpOwnerEpoch_();
+    },
+    해시: hashPw_,
+    소금: function () { return Utilities.getUuid(); },
+    같음: safeEq_,
+    관리자맞음: function (pw) {
+      return safeEq_(hashPw_(pw, p.getProperty('ADMIN_SALT') || ''), p.getProperty('ADMIN_HASH') || '');
+    },
+    가입횟수: function () { return Number(cache.get('join_count') || 0); },
+    가입기록: function (n) { cache.put('join_count', String(n), 600); },
+    실패횟수: function (이름) { return Number(cache.get('login_fails_' + 이름) || 0); },
+    실패기록: function (이름, n) { cache.put('login_fails_' + 이름, String(n), 600); },
+    실패지움: function (이름) { cache.remove('login_fails_' + 이름); }
+  };
+}
+
+function peopleFail_(결과) {
+  if (결과.이유 === '제한') fail_('limited', '신청이 너무 많습니다. 10분 뒤에 다시 눌러 주세요.');
+  if (결과.이유 === '중복') fail_('duplicate', '이미 신청한 이름입니다. 로그인하거나 관리자에게 알려 주세요.');
+  if (결과.이유 === 'admin') fail_('admin', '이 이름으로는 가입할 수 없습니다. 본인 이름으로 다시 적어 주세요.');
+  if (결과.이유 === '한도') fail_('full', '신청이 많아 지금은 받을 수 없습니다. 관리자에게 알려 주세요.');
+  if (결과.이유 === '짧음') fail_('short', '비밀번호는 4글자 이상으로 해 주세요.');
+  if (결과.이유 === '없음') fail_('notfound', '그 사람을 찾을 수 없습니다.');
+  fail_('bad', '이름과 비밀번호를 입력해 주세요.');
+}
+
+function registerUser_(req) {
   return withLock_(function () {
     if (!adminRegistered_()) fail_('setup', '먼저 관리자를 등록해 주세요.');
-    if (ownerRegistered_()) fail_('exists', '대표님 계정이 이미 등록되어 있습니다.');
-    var id = checkOwnerId_(req.id);
-    var pw = checkPw_(req.password, req.confirm);
-    var p = props_();
-    p.setProperty('OWNER_ID', id);
-    p.setProperty('OWNER_PW', pw);
-    bumpOwnerEpoch_();
-    return { ok: true, role: 'owner', token: issueToken_('owner') };
+    checkPw_(req.password, req.confirm);
+    var 결과 = 배송계정.입구({ 종류: '가입', 이름: req.id || req.이름, 비밀번호: req.password }, peopleDeps_());
+    if (!결과.됨) peopleFail_(결과);
+    return { ok: true, 상태: '승인대기' };
+  });
+}
+
+function peopleList_() {
+  var 결과 = 배송계정.입구({ 종류: '목록' }, peopleDeps_());
+  return (결과 && 결과.목록) || [];
+}
+
+function peopleAct_(종류, req) {
+  return withLock_(function () {
+    var 결과 = 배송계정.입구({ 종류: 종류, 이름: req.id || req.이름 }, peopleDeps_());
+    if (!결과.됨) peopleFail_(결과);
+    return { 목록: 결과.목록 || [] };
   });
 }
 
 function login_(req) {
   if (!adminRegistered_()) fail_('setup', '먼저 관리자를 등록해 주세요.');
-  var cache = CacheService.getScriptCache();
-  var fails = Number(cache.get('login_fails') || 0);
-  if (fails >= 10) fail_('locked', '로그인 시도가 너무 많습니다. 10분 뒤에 다시 해 주세요.');
-
-  var id = String(req.id || '').trim().toLowerCase();
-  var pw = String(req.password || '');
-  var p = props_();
-  var role = null;
-  if (id === 'admin') {
-    if (safeEq_(hashPw_(pw, p.getProperty('ADMIN_SALT') || ''), p.getProperty('ADMIN_HASH') || '')) role = 'admin';
-  } else if (ownerRegistered_() && safeEq_(id, String(p.getProperty('OWNER_ID')).toLowerCase())) {
-    if (safeEq_(pw, p.getProperty('OWNER_PW'))) role = 'owner';
-  }
-
-  if (!role) {
-    cache.put('login_fails', String(fails + 1), 600);
+  var 의존 = peopleDeps_();
+  var 결과 = 배송계정.입구({ 종류: '로그인', 이름: req.id || req.이름, 비밀번호: req.password }, 의존);
+  if (결과.잠김) fail_('locked', '로그인 시도가 너무 많습니다. 10분 뒤에 다시 해 주세요.');
+  if (결과.대기) fail_('pending', '아직 승인 전입니다. 관리자에게 알려 주세요.');
+  if (!결과.됨) {
+    var 횟수 = Number(의존.실패횟수(결과.이름) || 0) + 1;
+    의존.실패기록(결과.이름, 횟수);
     Utilities.sleep(800);
     fail_('password', '아이디 또는 비밀번호가 맞지 않습니다.');
   }
-  cache.remove('login_fails');
-  return { ok: true, role: role, token: issueToken_(role) };
+  의존.실패지움(결과.이름);
+  var sess = { 역할: 결과.역할, 이름: 결과.이름, 표식: 결과.표식, 옛대표: !!결과.옛대표 };
+  return { ok: true, role: publicRole_(sess), name: sess.이름, token: issueToken_(sess) };
 }
 
 // 관리자 전용: 대표님 계정 보기·수정·삭제
@@ -711,15 +770,59 @@ function epoch_(role) {
   return role === 'owner' ? String(props_().getProperty('OWNER_EPOCH') || '0') : 'a';
 }
 
-function issueToken_(role) {
+function tokenName_(name) {
+  return Utilities.base64EncodeWebSafe(Utilities.newBlob(String(name || '')).getBytes());
+}
+
+function tokenNameRead_(enc) {
+  try {
+    return Utilities.newBlob(Utilities.base64DecodeWebSafe(String(enc || ''))).getDataAsString();
+  } catch (e) {
+    return '';
+  }
+}
+
+function asSess_(sess) {
+  if (sess && typeof sess === 'object' && sess.역할) return sess;
+  if (sess === 'admin') return { 역할: 'admin', 이름: 'admin' };
+  return { 역할: 'owner', 이름: String(props_().getProperty('OWNER_ID') || ''), 옛대표: true };
+}
+
+function issueToken_(sess) {
+  sess = asSess_(sess);
   var exp = Date.now() + TOKEN_HOURS * 3600 * 1000;
-  var body = role + '.' + epoch_(role) + '.' + exp;
-  return body + '.' + sign_(body);
+  if (sess.역할 === 'admin') {
+    var body = 'admin.' + epoch_('admin') + '.' + exp;
+    return body + '.' + sign_(body);
+  }
+  if (sess.옛대표) {
+    var body2 = 'owner.' + epoch_('owner') + '.' + exp;
+    return body2 + '.' + sign_(body2);
+  }
+  var mark = String(sess.표식 || '1');
+  var body3 = 'user.' + tokenName_(sess.이름) + '.' + mark + '.' + exp;
+  return body3 + '.' + sign_(body3);
 }
 
 function verifyToken_(token) {
   if (!token) return null;
   var parts = String(token).split('.');
+  if (parts[0] === 'user') {
+    if (parts.length !== 5) return null;
+    var expU = Number(parts[3]);
+    if (!expU || expU < Date.now()) return null;
+    var bodyU = 'user.' + parts[1] + '.' + parts[2] + '.' + parts[3];
+    if (!safeEq_(parts[4], sign_(bodyU))) return null;
+    var 이름 = tokenNameRead_(parts[1]);
+    var 찾음 = null;
+    var 사람들 = JSON.parse(props_().getProperty('PEOPLE') || '[]');
+    for (var i = 0; i < 사람들.length; i++) {
+      if (String(사람들[i].이름).toLowerCase() === String(이름).toLowerCase()) 찾음 = 사람들[i];
+    }
+    if (!찾음 || 찾음.상태 !== '승인') return null;
+    if (!safeEq_(String(찾음.표식 || '1'), String(parts[2]))) return null;
+    return { 역할: 'owner', 이름: 찾음.이름, 표식: String(찾음.표식 || '1') };
+  }
   if (parts.length !== 4) return null;
   var role = parts[0];
   if (role !== 'owner' && role !== 'admin') return null;
@@ -729,7 +832,8 @@ function verifyToken_(token) {
   if (!safeEq_(parts[3], sign_(role + '.' + parts[1] + '.' + exp))) return null;
   if (role === 'owner' && !ownerRegistered_()) return null;
   if (role === 'admin' && !adminRegistered_()) return null;
-  return role;
+  if (role === 'admin') return { 역할: 'admin', 이름: 'admin' };
+  return { 역할: 'owner', 이름: String(props_().getProperty('OWNER_ID') || ''), 옛대표: true };
 }
 
 // ───────────────────────── 시트 ─────────────────────────

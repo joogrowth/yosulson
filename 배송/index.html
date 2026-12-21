@@ -156,7 +156,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   var SEOUL_DATE = new Intl.DateTimeFormat('sv-SE', {
     timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
   });
-  var S = { token: '', role: '', rows: [], filter: 'writing', page: 1, q: '', view: '' };
+  var S = { token: '', role: '', name: '', rows: [], filter: 'writing', page: 1, q: '', view: '' };
 
   /* ───────── 작은 도구 ───────── */
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -533,6 +533,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return p.then(function (res) {
       if (res && res.token) { S.token = res.token; lsSet(TOKEN_KEY, res.token); }
       if (res && res.role) S.role = res.role;
+      if (res && res.name) S.name = res.name;
       if (!res || !res.ok) {
         var err = new Error((res && res.message) || '요청을 처리하지 못했습니다.');
         err.code = res && res.error;
@@ -596,11 +597,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (demoAcctMem) return demoAcctMem;
     var t = lsGet('bs_demo_acct');
     if (t) { try { demoAcctMem = JSON.parse(t); return demoAcctMem; } catch (e) { /* 새로 만든다 */ } }
-    demoAcctMem = { adminPw: '', ownerId: '', ownerPw: '', epoch: 0 };
+    demoAcctMem = { adminPw: '', ownerId: '', ownerPw: '', epoch: 0, people: [] };
     return demoAcctMem;
   }
   function demoAcctSave() { lsSet('bs_demo_acct', JSON.stringify(demoAcctMem)); }
-  function demoReset() { demoMem = null; demoAcctMem = null; lsSet('bs_demo_rows', ''); lsSet('bs_demo_acct', ''); lsSet(TOKEN_KEY, ''); S.token = ''; S.role = ''; }
+  function demoReset() { demoMem = null; demoAcctMem = null; lsSet('bs_demo_rows', ''); lsSet('bs_demo_acct', ''); lsSet(TOKEN_KEY, ''); S.token = ''; S.role = ''; S.name = ''; }
   function demoPwError(pw, confirm) {
     if (String(pw || '').length < PW_MIN) return '비밀번호는 ' + PW_MIN + '글자 이상으로 해 주세요.';
     if (pw !== confirm) return '비밀번호와 비밀번호 확인이 같지 않습니다.';
@@ -608,10 +609,24 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function demoIdError(id) {
     id = String(id || '').trim();
-    if (!id) return '아이디를 적어 주세요.';
-    if (/\s/.test(id)) return '아이디에는 띄어쓰기를 쓸 수 없습니다.';
-    if (id.toLowerCase() === 'admin') return '이 아이디는 쓸 수 없습니다.';
+    if (!id) return '이름을 적어 주세요.';
+    if (id.length > 50) return '이름은 50글자 이하로 해 주세요.';
+    if (id.toLowerCase() === 'admin') return '이 이름으로는 가입할 수 없습니다.';
     return '';
+  }
+  function demoPeopleKey(n) { return String(n || '').trim().toLowerCase(); }
+  function demoFindPerson(a, id) {
+    var k = demoPeopleKey(id);
+    for (var i = 0; i < (a.people || []).length; i++) {
+      if (demoPeopleKey(a.people[i].이름) === k) return a.people[i];
+    }
+    return null;
+  }
+  function demoPeopleList(a) {
+    var list = [];
+    if (a.ownerId && a.ownerPw) list.push({ 이름: a.ownerId, 상태: '승인', 옛대표: true });
+    (a.people || []).forEach(function (p) { list.push({ 이름: p.이름, 상태: p.상태 }); });
+    return list;
   }
   function demoApi(b) {
     return new Promise(function (resolve) {
@@ -623,33 +638,80 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     var a = demoAcct();
     var owner = !!(a.ownerId && a.ownerPw);
     var bad = function (code, msg) { return { ok: false, error: code, message: msg }; };
-    if (b.action === 'status') return { ok: true, adminRegistered: !!a.adminPw, ownerRegistered: owner };
+    if (!a.people) a.people = [];
+    if (b.action === 'status') return { ok: true, adminRegistered: !!a.adminPw };
     if (b.action === 'registerAdmin') {
       if (a.adminPw) return bad('exists', '관리자가 이미 등록되어 있습니다.');
       var e1 = demoPwError(b.password, b.confirm);
       if (e1) return bad('bad', e1);
       a.adminPw = b.password; demoAcctSave();
-      return { ok: true, role: 'admin', token: 'demo-admin' };
+      return { ok: true, role: 'admin', name: 'admin', token: 'demo-admin' };
     }
-    if (b.action === 'registerOwner') {
+    if (b.action === 'registerOwner') return bad('gone', '가입 신청으로 해 주세요.');
+    if (b.action === 'registerUser') {
       if (!a.adminPw) return bad('setup', '먼저 관리자를 등록해 주세요.');
-      if (owner) return bad('exists', '대표님 계정이 이미 등록되어 있습니다.');
       var e2 = demoIdError(b.id) || demoPwError(b.password, b.confirm);
       if (e2) return bad('bad', e2);
-      a.ownerId = String(b.id).trim(); a.ownerPw = b.password; a.epoch++; demoAcctSave();
-      return { ok: true, role: 'owner', token: 'demo-owner-' + a.epoch };
+      var nm = String(b.id).trim();
+      if (owner && demoPeopleKey(nm) === demoPeopleKey(a.ownerId)) return bad('duplicate', '이미 신청한 이름입니다. 로그인하거나 관리자에게 알려 주세요.');
+      if (demoFindPerson(a, nm)) return bad('duplicate', '이미 신청한 이름입니다. 로그인하거나 관리자에게 알려 주세요.');
+      a.people.push({ 이름: nm, 비밀번호: b.password, 상태: '승인대기' });
+      demoAcctSave();
+      return { ok: true, 상태: '승인대기' };
     }
     if (b.action === 'login') {
       if (!a.adminPw) return bad('setup', '먼저 관리자를 등록해 주세요.');
-      var id = String(b.id || '').trim().toLowerCase();
-      if (id === 'admin' && b.password === a.adminPw) return { ok: true, role: 'admin', token: 'demo-admin' };
-      if (owner && id === a.ownerId.toLowerCase() && b.password === a.ownerPw) return { ok: true, role: 'owner', token: 'demo-owner-' + a.epoch };
+      var id = String(b.id || '').trim();
+      if (id.toLowerCase() === 'admin' && b.password === a.adminPw) return { ok: true, role: 'admin', name: 'admin', token: 'demo-admin' };
+      var person = demoFindPerson(a, id);
+      if (person) {
+        if (person.비밀번호 !== b.password) return bad('password', '아이디 또는 비밀번호가 맞지 않습니다.');
+        if (person.상태 !== '승인') return bad('pending', '아직 승인 전입니다. 관리자에게 알려 주세요.');
+        return { ok: true, role: 'owner', name: person.이름, token: 'demo-user-' + demoPeopleKey(person.이름) };
+      }
+      if (owner && id.toLowerCase() === a.ownerId.toLowerCase() && b.password === a.ownerPw) return { ok: true, role: 'owner', name: a.ownerId, token: 'demo-owner-' + a.epoch };
       return bad('password', '아이디 또는 비밀번호가 맞지 않습니다.');
     }
-    var role = b.token === 'demo-admin' && a.adminPw ? 'admin' : (b.token === 'demo-owner-' + a.epoch && owner ? 'owner' : '');
+    var role = '';
+    var sessName = '';
+    if (b.token === 'demo-admin' && a.adminPw) { role = 'admin'; sessName = 'admin'; }
+    else if (b.token === 'demo-owner-' + a.epoch && owner) { role = 'owner'; sessName = a.ownerId; }
+    else if (String(b.token || '').indexOf('demo-user-') === 0) {
+      var want = String(b.token).slice('demo-user-'.length);
+      var hit = null;
+      (a.people || []).forEach(function (p) { if (p.상태 === '승인' && demoPeopleKey(p.이름) === want) hit = p; });
+      if (hit) { role = 'owner'; sessName = hit.이름; }
+    }
     if (!role) return bad('auth', '로그인이 필요합니다.');
     S.role = role;
-    var out = { ok: true, role: role, token: b.token };
+    S.name = sessName;
+    var out = { ok: true, role: role, name: sessName, token: b.token };
+    if (b.action === 'peopleList' || b.action === 'approveUser' || b.action === 'rejectUser' || b.action === 'deleteUser') {
+      if (role !== 'admin') return bad('forbidden', '팀장님만 할 수 있습니다.');
+      if (b.action !== 'peopleList') {
+        var target = String(b.이름 || b.id || '').trim();
+        if (b.action === 'deleteUser' && owner && demoPeopleKey(target) === demoPeopleKey(a.ownerId)) {
+          a.ownerId = ''; a.ownerPw = ''; a.epoch++; demoAcctSave();
+        } else {
+          var pi = -1;
+          for (var pj = 0; pj < a.people.length; pj++) if (demoPeopleKey(a.people[pj].이름) === demoPeopleKey(target)) pi = pj;
+          if (pi < 0) return bad('notfound', '그 사람을 찾을 수 없습니다.');
+          if (b.action === 'approveUser') {
+            if (a.people[pi].상태 !== '승인대기') return bad('notfound', '그 사람을 찾을 수 없습니다.');
+            a.people[pi].상태 = '승인';
+          } else if (b.action === 'rejectUser') {
+            if (a.people[pi].상태 !== '승인대기') return bad('notfound', '그 사람을 찾을 수 없습니다.');
+            a.people.splice(pi, 1);
+          } else {
+            if (a.people[pi].상태 !== '승인') return bad('notfound', '그 사람을 찾을 수 없습니다.');
+            a.people.splice(pi, 1);
+          }
+          demoAcctSave();
+        }
+      }
+      out.목록 = demoPeopleList(a);
+      return out;
+    }
     if (b.action === 'ownerAccount' || b.action === 'updateOwner' || b.action === 'deleteOwner') {
       if (role !== 'admin') return bad('forbidden', '팀장님만 할 수 있습니다.');
       if (b.action === 'updateOwner') {
@@ -749,19 +811,19 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
 
   /* ───────── 공통 화면 조각 ───────── */
-  function roleName() { return S.role === 'admin' ? '팀장님' : '대표님'; }
+  function roleName() { return S.role === 'admin' ? '팀장님' : (S.name || '로그인'); }
   function topbar() {
     return '<div class="topbar"><span class="brand">배송견적</span><span class="right">' +
-      '<span class="role">' + roleName() + '</span>' +
-      (S.role === 'admin' ? '<button class="ghost" id="acct" type="button">대표님 계정</button>' : '') +
+      '<span class="role">' + esc(roleName()) + '</span>' +
+      (S.role === 'admin' ? '<button class="ghost" id="acct" type="button">계정</button>' : '') +
       '<button class="ghost" id="logout" type="button">로그아웃</button></span></div>' +
       (DEMO ? '<div class="banner">미리보기 모드입니다. 예시 데이터이고 구글시트에는 저장되지 않습니다.</div>' : '');
   }
   function bindTop() {
     var b = $('#logout');
-    if (b) b.addEventListener('click', function () { S.token = ''; S.role = ''; lsSet(TOKEN_KEY, ''); viewLogin(); });
+    if (b) b.addEventListener('click', function () { S.token = ''; S.role = ''; S.name = ''; lsSet(TOKEN_KEY, ''); viewLogin(); });
     var c = $('#acct');
-    if (c) c.addEventListener('click', viewOwnerAccount);
+    if (c) c.addEventListener('click', viewPeople);
   }
   function canonStatus(st) {
     if (st === '견적작성중' || st === STATUS_WRITING) return STATUS_WRITING;
@@ -854,15 +916,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function renderLogin(msg, st) {
     mount(authCard('배송견적',
-      '<div class="field"><label for="uid">아이디</label><input id="uid" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></div>' +
+      '<div class="field"><label for="uid">이름</label><input id="uid" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></div>' +
       '<div class="field"><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password"></div>' +
       '<div class="err" id="loginErr">' + esc(msg || '') + '</div>' +
       '<button class="btn" id="loginBtn" type="button">로그인</button>' +
-      (st.ownerRegistered ? '' : '<button class="btn sub" id="newAcct" type="button">새 계정 만들기</button>') +
+      '<button class="btn sub" id="newAcct" type="button">가입 신청</button>' +
       (DEMO ? '<p class="muted">미리보기 모드입니다. 예시 데이터이고 구글시트에는 저장되지 않습니다.</p><button class="ghost" id="demoReset" type="button">미리보기 처음부터 다시</button>' : '')));
     var go = function () {
       var uid = $('#uid').value.trim(), pw = $('#pw').value;
-      if (!uid || !pw) { $('#loginErr').textContent = '아이디와 비밀번호를 입력해 주세요.'; return; }
+      if (!uid || !pw) { $('#loginErr').textContent = '이름과 비밀번호를 입력해 주세요.'; return; }
       var btn = $('#loginBtn');
       busy(btn, true, '확인 중…');
       api('login', { id: uid, password: pw }).then(function () { return refresh(); }).then(viewList).catch(function (e) {
@@ -873,7 +935,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     $('#loginBtn').addEventListener('click', go);
     $('#pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     var n = $('#newAcct');
-    if (n) n.addEventListener('click', viewRegisterOwner);
+    if (n) n.addEventListener('click', viewJoin);
     var r = $('#demoReset');
     if (r) r.addEventListener('click', function () { demoReset(); viewLogin(); });
   }
@@ -899,40 +961,78 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     $('#regBtn').addEventListener('click', go);
     $('#pw2').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
   }
-  function viewRegisterOwner() {
+  function viewJoin() {
     S.view = 'register';
-    mount(authCard('새 계정 만들기',
-      '<p class="muted">원하는 아이디와 비밀번호를 정해 주세요.</p>' +
-      '<div class="field"><label for="uid">아이디</label><input id="uid" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></div>' +
+    mount(authCard('가입 신청',
+      '<p class="muted">요술손케이터링 직원용입니다. 관리자가 승인하면 로그인할 수 있습니다.</p>' +
+      '<div class="field"><label for="uid">이름</label><input id="uid" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">' +
+      '<span class="muted">본인 이름을 적어 주세요. 한글·영어 모두 됩니다.</span></div>' +
       pwFieldsHTML('비밀번호 (' + PW_MIN + '글자 이상)', '비밀번호 확인') +
-      '<div class="err" id="regErr"></div><button class="btn" id="regBtn" type="button">등록</button>' +
+      '<div class="err" id="regErr"></div><button class="btn" id="regBtn" type="button">가입 신청</button>' +
       '<button class="ghost" id="toLogin" type="button">← 로그인으로</button>'));
     var go = function () {
       var uid = $('#uid').value.trim(), p1 = $('#pw1').value, p2 = $('#pw2').value;
-      if (!uid) { $('#regErr').textContent = '아이디를 적어 주세요.'; return; }
+      if (!uid) { $('#regErr').textContent = '이름을 적어 주세요.'; return; }
       var err = pwError(p1, p2);
       if (err) { $('#regErr').textContent = err; return; }
       var btn = $('#regBtn');
-      busy(btn, true, '등록 중…');
-      api('registerOwner', { id: uid, password: p1, confirm: p2 }).then(function () { return refresh(); }).then(function () { toast('등록했습니다'); viewList(); }).catch(function (e) {
+      busy(btn, true, '신청 중…');
+      api('registerUser', { id: uid, password: p1, confirm: p2 }).then(function () {
+        viewLogin('신청했습니다. 관리자가 승인하면 로그인할 수 있습니다.');
+      }).catch(function (e) {
         busy(btn, false);
         $('#regErr').textContent = e.message;
-        if (e.code === 'exists') viewLogin();
       });
     };
     $('#regBtn').addEventListener('click', go);
     $('#pw2').addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     $('#toLogin').addEventListener('click', function () { viewLogin(); });
   }
-  // 팀장님 전용: 대표님 계정 보기 · 수정 · 삭제
-  function viewOwnerAccount() {
+  function viewPeople() {
     S.view = 'account';
     mount(topbar() +
       '<button class="ghost" id="back" type="button" style="align-self:flex-start">← 목록</button>' +
-      '<h1>대표님 계정</h1><div class="card" id="acctBox"><p class="muted">불러오는 중…</p></div>');
+      '<h1>계정</h1><div class="card" id="peopleBox"><p class="muted">불러오는 중…</p></div>' +
+      '<div class="card" id="acctBox"></div>');
     bindTop();
     $('#back').addEventListener('click', viewList);
+    api('peopleList').then(function (res) { drawPeople(res.목록 || []); }).catch(fail);
     api('ownerAccount').then(function (res) { drawAccount(res.account); }).catch(fail);
+  }
+  function drawPeople(list) {
+    var box = $('#peopleBox');
+    var wait = [];
+    var ok = [];
+    (list || []).forEach(function (p) {
+      if (p.상태 === '승인대기') wait.push(p);
+      else ok.push(p);
+    });
+    var html = '<h2>신청 대기</h2>';
+    if (!wait.length) html += '<p class="muted">신청이 없습니다.</p>';
+    wait.forEach(function (p, i) {
+      html += '<div class="btns" style="margin-top:8px;align-items:center"><b></b><button class="btn small" type="button" data-act="approveUser" data-i="' + i + '">승인</button>' +
+        '<button class="btn sub small" type="button" data-act="rejectUser" data-i="' + i + '">거절</button></div>';
+    });
+    html += '<h2>승인된 사람</h2>';
+    if (!ok.length) html += '<p class="muted">없습니다.</p>';
+    ok.forEach(function (p, i) {
+      html += '<div class="btns" style="margin-top:8px;align-items:center"><b></b>' + (p.옛대표 ? '<span class="muted">예전 대표 계정</span>' : '') +
+        '<button class="btn sub small" type="button" data-act="deleteUser" data-i="' + i + '">삭제</button></div>';
+    });
+    box.innerHTML = html;
+    var names = box.querySelectorAll('b');
+    wait.concat(ok).forEach(function (p, i) { names[i].textContent = p.이름; });
+    $all('[data-act]', box).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var act = btn.getAttribute('data-act');
+        var i = Number(btn.getAttribute('data-i'));
+        var 대상 = act === 'deleteUser' ? ok[i] : wait[i];
+        var 말 = act === 'approveUser' ? ' 님의 가입을 승인할까요?' : (act === 'rejectUser' ? ' 님의 신청을 거절할까요?' : ' 님을 삭제할까요? 삭제하면 로그인할 수 없습니다.');
+        if (!confirm(대상.이름 + 말)) return;
+        busy(btn, true);
+        api(act, { 이름: 대상.이름 }).then(function (res) { toast('반영했습니다'); drawPeople(res.목록 || []); }).catch(fail);
+      });
+    });
   }
   function drawAccount(a) {
     var box = $('#acctBox');
@@ -940,7 +1040,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       (a.registered
         ? '<div class="field"><span class="lbl">현재 아이디</span><b>' + esc(a.id) + '</b></div>' +
           '<div class="field"><span class="lbl">현재 비밀번호</span><b>' + esc(a.password) + '</b></div>'
-        : '<p>대표님 계정이 아직 없습니다. 대표님이 로그인 화면에서 “새 계정 만들기”로 등록하거나, 아래에서 직접 만들 수 있습니다.</p>') +
+        : '<p>예전 대표 계정이 없습니다. 새 사람은 로그인 화면의 가입 신청으로 들어오고, 아래에서 예전 대표 계정을 직접 만들 수도 있습니다.</p>') +
       '<h2>' + (a.registered ? '수정' : '직접 만들기') + '</h2>' +
       '<div class="field"><label for="oid">아이디</label><input id="oid" autocomplete="off" autocapitalize="none" value="' + esc(a.registered ? a.id : '') + '"></div>' +
       pwFieldsHTML('새 비밀번호 (' + PW_MIN + '글자 이상)', '새 비밀번호 확인') +
@@ -960,7 +1060,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     });
     var del = $('#acctDel');
     if (del) del.addEventListener('click', function () {
-      $('#delBox').innerHTML = '<div class="banner">정말 삭제할까요? 삭제하면 대표님은 로그인할 수 없고, 로그인 화면의 “새 계정 만들기”가 다시 열립니다.</div>' +
+      $('#delBox').innerHTML = '<div class="banner">정말 삭제할까요? 삭제하면 그 이름으로는 로그인할 수 없습니다.</div>' +
         '<div class="btns" style="margin-top:8px"><button class="btn" id="delYes" type="button">삭제 확인</button><button class="btn sub" id="delNo" type="button">취소</button></div>';
       $('#delNo').addEventListener('click', function () { $('#delBox').innerHTML = ''; });
       $('#delYes').addEventListener('click', function () {
