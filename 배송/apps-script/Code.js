@@ -1239,7 +1239,7 @@ function saveDraft_(role, req) {
   var status = parseSaveStatus_(req.status || STATUS_WAIT);
   var d = cleanDraft_(req.draft || {}, { loose: status === STATUS_WRITING });
   var id = req.id ? String(req.id) : '';
-  return withLock_(function () {
+  var saved = withLock_(function () {
     var sh, row, obj;
     if (id) {
       var loc = findRow_(id);
@@ -1258,8 +1258,10 @@ function saveDraft_(role, req) {
     obj.status = status;
     writeRow_(sh, row, obj);
     upsertCustomer_(d);
-    return { row: adminView_(obj) };
+    return obj;
   });
+  quoteNotesPush_(saved);
+  return { row: adminView_(saved) };
 }
 
 function deleteDraft_(role, req) {
@@ -1280,7 +1282,7 @@ function finalize_(req) {
   var c = cleanCalc_(req.calc || {});
   var text = str_(req.text, 10000).replace(/\s+$/, '');
   if (!text) fail_('bad', '견적 글이 비어 있습니다.');
-  return withLock_(function () {
+  var saved = withLock_(function () {
     var loc = findRow_(id);
     if (!loc) fail_('notfound', '해당 건을 찾을 수 없습니다.');
     var obj = loc.obj; // 복기 등 시트에서만 고르는 값은 그대로 남는다.
@@ -1292,8 +1294,10 @@ function finalize_(req) {
     obj.status = STATUS_DONE;
     writeRow_(loc.sheet, loc.row, obj);
     upsertCustomer_(d);
-    return { row: adminView_(obj) };
+    return obj;
   });
+  quoteNotesPush_(saved);
+  return { row: adminView_(saved) };
 }
 
 // 상태만 바꾼다. 제원·견적글·복기는 그대로 둔다. (완료↔의뢰/문의 되돌리기)
@@ -1388,8 +1392,12 @@ function quoteInquiry_(req) {
         loc.obj.quoteId = quoteId;
         writeRow_(loc.sheet, loc.row, loc.obj);
         upsertCustomer_(d);
+        return { ok: true, id: loc.obj.id, updated: true };
       }
-      return { ok: true, id: loc.obj.id, updated: loc.obj.status === STATUS_WRITING };
+      loc.obj.notes = d.notes;
+      loc.obj.quoteId = quoteId;
+      writeRow_(loc.sheet, loc.row, loc.obj);
+      return { ok: true, id: loc.obj.id, updated: true, notesOnly: true };
     }
     var sh = ensureYearSheet_(currentYear_());
     var row = Math.max(sh.getLastRow() + 1, DATA_START);
@@ -1404,6 +1412,28 @@ function quoteInquiry_(req) {
     upsertCustomer_(d);
     return { ok: true, id: obj.id, updated: false };
   });
+}
+
+function quoteNotesPush_(obj) {
+  if (!obj || !obj.id) return;
+  if (!견적서주소_() || !연결비밀_()) return;
+  try {
+    var 답 = quoteCall_({
+      action: '품목특이 반영',
+      내부번호: String(obj.quoteId || ''),
+      연락처: String(obj.phone || ''),
+      행사일: String(obj.date || ''),
+      품목특이사항: obj.notes == null ? '' : String(obj.notes)
+    });
+    if (답 && 답.ok && 답.내부번호 && String(obj.quoteId || '') !== String(답.내부번호)) {
+      withLock_(function () {
+        var again = findRow_(obj.id);
+        if (!again) return;
+        again.obj.quoteId = 답.내부번호;
+        writeRow_(again.sheet, again.row, again.obj);
+      });
+    }
+  } catch (e) { /* 견적서 맞춤이 안 되어도 배송 저장은 남긴다 */ }
 }
 
 function feeAmount_(값) {

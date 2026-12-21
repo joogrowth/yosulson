@@ -187,6 +187,7 @@ function 처리(req, 의존) {
   if (action === '로그인') return 로그인처리(req, 의존);
   if (action === '가입 신청') return 가입처리(req, 의존);
   if (action === '배송비 확인' || action === '배송비 반영') return 배송비연결처리(req, 의존);
+  if (action === '품목특이 반영') return 품목특이연결처리(req, 의존);
 
   var 입장 = 들어온사람(의존, req.토큰);
   if (!입장.사람) {
@@ -411,6 +412,26 @@ function 배송비연결처리(req, 의존) {
     }
     delete 결과.내용;
   }
+  return 결과;
+}
+
+function 품목특이연결처리(req, 의존) {
+  if (typeof 배송연결 === 'undefined') return 실패응답('error', '요청을 처리하지 못했습니다.');
+  var 저장 = 견적저장소(의존);
+  if (!저장) return 실패응답('error', '보관함을 열지 못했습니다. 관리자에게 알려 주세요.');
+  var 결과 = 배송연결.입구({
+    종류: '메모',
+    비밀: req.비밀,
+    내부번호: req.내부번호,
+    연락처: req.연락처,
+    행사일: req.행사일,
+    품목특이사항: req.품목특이사항
+  }, {
+    속성읽기: 의존.속성읽기,
+    견적저장: 저장,
+    보관입구: function (요청, 저장소) { return 보관.입구(요청, 저장소); }
+  });
+  if (결과 && 결과.ok) 목록기억지우기();
   return 결과;
 }
 
