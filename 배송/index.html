@@ -1487,8 +1487,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="past" id="past"></div></div>' +
       '<div class="card"><h2>최종 견적 글</h2><pre class="msg" id="finalPre"></pre>' +
       (canonStatus(row.status) === STATUS_WAIT
-        ? '<div class="btns"><button class="btn sub" id="midStatus" type="button">문의로 돌리기</button>' +
+        ? '<div class="btns"><button class="btn sub" id="saveWait" type="button">저장</button>' +
           '<button class="btn" id="save" type="button">견적완료</button></div>' +
+          '<div class="btns"><button class="btn sub" id="midStatus" type="button">문의로 돌리기</button></div>' +
           '<div class="btns"><button class="btn sub" id="copy" type="button">복사</button>' +
           kakaoShareBtn() + '</div>' +
           naverCalBtn(true)
@@ -1563,6 +1564,26 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       return requestShareText(readDraft());
     });
     bindNaverCal(function () { return row.id; });
+    // 의뢰 화면: 저장은 문의 칸만 남기고 완료는 아니다. 완료에서 수정 중은 완료 단추가 저장이다.
+    var saveWaitBtn = $('#saveWait');
+    if (saveWaitBtn) {
+      saveWaitBtn.addEventListener('click', function () {
+        var dd = readDraft();
+        var terr = draftTimeError();
+        if (terr) { toast(terr); return; }
+        busy(saveWaitBtn, true);
+        var saveBtn = $('#save');
+        if (saveBtn) saveBtn.disabled = true;
+        api('saveDraft', { id: row.id, draft: dd, status: STATUS_WAIT }).then(function (res) {
+          upsertRow(res.row);
+          row = res.row;
+          toast('저장됐습니다');
+        }).catch(function (e) { fail(e); }).finally(function () {
+          busy(saveWaitBtn, false);
+          if (saveBtn) saveBtn.disabled = false;
+        });
+      });
+    }
     // 의뢰 화면: 문의로 돌리기 / 완료에서 수정 중: 의뢰로 돌리기. 문의·제원 값은 남긴다.
     $('#midStatus').addEventListener('click', function () {
       var dd = readDraft();
@@ -1592,6 +1613,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       if (!r) { toast('견적 글을 만들지 못했습니다.'); return; }
       var btn = $('#save');
       busy(btn, true);
+      if (saveWaitBtn) saveWaitBtn.disabled = true;
       api('finalize', {
         id: row.id, draft: r.d,
         specs: r.sp,
@@ -1600,9 +1622,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         upsertRow(res.row);
         row = res.row;
         busy(btn, false);
+        if (saveWaitBtn) saveWaitBtn.hidden = true;
         $('#stChip').innerHTML = statusChip(row.status);
         toast('견적완료로 저장했습니다. 복사를 눌러 보내세요.');
-      }).catch(function (e) { busy(btn, false); fail(e); });
+      }).catch(function (e) {
+        busy(btn, false);
+        if (saveWaitBtn) saveWaitBtn.disabled = false;
+        fail(e);
+      });
     });
 
     // 지난 건에서 불러오기
