@@ -83,6 +83,7 @@ button,a.btn{font:inherit;cursor:pointer;touch-action:manipulation}
 }
 .btn:disabled{opacity:.55;cursor:default}
 .btn.sub{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.btn.sub.line-strong{border-color:#d9607c}
 .countgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chipbtn{font-size:14px;padding:6px 12px;border-radius:999px;border:2.5px solid var(--line);background:var(--card);min-height:44px;font-weight:400;box-sizing:border-box}
 .chipbtn.unpaid{background:#FCEBEB;border-color:#F09595;color:#791F1F}
@@ -2970,8 +2971,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       줄.appendChild(버튼);
     }
     var 조회 = 묶음('조회');
-    단추(조회, '배송 견적 문의', 'btn sub', 배송문의보내기);
-    단추(조회, '견적서 보기', 'btn sub', 견적서창열기);
+    단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기);
+    단추(조회, '견적서 보기', 'btn sub line-strong', 견적서창열기);
     if (!견적편집.읽기전용) {
       function 칸묶음(이름) {
         var 칸 = document.createElement('div');
@@ -2997,7 +2998,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         확정줄.appendChild(생성칸.칸);
         단추(확정저장.줄, '저장', 'btn', function () { 견적저장('최종확정', true); });
         단추(되돌림칸.줄, '되돌리기', 'btn revert', 되돌리기묻기);
-        단추(생성칸.줄, '지시서 생성', 'btn sub', 지시서묻기);
+        단추(생성칸.줄, '지시서 생성', 'btn sub line-strong', 지시서묻기);
       } else {
         var 저장줄 = document.createElement('div');
         저장줄.className = 'action-row pair';
@@ -3007,7 +3008,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         var 오른쪽 = 칸묶음('확정');
         저장줄.appendChild(오른쪽.칸);
         단추(저장칸.줄, 진행중저장글(), 'btn', function () { 견적저장('진행중'); });
-        단추(오른쪽.줄, '최종확정', 'btn sub', 확정묻기);
+        단추(오른쪽.줄, '최종확정', 'btn sub line-strong', 확정묻기);
       }
       if (견적편집.내부번호) {
         var 삭제줄 = 묶음('삭제');
