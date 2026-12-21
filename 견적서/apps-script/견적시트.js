@@ -737,6 +737,45 @@ var 견적시트 = (function () {
     });
   }
 
+  function 되돌림처리(요청, 의존) {
+    의존 = 실의존(의존);
+    var 내용 = 요청.내용 || {};
+    var 목표이름 = 월이름(내용.머리 && 내용.머리.행사일자);
+    var 돈 = (의존.계산 || (typeof 계산 !== 'undefined' ? 계산.입구 : function () { return { 됨: false }; }))({
+      품목: 내용.품목 || [],
+      자유줄: 내용.자유줄 || [],
+      부가세: 내용.부가세
+    });
+    if (!돈.됨) return 돈;
+    var 잠그기 = 의존.잠그기 || function (일) { return 일(); };
+    return 잠그기(function () {
+      var 폴더 = 의존.폴더();
+      if (!폴더) return { 됨: false, 이유: '폴더' };
+      var 있는 = 번호탭들(폴더, 요청.내부번호, 의존);
+      if (!있는.some(function (하나) { return 글(하나.파일.getName()).indexOf('견적서_') === 0; })) {
+        return { 됨: true, 이유: '건너뜀' };
+      }
+      var 찾은 = 폴더안책(폴더).filter(function (파일) { return 파일.getName() === 목표이름; })[0];
+      var 책 = 찾은 ? 의존.책열기(찾은.getId()) : 의존.책만들기(목표이름);
+      var 파일 = 찾은 || { getId: function () { return 책.getId(); }, getName: function () { return 목표이름; } };
+      var 목적지 = 있는.filter(function (하나) { return 하나.파일.getId() === 파일.getId(); });
+      목적지.sort(function (가, 나) { return 가.시트.getSheetId() - 나.시트.getSheetId(); });
+      var 밖 = 있는.filter(function (하나) { return 하나.파일.getId() !== 파일.getId(); });
+      var 시트 = null;
+      if (목적지.length >= 1) {
+        시트 = 목적지[목적지.length - 1].시트;
+        탭채우기(시트, 내용, 돈, 의존, 요청.내부번호);
+      } else {
+        var 새이름 = 탭이름고르기(기본탭이름(내용), 책.getSheets(), null);
+        시트 = 책.insertSheet(새이름);
+        탭채우기(시트, 내용, 돈, 의존, 요청.내부번호);
+      }
+      if (밖.length || 목적지.length) 빈탭지우기(책);
+      탭정리(번호탭들(폴더, 요청.내부번호, 의존), 시트, 의존);
+      return { 됨: true, 월: 목표이름, 탭: 시트.getName() };
+    });
+  }
+
   function 견적탭지우기(요청, 의존) {
     의존 = 실의존(의존);
     var 폴더 = 의존.폴더 && 의존.폴더();
@@ -755,6 +794,7 @@ var 견적시트 = (function () {
     if (요청.종류 === '월이름') return { 됨: true, 이름: 월이름(요청.행사일자) };
     if (요청.종류 === '파일') return 파일처리(요청, 의존);
     if (요청.종류 === '확정') return 확정처리(요청, 의존);
+    if (요청.종류 === '되돌림') return 되돌림처리(요청, 의존);
     if (요청.종류 === '확인') return 확인(의존);
     if (요청.종류 === '지우기') return 견적탭지우기(요청, 의존);
     return { 됨: false, 이유: '입력' };
