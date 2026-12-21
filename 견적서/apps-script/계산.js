@@ -39,6 +39,37 @@ var 계산 = (function () {
     return 부호 * Math.round(Math.abs(값));
   }
 
+  function 맞출공급(목표, 방식) {
+    if (방식 === '현금가' || 방식 === '없음' || 방식 === '0') return 목표;
+    var 기준 = 반올림(목표 / 1.1);
+    if (기준 == null) return null;
+    var i;
+    for (i = 0; i <= 8; i++) {
+      var 시도 = i === 0 ? [기준] : [기준 + i, 기준 - i];
+      var t;
+      for (t = 0; t < 시도.length; t++) {
+        var 공급 = 시도[t];
+        var 세 = 반올림(공급 * 0.1);
+        if (세 != null && 공급 + 세 === 목표) return 공급;
+      }
+    }
+    return null;
+  }
+
+  function 맞출넣기(줄, 공급, 맞출금액, 방식) {
+    var 글 = String(맞출금액 == null ? '' : 맞출금액).replace(/,/g, '').trim();
+    if (!글) return { 공급: 공급, 됨: true };
+    var 목표 = 반올림(숫자(글));
+    if (목표 == null) return { 공급: 공급, 됨: true };
+    if (!줄.length) return { 공급: 공급, 됨: false, 이유: '줄' };
+    var 목표공급 = 맞출공급(목표, 방식);
+    if (목표공급 == null) return { 공급: 공급, 됨: false, 이유: '세액' };
+    var 차 = 목표공급 - 공급;
+    if (!안전(줄[0] + 차) || 줄[0] + 차 < 0) return { 공급: 공급, 됨: false, 이유: '줄' };
+    줄[0] += 차;
+    return { 공급: 목표공급, 됨: true };
+  }
+
   function 입구(요청) {
     요청 = 요청 || {};
     var 품목 = 요청.품목 || [];
@@ -58,6 +89,8 @@ var 계산 = (function () {
       공급 += 자유금액;
     }
     var 방식 = String(요청.부가세 || '10');
+    var 맞춤 = 맞출넣기(줄, 공급, 요청.맞출금액, 방식);
+    if (맞춤.됨) 공급 = 맞춤.공급;
     if (방식 === '현금가') {
       return { 됨: true, 줄: 줄, 공급가액: null, 세액: null, 최종금액: 공급, 부가세: '현금가' };
     }
