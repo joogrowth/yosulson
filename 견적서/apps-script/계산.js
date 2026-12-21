@@ -56,18 +56,39 @@ var 계산 = (function () {
     return null;
   }
 
-  function 맞출넣기(줄, 공급, 맞출금액, 방식) {
-    var 글 = String(맞출금액 == null ? '' : 맞출금액).replace(/,/g, '').trim();
-    if (!글) return { 공급: 공급, 됨: true };
-    var 목표 = 반올림(숫자(글));
-    if (목표 == null) return { 공급: 공급, 됨: true };
-    if (!줄.length) return { 공급: 공급, 됨: false, 이유: '줄' };
-    var 목표공급 = 맞출공급(목표, 방식);
-    if (목표공급 == null) return { 공급: 공급, 됨: false, 이유: '세액' };
-    var 차 = 목표공급 - 공급;
-    if (!안전(줄[0] + 차) || 줄[0] + 차 < 0) return { 공급: 공급, 됨: false, 이유: '줄' };
-    줄[0] += 차;
-    return { 공급: 목표공급, 됨: true };
+  function 할인율판정(값) {
+    if (값 == null || String(값).trim() === '') return { 됨: true, 값: '' };
+    var 글 = String(값).trim();
+    if (/e/i.test(글) || !/^\d+(\.\d{1,2})?$/.test(글)) return { 됨: false, 값: '' };
+    var 수 = Number(글);
+    if (!isFinite(수) || 수 < 0 || 수 > 100) return { 됨: false, 값: '' };
+    return { 됨: true, 값: 수.toFixed(2).replace(/\.?0+$/, '') };
+  }
+
+  function 맞출품목합(목표순, 율들) {
+    var 비율 = 1;
+    var i;
+    for (i = 0; i < 율들.length; i++) 비율 -= Number(율들[i]) / 100;
+    if (!(비율 > 0) || !안전(목표순)) return null;
+    var 기준 = 반올림(목표순 / 비율);
+    if (기준 == null) return null;
+    for (i = 0; i <= 30; i++) {
+      var 시도 = i === 0 ? [기준] : [기준 + i, 기준 - i];
+      var t;
+      for (t = 0; t < 시도.length; t++) {
+        var 합계 = 시도[t];
+        if (합계 < 0 || !안전(합계)) continue;
+        var 순 = 합계;
+        var k;
+        for (k = 0; k < 율들.length; k++) {
+          var 할인 = 반올림(-합계 * Number(율들[k]) / 100);
+          if (할인 == null) { 순 = null; break; }
+          순 += 할인;
+        }
+        if (순 === 목표순) return 합계;
+      }
+    }
+    return null;
   }
 
   function 맞출단가(품목, 줄, 맞출금액, 됨) {
@@ -93,15 +114,56 @@ var 계산 = (function () {
       줄.push(금액);
       공급 += 금액;
     }
+    var 품목합 = 공급;
+    var 직접합 = 0;
+    var 할인들 = [];
     for (var j = 0; j < 자유.length; j++) {
+      if (자유[j].종류 === '할인') {
+        할인들.push(자유[j]);
+        continue;
+      }
       var 자유금액 = 반올림(숫자(자유[j].금액));
-      if (자유금액 == null || !안전(공급 + 자유금액)) return { 됨: false, 이유: '큼' };
-      공급 += 자유금액;
+      if (자유금액 == null || !안전(직접합 + 자유금액)) return { 됨: false, 이유: '큼' };
+      직접합 += 자유금액;
     }
     var 방식 = String(요청.부가세 || '10');
-    var 맞춤 = 맞출넣기(줄, 공급, 요청.맞출금액, 방식);
-    if (맞춤.됨) 공급 = 맞춤.공급;
-    맞출단가(품목, 줄, 요청.맞출금액, 맞춤.됨);
+    var 맞춤됨 = true;
+    var 율들 = [];
+    for (var d = 0; d < 할인들.length; d++) {
+      var 율 = 할인율판정(할인들[d].할인율);
+      if (율.됨 && 율.값 !== '') 율들.push(율.값);
+    }
+    var 글 = String(요청.맞출금액 == null ? '' : 요청.맞출금액).replace(/,/g, '').trim();
+    if (글) {
+      var 목표 = 반올림(숫자(글));
+      if (목표 != null) {
+        if (!줄.length) 맞춤됨 = false;
+        else {
+          var 목표공급 = 맞출공급(목표, 방식);
+          if (목표공급 == null) 맞춤됨 = false;
+          else {
+            var 맞춘합 = 맞출품목합(목표공급 - 직접합, 율들);
+            var 차 = 맞춘합 == null ? null : 맞춘합 - 품목합;
+            if (맞춘합 == null || !안전(줄[0] + 차) || 줄[0] + 차 < 0) 맞춤됨 = false;
+            else {
+              줄[0] += 차;
+              품목합 = 맞춘합;
+            }
+          }
+        }
+      }
+    }
+    var 할인합 = 0;
+    for (d = 0; d < 할인들.length; d++) {
+      var 할인율 = 할인율판정(할인들[d].할인율);
+      var 할인금액 = (!할인율.됨 || 할인율.값 === '') ? 0 : 반올림(-품목합 * Number(할인율.값) / 100);
+      if (할인금액 != null) 할인들[d].금액 = 할인금액;
+      if (할인금액 == null || !안전(할인합 + 할인금액)) return { 됨: false, 이유: '큼' };
+      할인합 += 할인금액;
+    }
+    공급 = 품목합 + 할인합 + 직접합;
+    if (!안전(공급)) return { 됨: false, 이유: '큼' };
+    맞출단가(품목, 줄, 요청.맞출금액, 맞춤됨);
     if (방식 === '현금가') {
       return { 됨: true, 줄: 줄, 공급가액: null, 세액: null, 최종금액: 공급, 부가세: '현금가' };
     }
