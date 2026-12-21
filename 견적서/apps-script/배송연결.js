@@ -3,7 +3,7 @@
  *
  * 입구는 배송연결.입구 하나다.
  * 견적서를 저장하면 배송견적에 견적의뢰가 아니라 견적의뢰 전 단계인 견적문의를 만든다.
- * 배송견적 견적완료 화면이 보낸 배송비는 견적서의 배송비 줄에 넣는다.
+ * 배송견적 견적완료 화면이 보낸 금액은 견적서의 운송비 줄에 넣는다.
  * 출발시간은 견적서 칸이 아니라 내용에만 기억하고, 지시서 출발 칸에 쓴다.
  */
 var 배송연결 = (function () {
@@ -26,10 +26,14 @@ var 배송연결 = (function () {
 
   function 배송비줄(내용) {
     var 줄들 = (내용 && 내용.자유줄) || [];
+    var 옛 = null;
     for (var i = 0; i < 줄들.length; i++) {
-      if (줄들[i] && 줄들[i].종류 === '직접' && 글(줄들[i].이름).trim() === '배송비') return 줄들[i];
+      if (!줄들[i] || 줄들[i].종류 !== '직접') continue;
+      var 이름 = 글(줄들[i].이름).trim();
+      if (이름 === '운송비') return 줄들[i];
+      if (이름 === '배송비' && !옛) 옛 = 줄들[i];
     }
-    return null;
+    return 옛;
   }
 
   function 현재배송비(내용) {
@@ -43,10 +47,10 @@ var 배송연결 = (function () {
     내용.자유줄 = 내용.자유줄 || [];
     var 줄 = 배송비줄(내용);
     if (!줄) {
-      줄 = { 종류: '직접', 이름: '배송비', 수량: '1', 단가: String(금액), 금액: String(금액) };
+      줄 = { 종류: '직접', 이름: '운송비', 수량: '1', 단가: String(금액), 금액: String(금액) };
       내용.자유줄.push(줄);
     } else {
-      줄.이름 = '배송비';
+      줄.이름 = '운송비';
       줄.수량 = '1';
       줄.단가 = String(금액);
       줄.금액 = String(금액);
@@ -163,7 +167,7 @@ var 배송연결 = (function () {
   function 반영(요청, 의존) {
     if (!비밀맞나(요청, 의존)) return { ok: false, error: 'auth', message: '연결을 확인하지 못했습니다.' };
     var 금액 = 금액읽기(요청.배송비);
-    if (금액 == null) return { ok: false, error: 'bad', message: '배송비를 숫자로 적어 주세요.' };
+    if (금액 == null) return { ok: false, error: 'bad', message: '운송비를 숫자로 적어 주세요.' };
     var 후보 = 견적찾기(요청, 의존);
     if (!후보.length) return { ok: false, error: 'none', message: '맞는 견적서를 찾지 못했습니다.' };
     if (후보.length > 1 && !글(요청.내부번호).trim()) {
@@ -198,7 +202,7 @@ var 배송연결 = (function () {
       내용: 내용,
       사람이름: '배송견적'
     }, 의존.견적저장);
-    if (!저장결과 || !저장결과.됨) return { ok: false, error: 'save', message: '견적서에 배송비를 넣지 못했습니다.' };
+    if (!저장결과 || !저장결과.됨) return { ok: false, error: 'save', message: '견적서에 운송비를 넣지 못했습니다.' };
     return {
       ok: true,
       내부번호: 대상.내부번호,

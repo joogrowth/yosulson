@@ -784,6 +784,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     내용.문서이름 = 문서이름정리(내용.문서이름);
     if (내용.맞출금액 == null) 내용.맞출금액 = '';
     if (내용.출발시간 == null) 내용.출발시간 = '';
+    (내용.자유줄 || []).forEach(function (줄) {
+      if (줄 && 줄.종류 === '직접' && String(줄.이름 || '').trim() === '배송비') 줄.이름 = '운송비';
+    });
     return 내용;
   }
   function 구성정리(목록) {
@@ -1564,6 +1567,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         불러오는중('견적서');
         요청('견적 열기', { 내부번호: 행.내부번호 }).then(function (연) {
           견적화면({ 내부번호: 연.내부번호, 견적번호: 연.견적번호, 상태: 연.상태, 읽기전용: false, 이력: 연.이력 || [], 지시서번호: 연.지시서번호 || '', 내용: 연.내용 || 빈견적().내용 });
+          목록지시서번호넣기(연.지시서번호 || '');
         }).catch(function (e2) {
           if (세션풀림(e2)) return;
           var 곳 = document.getElementById('listErr');
@@ -2836,9 +2840,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     상자.appendChild(제목);
     var 잠금 = 견적편집.읽기전용;
     var 고정이름 = ['출장비', '운송비', '수거비', '와인잔 대여', '테이블 대여', '테이블보 대여'];
+    function 직접이름같음(줄이름, 칩이름) {
+      var 줄 = String(줄이름 || '').trim();
+      var 칩 = String(칩이름 || '').trim();
+      if (칩 === '운송비') return 줄 === '운송비' || 줄 === '배송비';
+      return 줄 === 칩;
+    }
     function 직접이름있나(이름) {
       return (견적편집.내용.자유줄 || []).some(function (줄) {
-        return 줄.종류 === '직접' && String(줄.이름 || '').trim() === 이름;
+        return 줄.종류 === '직접' && 직접이름같음(줄.이름, 이름);
       });
     }
     function 직접줄넣기(이름) {
