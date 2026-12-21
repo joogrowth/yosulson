@@ -196,6 +196,7 @@ ul.screens li{margin:4px 0}
 .timerow .colon{flex:0 0 auto;color:var(--muted)}
 .typeadd{background:none;border:0;color:var(--muted);font-size:13px;font-weight:400;min-height:0;height:auto;padding:0;text-decoration:underline;text-align:left}
 .paybox{border:2px solid var(--accent);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;background:var(--card)}
+.matchrow[hidden]{display:none !important}
 .freeline{display:grid;grid-template-columns:1fr 1fr;gap:12px;row-gap:18px;align-items:end;min-width:0}
 .freeline > .span2{grid-column:1 / -1}
 @media (min-width:768px){
@@ -724,6 +725,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 로우불러옴 = false;
   var 견적편집 = null;
   var 담당자열림 = null;
+  var 맞출금액열림 = null;
 
   // 이전 견적서를 복사할 때는 복사본이 반드시 새 저장확인표를 받아야 한다.
   function 저장표만들기() {
@@ -743,7 +745,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         머리: { 고객명: '', 소속: '', 행사일자: '', 행사장소: '', 도착시간: '', 행사시간시작: '', 행사시간끝: '', 연락처: '', 인원: '', 담당자이름: '', 직함: '', 담당자연락처: '', 주차가능여부: '', 메모: '', 품목특이사항: '', 행사유형: '', 전달방식: '' },
         추가유형: [],
         품목: [{ 내용: '', 제품구성: 기본구성(), 수량: '', 단가: '' }],
-        자유줄: [], 아래글: '', 부가세: '10', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 전체입금: '미수', 문서이름: '견적서', 저장확인표: 저장표만들기()
+        자유줄: [], 아래글: '', 부가세: '10', 맞출금액: '', 입금: { 상태: '미입금', 금액: '', 방법: '' }, 전체입금: '미수', 문서이름: '견적서', 저장확인표: 저장표만들기()
       }
     };
   }
@@ -771,6 +773,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     내용.입금 = 입금정리(내용.입금);
     내용.전체입금 = 내용.전체입금 === '입금' ? '입금' : '미수';
     내용.문서이름 = 문서이름정리(내용.문서이름);
+    if (내용.맞출금액 == null) 내용.맞출금액 = '';
     return 내용;
   }
   function 구성정리(목록) {
@@ -789,6 +792,35 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (!안전수(값)) return null;
     var 수 = Number(값);
     return (수 < 0 ? -1 : 1) * Math.round(Math.abs(수));
+  }
+  function 맞출공급(목표, 방식) {
+    if (방식 === '현금가' || 방식 === '없음' || 방식 === '0') return 목표;
+    var 기준 = 원단위(목표 / 1.1);
+    if (기준 == null) return null;
+    var i;
+    for (i = 0; i <= 8; i++) {
+      var 시도 = i === 0 ? [기준] : [기준 + i, 기준 - i];
+      var t;
+      for (t = 0; t < 시도.length; t++) {
+        var 공급 = 시도[t];
+        var 세 = 원단위(공급 * 0.1);
+        if (세 != null && 공급 + 세 === 목표) return 공급;
+      }
+    }
+    return null;
+  }
+  function 맞출넣기(줄, 공급, 맞출금액, 방식) {
+    var 글 = String(맞출금액 == null ? '' : 맞출금액).replace(/,/g, '').trim();
+    if (!글) return { 공급: 공급, 됨: true };
+    var 목표 = 원단위(Number(글));
+    if (목표 == null || !안전수(목표)) return { 공급: 공급, 됨: true };
+    if (!줄.length) return { 공급: 공급, 됨: false, 이유: '줄' };
+    var 목표공급 = 맞출공급(목표, 방식);
+    if (목표공급 == null) return { 공급: 공급, 됨: false, 이유: '세액' };
+    var 차 = 목표공급 - 공급;
+    if (!안전수(줄[0] + 차) || 줄[0] + 차 < 0) return { 공급: 공급, 됨: false, 이유: '줄' };
+    줄[0] += 차;
+    return { 공급: 목표공급, 됨: true };
   }
   function 할인율판정(값) {
     if (값 == null || String(값).trim() === '') return { 됨: true, 값: '' };
@@ -826,7 +858,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       공급 += 자유금액;
     }
     var 방식 = 내용.부가세 || '10';
-    if (방식 === '현금가') return { 됨: true, 줄: 줄금액, 공급가액: null, 세액: null, 최종금액: 공급 };
+    var 맞춤 = 맞출넣기(줄금액, 공급, 내용.맞출금액, 방식);
+    var 맞출오류 = '';
+    if (맞춤.됨) 공급 = 맞춤.공급;
+    else 맞출오류 = 맞춤.이유 === '세액' ? '세액 10%로 그 금액이 되지 않습니다' : '견적 줄 금액이 모자랍니다';
+    if (방식 === '현금가') return { 됨: true, 줄: 줄금액, 공급가액: null, 세액: null, 최종금액: 공급, 맞출오류: 맞출오류 };
     var 세액 = null;
     if (방식 !== '없음') {
       세액 = 방식 === '0' ? 0 : 원단위(공급 * 0.1);
@@ -834,7 +870,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     var 최종 = 공급 + (세액 == null ? 0 : 세액);
     if (!안전수(최종)) return { 됨: false, 이유: '큼', 줄: 줄금액 };
-    return { 됨: true, 줄: 줄금액, 공급가액: 공급, 세액: 세액, 최종금액: 최종 };
+    return { 됨: true, 줄: 줄금액, 공급가액: 공급, 세액: 세액, 최종금액: 최종, 맞출오류: 맞출오류 };
   }
 
   function 반각숫자(값) {
@@ -1579,6 +1615,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     내용손질(자료.내용);
     견적편집 = 자료;
     담당자열림 = null;
+    맞출금액열림 = null;
     app.className = 'wrap wide quote';
     자정예약();
     app.innerHTML = '<section class="card">' +
@@ -2880,6 +2917,42 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       세금.appendChild(항);
     });
     상자.appendChild(세금);
+    var 맞출단추 = document.createElement('button');
+    맞출단추.type = 'button';
+    맞출단추.className = 'stafftoggle';
+    var 맞출줄 = document.createElement('div');
+    맞출줄.className = 'matchrow';
+    function 맞출칸있나() {
+      return String(견적편집.내용.맞출금액 == null ? '' : 견적편집.내용.맞출금액).trim() !== '';
+    }
+    function 맞출보이기() {
+      if (맞출금액열림 === true) return true;
+      if (맞출금액열림 === false) return false;
+      return 맞출칸있나();
+    }
+    function 맞출칸맞추기() {
+      var 염 = 맞출보이기();
+      맞출줄.hidden = !염;
+      맞출단추.setAttribute('aria-expanded', 염 ? 'true' : 'false');
+      맞출단추.textContent = 염 ? '맞출 금액 접기' : '금액 맞추기';
+    }
+    맞출단추.addEventListener('click', function () {
+      맞출금액열림 = 맞출줄.hidden;
+      맞출칸맞추기();
+    });
+    맞출단추.disabled = !!잠금;
+    var 맞출칸 = 칸('맞출 금액', 견적편집.내용.맞출금액, function (값) {
+      if (값 !== null) 견적편집.내용.맞출금액 = 값;
+      견적금액그리기();
+    }, 잠금, '금액');
+    var 맞출알림 = document.createElement('p');
+    맞출알림.className = 'err';
+    맞출알림.setAttribute('data-matcherr', '1');
+    맞출줄.appendChild(맞출칸);
+    맞출줄.appendChild(맞출알림);
+    맞출칸맞추기();
+    상자.appendChild(맞출단추);
+    상자.appendChild(맞출줄);
     var 합계글 = document.createElement('p');
     합계글.className = 'paytotal';
     합계글.id = 'quoteMoney';
@@ -2948,6 +3021,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       부모.appendChild(줄);
     }
     if (합계) 합계.textContent = '';
+    var 맞출알림 = document.querySelector('[data-matcherr]');
+    if (맞출알림) 맞출알림.textContent = 돈.됨 && 돈.맞출오류 ? 돈.맞출오류 : '';
     if (!돈.됨) {
       if (오류곳) 오류곳.textContent = '너무 큰 금액입니다';
       if (합계 && 방식 !== '현금가') 줄추가(합계, 부가세글(견적편집.내용.부가세));
@@ -4012,6 +4087,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 막힘 = 숫자막힘();
     var 미리 = 금액미리보기(견적편집.내용);
     if (!막힘 && !미리.됨) 막힘 = '너무 큰 금액입니다';
+    if (!막힘 && 미리.맞출오류) 막힘 = 미리.맞출오류;
     if (막힘) {
       저장막힘알림(막힘);
       return Promise.resolve({ 실패: true, message: 막힘 });
