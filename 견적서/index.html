@@ -18,6 +18,12 @@ body{
   background:var(--bg);color:var(--fg);font-family:var(--font);font-size:16px;line-height:1.5;
   padding:8px 16px 16px;
 }
+.home{
+  --accent:#d9607c;--accent-fg:#ffffff;--box:#fffdf9;--line:#e0cfc2;
+  background:#fffdf9;border-width:2px;border-color:#e0cfc2;gap:12px;
+}
+.home .go{min-height:64px;font-size:18px;border-radius:16px}
+.made{margin:12px 0 0;text-align:center;font-size:12px;color:var(--muted)}
 .wrap{width:100%;max-width:720px;margin:0 auto;min-width:0}
 .wrap.wide{max-width:720px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:14px;min-width:0}
@@ -524,7 +530,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return err;
   }
   function 머리(화면이름) {
-    return '<header class="topbar"><h1>상담견적</h1></header>';
+    var 제목 = 화면이름 === '메인' ? '요술손 케이터링' : '상담견적';
+    return '<header class="topbar"><h1>' + 제목 + '</h1></header>';
   }
 
   /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
@@ -4516,32 +4523,24 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 메인그리기(res) {
     안내지우기();
     var 화면 = (res && res.화면) || [];
-    var 목록 = 화면.length ? '<ul class="screens">' + 화면.map(function (이름) {
-      return '<li></li>';
-    }).join('') + '</ul>' : '<p class="note">볼 수 있는 화면이 아직 없습니다. 관리자에게 알려 주세요.</p>';
-    var 대기 = res && res.관리자 && res.대기수 ? '<p class="note" id="waitCount">승인 대기 ' + Number(res.대기수) + '명</p>' : '';
+    var 견적열림 = 화면.indexOf('금액이 있는 견적서 화면') >= 0;
+    var 메뉴열림 = 견적열림 || 화면.indexOf('메뉴 관리') >= 0;
+    var 승인글 = res && res.관리자 && res.대기수 ? '승인 대기 ' + Number(res.대기수) + '명' : '승인';
     app.innerHTML =
-      '<section class="card">' +
+      '<section class="card home">' +
         머리('메인') +
-        '<p class="who" id="who"></p>' +
-        '<p class="note">내가 볼 수 있는 화면</p>' +
-        목록 +
-        대기 +
-        (화면.indexOf('금액이 있는 견적서 화면') >= 0 ? '<button class="btn" id="quoteBtn" type="button">견적서</button>' : '') +
-        (화면.indexOf('금액이 있는 견적서 화면') >= 0 || 화면.indexOf('메뉴 관리') >= 0 ? '<button class="btn sub" id="menuBtn" type="button">메뉴 관리</button>' : '') +
-        (res && res.관리자 ? '<button class="btn" id="approveBtn" type="button">승인 화면</button>' : '') +
-        (res && res.관리자 ? '<button class="btn sub" id="rawBtn" type="button">로우 읽기 시험</button>' : '') +
+        (견적열림 ? '<button class="btn go" id="quoteBtn" type="button">상담견적</button>' : '') +
+        (메뉴열림 ? '<button class="btn sub" id="menuBtn" type="button">메뉴 관리</button>' : '') +
+        (res && res.관리자 ? '<button class="btn sub" id="approveBtn" type="button">' + 승인글 + '</button>' : '') +
         '<button class="btn sub" id="logoutBtn" type="button">로그아웃</button>' +
+        '<p class="made">만든이 by 김팀장</p>' +
       '</section>';
-    document.getElementById('who').textContent = (res && res.이름) || '';
     try {
       var 계정 = (res && res.이름) || '';
       var 이전계정 = localStorage.getItem('견적서_계정') || '';
       if (이전계정 && 계정 && 이전계정 !== 계정) 초안모두지우기();
       if (계정) localStorage.setItem('견적서_계정', 계정);
     } catch (e) { /* 계정 비교 불가 */ }
-    var items = app.querySelectorAll('.screens li');
-    화면.forEach(function (이름, i) { if (items[i]) items[i].textContent = 이름; });
     document.getElementById('logoutBtn').addEventListener('click', function () {
       토큰저장('');
       목록원본비우기();
@@ -4559,7 +4558,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     if (res && res.관리자) {
       document.getElementById('approveBtn').addEventListener('click', function () { 승인그리기(); });
-      document.getElementById('rawBtn').addEventListener('click', function () { 로우시험그리기(); });
     }
     자정예약();
   }
@@ -4567,7 +4565,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 화면체크(고른것, 접두) {
     return '<div class="checks">' + 화면설명.map(function (화면, i) {
       var id = 접두 + i;
-      var 체크 = (고른것 || []).indexOf(화면.이름) >= 0 ? ' checked' : '';
+      var 기본 = !고른것 || !고른것.length;
+      var 체크 = 기본 || (고른것 || []).indexOf(화면.이름) >= 0 ? ' checked' : '';
       return '<label class="check"><input type="checkbox" id="' + id + '" value="' + 화면.이름 + '"' + 체크 + '>' +
         '<span><b>' + 화면.이름 + '</b><small>' + 화면.설명 + '</small></span></label>';
     }).join('') + '</div>';
