@@ -96,7 +96,7 @@ var 배송연결 = (function () {
       sang: '아니오',
       type: 종류,
       name: 글(머리.고객명).trim(),
-      org: '',
+      org: 글(머리.소속).trim(),
       date: 날짜(머리.행사일자),
       arrive: 시각(머리.도착시간),
       eventTime: 행사시간(머리),
