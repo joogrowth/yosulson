@@ -1408,7 +1408,7 @@ function quoteInquiry_(req) {
 
 function feeAmount_(값) {
   var 글 = String(값 == null ? '' : 값).replace(/,/g, '').trim();
-  if (!/^\d+$/.test(글)) fail_('bad', '배송비를 숫자로 적어 주세요.');
+  if (!/^\d+$/.test(글)) fail_('bad', '운송비를 숫자로 적어 주세요.');
   return Number(글);
 }
 

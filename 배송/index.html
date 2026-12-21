@@ -729,7 +729,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         return out;
       }
       var feeText = String(b.fee == null ? '' : b.fee).replace(/,/g, '').trim();
-      if (!/^\d+$/.test(feeText)) return bad('bad', '배송비를 숫자로 적어 주세요.');
+      if (!/^\d+$/.test(feeText)) return bad('bad', '운송비를 숫자로 적어 주세요.');
       feeRow.fee = Number(feeText);
       demoSave();
       out.fee = feeRow.fee;
@@ -1314,7 +1314,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       naverCalBtn(true) +
       '<div id="delDraftBox"></div></div>' +
       (S.role === 'admin'
-        ? '<div class="card"><div class="field"><label for="quoteFee">배송비 (원)</label><input id="quoteFee" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r.fee == null ? '' : r.fee) + '"></div>' +
+        ? '<div class="card"><div class="field"><label for="quoteFee">운송비 (원)</label><input id="quoteFee" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r.fee == null ? '' : r.fee) + '"></div>' +
           '<div class="btns"><button class="btn" id="sendFee" type="button">견적서에 운송비 넣기</button></div>' +
           '<p class="muted" id="feeHint">출발시간은 작업지시서 출발 칸에 자동기입</p>' +
           '<p class="muted" id="feeNote"></p><div id="feePick"></div></div>'
@@ -1367,7 +1367,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     }
     function send(quoteId, confirmed, departConfirmed) {
       var fee = String($('#quoteFee').value || '').replace(/,/g, '').trim();
-      if (!/^\d+$/.test(fee)) { note('배송비를 숫자로 적어 주세요.'); return; }
+      if (!/^\d+$/.test(fee)) { note('운송비를 숫자로 적어 주세요.'); return; }
       busy(btn, true);
       note('');
       api('quoteFeeSend', { id: r.id, fee: fee, quoteId: quoteId || r.quoteId || '', confirm: !!confirmed, 출발확인: !!departConfirmed }).then(function (res) {
