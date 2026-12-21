@@ -157,6 +157,10 @@ var 배송화면 = fs.readFileSync(path.join(__dirname, '..', '..', '배송', 'i
 확인(배송화면.indexOf('id="saveWait"') >= 0 && 배송화면.indexOf('>저장</button>') >= 0, '견적의뢰 화면에는 저장 단추가 있다');
 확인(배송화면.indexOf("api('saveDraft', { id: row.id, draft: dd, status: STATUS_WAIT }") >= 0, '견적의뢰 저장은 완료로 넘기지 않고 문의 칸만 남긴다');
 확인(배송화면.indexOf('function viewDone') < 배송화면.indexOf('id="saveWait"') && 배송화면.slice(배송화면.indexOf('function viewDone'), 배송화면.indexOf('function bindQuoteFee')).indexOf('id="saveWait"') < 0, '견적완료 출력 화면에는 저장 단추가 없다');
+var 의뢰화면 = 배송화면.slice(배송화면.indexOf('function viewSpecs'), 배송화면.indexOf('// 지난 건에서 불러오기'));
+확인(의뢰화면.indexOf('<h2>견적문의</h2>') < 0 && 의뢰화면.indexOf('위 견적문의의 도착') < 0, '견적의뢰 위 상자에는 견적문의 제목과 도착 안내가 없다');
+확인(의뢰화면.indexOf('견적의뢰의 글') >= 0 && 의뢰화면.indexOf('문의로 돌리기') < 0 && 의뢰화면.indexOf('>되돌리기</button>') >= 0, '견적의뢰 글 제목과 되돌리기 단추가 있다');
+확인(의뢰화면.indexOf('id="saveWait"') < 의뢰화면.indexOf('id="copy"') && 의뢰화면.indexOf('id="copy"') < 의뢰화면.indexOf('id="delDraft"') && 의뢰화면.indexOf('id="delDraft"') < 의뢰화면.indexOf('id="midStatus"') && 의뢰화면.indexOf('id="midStatus"') < 의뢰화면.indexOf('id="save"'), '견적의뢰 단추는 저장·복사·삭제 다음 되돌리기·카톡·견적완료다');
 
 var 배송다리 = fs.readFileSync(path.join(__dirname, '..', '..', '배송', 'apps-script', 'Code.js'), 'utf8');
 확인(배송다리.indexOf('loc.obj.notes = d.notes') >= 0 && 배송다리.indexOf('notesOnly: true') >= 0, '견적서를 저장하면 의뢰·완료 배송건도 품목·특이사항만 맞춘다');

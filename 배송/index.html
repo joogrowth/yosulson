@@ -1468,12 +1468,10 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     mount(topbar() +
       '<button class="ghost" id="back" type="button" style="align-self:flex-start">← 목록</button>' +
       '<h1>' + rowTitle(row) + ' <span id="stChip">' + statusChip(row.status) + '</span></h1>' +
-      '<div class="card" id="draftCard"><div class="topbar"><h2>견적문의</h2><span class="right"><button class="ghost" id="delDraft" type="button">삭제</button></span></div>' +
-      '<div id="delDraftBox"></div>' +
+      '<div class="card" id="draftCard">' +
       draftFormHTML(d) + '</div>' +
       '<div class="card" id="specsCard"><h2>제원 입력</h2>' +
       '<div class="field" id="departField"' + (isPickup(d.type) ? ' hidden' : '') + '><label for="depart">출발</label>' + timeInputHTML('depart', row.depart || '', '출발') + '</div>' +
-      '<div class="field"><span class="muted">위 견적문의의 도착 시각을 씁니다.</span></div>' +
       '<div id="costFields">' +
       '<div class="cols"><div class="field"><label for="km">편도거리 (km)</label><input id="km" type="number" min="0" step="any" inputmode="decimal" value="' + esc(n(row.km)) + '"></div>' +
       '<div class="field"><label for="fuel">편도 연료비 (원)</label><input id="fuel" type="number" min="0" step="any" inputmode="numeric" value="' + esc(n(row.fuel)) + '"></div></div>' +
@@ -1485,13 +1483,15 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="card"><h2>지난 건에서 불러오기</h2>' +
       '<input id="pq" type="search" placeholder="이름 또는 전화번호" autocomplete="off">' +
       '<div class="past" id="past"></div></div>' +
-      '<div class="card"><h2>최종 견적 글</h2><pre class="msg" id="finalPre"></pre>' +
+      '<div class="card"><h2>' + (canonStatus(row.status) === STATUS_WAIT ? '견적의뢰의 글' : '최종 견적 글') + '</h2><pre class="msg" id="finalPre"></pre>' +
       (canonStatus(row.status) === STATUS_WAIT
         ? '<div class="btns"><button class="btn sub" id="saveWait" type="button">저장</button>' +
+          '<button class="btn sub" id="copy" type="button">복사</button>' +
+          '<button class="btn sub" id="delDraft" type="button">삭제</button></div>' +
+          '<div id="delDraftBox"></div>' +
+          '<div class="btns"><button class="btn sub" id="midStatus" type="button">되돌리기</button>' +
+          kakaoShareBtn() +
           '<button class="btn" id="save" type="button">견적완료</button></div>' +
-          '<div class="btns"><button class="btn sub" id="midStatus" type="button">문의로 돌리기</button></div>' +
-          '<div class="btns"><button class="btn sub" id="copy" type="button">복사</button>' +
-          kakaoShareBtn() + '</div>' +
           naverCalBtn(true)
         : '<div class="btns"><button class="btn sub" id="copy" type="button">복사</button>' +
           '<button class="btn sub" id="midStatus" type="button">의뢰로</button>' +
@@ -1546,7 +1546,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     recompute();
 
     $('#back').addEventListener('click', viewList);
-    $('#delDraft').addEventListener('click', function () { confirmDeleteDraft(row, $('#delDraft')); });
+    var delBtn = $('#delDraft');
+    if (delBtn) delBtn.addEventListener('click', function () { confirmDeleteDraft(row, delBtn); });
     $('#copy').addEventListener('click', function () {
       var r = recompute();
       if (!r) {
@@ -1584,7 +1585,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         });
       });
     }
-    // 의뢰 화면: 문의로 돌리기 / 완료에서 수정 중: 의뢰로 돌리기. 문의·제원 값은 남긴다.
+    // 의뢰 화면: 되돌리기는 문의로. 완료에서 수정 중: 의뢰로. 문의·제원 값은 남긴다.
     $('#midStatus').addEventListener('click', function () {
       var dd = readDraft();
       var toWriting = row.status !== STATUS_DONE;
