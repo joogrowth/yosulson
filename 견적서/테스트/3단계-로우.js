@@ -278,7 +278,7 @@ var 합계 = 양식도구.금액미리보기(복사);
 확인(미리.최종금액 === 합계.최종금액 && 미리.세액 === 합계.세액 && 미리.공급가액 === 합계.공급가액, '최종금액이 합계 칸과 같은 숫자다');
 확인(미리.줄.map(function (줄) { return 줄.구분; }).join('|') === '견적|할인|직접' && 미리.줄[1].금액 < 0 && 미리.줄[0].구성.join(',') === '시험메뉴', '순서는 견적 줄, 할인(마이너스), 직접 입력 줄이다');
 확인(JSON.stringify(미리).indexOf('예약금') < 0 && JSON.stringify(미리).indexOf('999') < 0 && 미리.행사시간 === '오전 9:00 ~ 오후 2:30', '예약금이 안 나오고 행사시간은 시작과 끝이다');
-var 창함수 = 입력글.slice(입력글.indexOf('function 견적서창열기'), 입력글.indexOf('function 확정묻기'));
+var 창함수 = 입력글.slice(입력글.indexOf('function 견적서창열기'), 입력글.indexOf('function 되돌리기묻기'));
 var 창키 = 입력글.slice(입력글.indexOf('function 견적서창키'), 입력글.indexOf('function 견적서창열기'));
 확인(창함수.indexOf("닫기.textContent = '닫기'") >= 0 && 창함수.indexOf('견적서창닫기') >= 0 && 창키.indexOf("이벤트.key === 'Escape'") >= 0 && 창키.indexOf('견적서창닫기()') >= 0 && 창함수.indexOf("document.body.style.overflow = 'hidden'") >= 0, '닫기·Esc로 닫힌다');
 var 가둠글 = 입력글.slice(입력글.indexOf('function 견적서수'), 입력글.indexOf('function 견적서칸'));
@@ -384,9 +384,9 @@ var 같은세션 = 재시도함수(2, 2, true, false);
 확인(창함수.indexOf("빈.colSpan = 2") >= 0 && 창함수.indexOf("className = 'blank'") >= 0 && 입력글.indexOf('.preview-final .label{background:#ffff00}') >= 0 && 입력글.indexOf('.preview-sum td.blank{border-top:none;border-right:none;border-bottom:none') >= 0, '합계 왼쪽은 안쪽 선이 없고 노란색은 최종금액 라벨만이다');
 확인(입력글.indexOf('function 로그인그리기') >= 0 && 입력글.slice(입력글.indexOf('function 로그인그리기'), 입력글.indexOf('function 로그인그리기') + 220).indexOf('도장세션비우기()') >= 0, '로그인 화면으로 돌아가면 도장 세션을 비운다');
 확인(창함수.indexOf("견적서칸(왼쪽, '행사장소'") < 창함수.indexOf("견적서칸(왼쪽, '도착시간'") && 창함수.indexOf("견적서칸(왼쪽, '도착시간'") < 창함수.indexOf("견적서칸(왼쪽, '행사시간'") && 창함수.indexOf('행사유형') < 0 && 창함수.indexOf('전달방식') < 0 && 창함수.indexOf('예약금') < 0 && 창함수.indexOf('입금') < 0, '견적서 보기는 행사장소와 행사시간 사이에 도착시간을 두고 행사유형·전달방식·예약금은 없다');
-var 동작 = 입력글.slice(입력글.indexOf("단추('견적서 보기'"), 입력글.indexOf('function 견적서돈'));
-확인(동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") >= 0 && 동작.indexOf("단추('견적서 보기', 'btn sub', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
-확인(동작.indexOf("단추('배송 견적 문의', 'btn sub', 배송문의보내기)") >= 0 && 동작.indexOf("단추('배송 견적 문의', 'btn sub', 배송문의보내기)") < 동작.indexOf('if (!견적편집.읽기전용)') && 입력글.indexOf("요청('견적 배송문의'") >= 0, '배송 견적 문의 단추는 미입금과 입금과 최종확정과 잠긴 견적에서도 보인다');
+var 동작 = 입력글.slice(입력글.indexOf("단추(조회, '배송 견적 문의'"), 입력글.indexOf('function 견적서돈'));
+확인(동작.indexOf("단추(조회, '견적서 보기', 'btn sub', 견적서창열기)") >= 0 && 동작.indexOf("단추(조회, '견적서 보기', 'btn sub', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
+확인(동작.indexOf("단추(조회, '배송 견적 문의', 'btn sub', 배송문의보내기)") >= 0 && 동작.indexOf("단추(조회, '배송 견적 문의', 'btn sub', 배송문의보내기)") < 동작.indexOf("단추(조회, '견적서 보기', 'btn sub', 견적서창열기)") && 동작.indexOf("단추(조회, '견적서 보기', 'btn sub', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)') && 입력글.indexOf("요청('견적 배송문의'") >= 0, '배송 견적 문의 단추는 견적서 보기보다 앞에 있고 미입금과 입금과 최종확정과 잠긴 견적에서도 보인다');
 
 var 자리빵 = 화면.로우읽기.입구({
   종류: '자리',
@@ -454,7 +454,7 @@ var 빈분류 = 화면.로우읽기.입구({ 종류: '추가', 이름: '다른�
 확인(빈분류.됨 === false && 빈분류.이유 === '분류를 골라 주세요.', '분류가 없으면 넣지 않는다');
 확인(입력글.indexOf("요청('로우 메뉴 추가'") >= 0 && 입력글.indexOf("빈칸.textContent = '분류'") >= 0 && 입력글.indexOf('분류 고르기') < 0 && 입력글.indexOf("이름 !== '스프레드'") >= 0 && 입력글.indexOf("등록열기.textContent = '새 메뉴 등록'") >= 0 && 입력글.indexOf("등록닫기.textContent = '닫기'") >= 0 && 입력글.indexOf('등록상자.hidden = true') >= 0 && 입력글.indexOf('등록상자.hidden = 없음알림.hidden') < 0 && 입력글.indexOf('등록줄.appendChild(등록분류)') >= 0 && 입력글.indexOf('전처리 재료') >= 0 && 입력글.indexOf("id=\"menuBtn\"") >= 0 && 입력글.indexOf('.newmenu-row select{flex:0 0 7.6rem') >= 0, '견적서에서 분류와 전처리를 적어 새 메뉴를 등록하고 메뉴 관리가 있다');
 확인(입력글.indexOf('id="menuAddOpen"') >= 0 && 입력글.indexOf('새메뉴 추가') >= 0 && 입력글.indexOf('id="menuFind"') >= 0 && 입력글.indexOf("수정.textContent = '수정'") >= 0 && 입력글.indexOf("삭제.textContent = '삭제'") >= 0 && 입력글.indexOf("고치기.textContent = '고치기'") < 0 && 입력글.indexOf('메뉴 이름을 검색하거나 분류를 고르세요.') >= 0, '메뉴 관리는 검색한 메뉴만 보여 주고 수정과 삭제를 둔다');
-확인(입력글.indexOf('.dock{') >= 0 && 입력글.indexOf('position:static;width:100%') >= 0 && 입력글.indexOf('position:fixed;left:0;right:0;bottom:0') < 0 && 입력글.indexOf('<div id="quotePay"></div>') >= 0 && 입력글.indexOf('id="quoteActions"') > 입력글.indexOf('<div id="quotePay"></div>') && 입력글.indexOf('.dock-actions{display:flex;flex-wrap:wrap;gap:8px;min-width:0}') >= 0 && 입력글.indexOf('1fr 1.15fr 1fr 0.8fr') < 0, '견적서 보기와 최종확정 줄은 금액 창 아래에서 함께 스크롤되고 단추가 넘치면 줄을 바꾼다');
+확인(입력글.indexOf('.dock{') >= 0 && 입력글.indexOf('position:static;width:100%') >= 0 && 입력글.indexOf('position:fixed;left:0;right:0;bottom:0') < 0 && 입력글.indexOf('<div id="quotePay"></div>') >= 0 && 입력글.indexOf('id="quoteActions"') > 입력글.indexOf('<div id="quotePay"></div>') && 입력글.indexOf('.dock-actions{display:flex;flex-direction:column;gap:12px;min-width:0}') >= 0 && 입력글.indexOf('.action-row{display:flex;flex-wrap:wrap;gap:8px;min-width:0}') >= 0 && 입력글.indexOf('1fr 1.15fr 1fr 0.8fr') < 0, '견적서 보기와 최종확정 줄은 금액 창 아래에서 함께 스크롤되고 단추가 넘치면 줄을 바꾼다');
 
 if (실패) {
   console.error('실패 ' + 실패);
