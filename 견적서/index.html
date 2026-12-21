@@ -255,6 +255,15 @@ body:has(.wrap.quote){background:#f6f2ec}
 .chip{min-height:36px;height:auto;padding:6px 12px;border-radius:999px;border:1px solid #eadfd4;background:#fff;color:var(--fg);font-size:14px}
 .chip.on{background:#d9607c;color:#fff;border-color:#d9607c}
 .dash{border:1px dashed #d9607c;color:#d9607c;background:transparent;border-radius:999px;min-height:36px;padding:6px 12px}
+.payadd{display:flex;flex-wrap:nowrap;align-items:stretch;gap:4px;min-width:0;width:100%}
+.payadd .chip,.payadd .dash{
+  flex:1 1 0;min-width:0;min-height:32px;height:auto;padding:4px 2px;font-size:11px;line-height:1.2;
+  white-space:normal;text-align:center;word-break:keep-all
+}
+@media (min-width:768px){
+  .payadd{gap:6px}
+  .payadd .chip,.payadd .dash{min-height:36px;padding:6px 4px;font-size:13px}
+}
 .pinknote input,.pinknote textarea{color:#d9607c;font-weight:700}
 .top2{display:flex;flex-direction:column;gap:12px;min-width:0}
 @media (min-width:768px){
@@ -2809,6 +2818,39 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     제목.textContent = '금액';
     상자.appendChild(제목);
     var 잠금 = 견적편집.읽기전용;
+    var 고정이름 = ['출장비', '운송비', '수거비', '와인잔 대여', '테이블 대여', '테이블보 대여'];
+    function 직접이름있나(이름) {
+      return (견적편집.내용.자유줄 || []).some(function (줄) {
+        return 줄.종류 === '직접' && String(줄.이름 || '').trim() === 이름;
+      });
+    }
+    function 직접줄넣기(이름) {
+      if (이름 && 직접이름있나(이름)) return;
+      견적편집.내용.자유줄 = 견적편집.내용.자유줄 || [];
+      견적편집.내용.자유줄.push({ 종류: '직접', 이름: 이름 || '', 수량: '', 단가: '', 금액: '' });
+      초안예약();
+      금액상자그리기();
+      견적금액그리기();
+    }
+    if (!잠금) {
+      var 더함 = document.createElement('div');
+      더함.className = 'payadd';
+      고정이름.forEach(function (이름) {
+        var 칩 = document.createElement('button');
+        칩.type = 'button';
+        칩.className = 'chip' + (직접이름있나(이름) ? ' on' : '');
+        칩.textContent = 이름;
+        칩.addEventListener('click', function () { 직접줄넣기(이름); });
+        더함.appendChild(칩);
+      });
+      var 빈줄단추 = document.createElement('button');
+      빈줄단추.type = 'button';
+      빈줄단추.className = 'dash';
+      빈줄단추.textContent = '직접입력';
+      빈줄단추.addEventListener('click', function () { 직접줄넣기(''); });
+      더함.appendChild(빈줄단추);
+      상자.appendChild(더함);
+    }
     function 금액칸(표시) {
       var 칸묶음 = document.createElement('label');
       칸묶음.className = 'field';
@@ -2924,17 +2966,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       직접칸.appendChild(율알림);
       할인칩.appendChild(직접칸);
       상자.appendChild(할인칩);
-      var 직접단추 = document.createElement('button');
-      직접단추.type = 'button';
-      직접단추.className = 'dash';
-      직접단추.textContent = '+ 직접 입력';
-      직접단추.addEventListener('click', function () {
-        견적편집.내용.자유줄.push({ 종류: '직접', 이름: '', 수량: '', 단가: '', 금액: '' });
-        초안예약();
-        금액상자그리기();
-        견적금액그리기();
-      });
-      상자.appendChild(직접단추);
     }
     var 세금 = document.createElement('div');
     세금.className = 'taxrow';
