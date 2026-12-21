@@ -260,8 +260,7 @@ var 옛지남 = g.처리({ action: '메인', 토큰: 옛토큰 }, 시계);
 
 var 화면글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 [
-  '견적서 프로그램',
-  "지금 화면: ",
+  '상담견적',
   "머리('로그인')",
   "머리('가입 신청')",
   "머리('승인')",
@@ -293,6 +292,7 @@ var 화면글 = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8'
 ].forEach(function (문구) {
   확인(화면글.indexOf(문구) >= 0, '화면에 「' + 문구 + '」가 있다');
 });
+확인(화면글.indexOf('지금 화면') < 0 && 화면글.indexOf('견적서 프로그램') < 0, '지금 화면 줄과 견적서 프로그램 이름은 없다');
 
 파일.concat(['appsscript.json']).forEach(function (이름) {
   var 글 = fs.readFileSync(path.join(스크립트, 이름), 'utf8');
