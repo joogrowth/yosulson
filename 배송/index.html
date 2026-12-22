@@ -1663,6 +1663,17 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         if (res.시트반영 === false) 줄.push('구글시트는 다시 열어 확인해 주세요.');
         return 줄.join(' ');
       };
+      // 화면 안 확인 상자 (브라우저 기본 창을 쓰지 않는다)
+      var syncAsk = function (text, okLabel, onOk, onNo) {
+        var box = $('#syncPick');
+        if (!box) return;
+        box.innerHTML = '<div class="card" id="syncAsk"><p id="syncAskText" style="white-space:pre-wrap"></p>' +
+          '<div class="btns"><button class="btn" id="syncAskYes" type="button">' + esc(okLabel) + '</button>' +
+          '<button class="btn sub" id="syncAskNo" type="button">취소</button></div></div>';
+        $('#syncAskText').textContent = text;
+        $('#syncAskYes').addEventListener('click', function () { box.innerHTML = ''; onOk(); });
+        $('#syncAskNo').addEventListener('click', function () { box.innerHTML = ''; onNo(); });
+      };
       var syncPicks = function (list) {
         var box = $('#syncPick');
         if (!box) return;
@@ -1697,13 +1708,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           if (e.code === 'confirm') {
             var 글 = (res.가견적 ? '이 견적서는 가견적입니다. ' : '') +
               ((res.변경 || []).length ? '견적서에서 아래처럼 바뀝니다.\n' + changeLines(res.변경) + '\n보낼까요?' : '최신 운송비로 바꿀까요?');
-            if (window.confirm(글)) syncSend(res.내부번호 || quoteId, true, departConfirmed);
-            else syncNote('견적서는 바꾸지 않았습니다.');
+            syncAsk(글, '보내기', function () { syncSend(res.내부번호 || quoteId, true, departConfirmed); }, function () { syncNote('견적서는 바꾸지 않았습니다.'); });
             return;
           }
           if (e.code === 'depart') {
-            if (window.confirm('작업지시서 출발이 ' + res.현재출발 + '인데 ' + res.새출발 + '으로 바꿀까요?')) syncSend(res.내부번호 || quoteId, true, true);
-            else syncNote('견적서는 바뀌었고, 작업지시서는 바꾸지 않았습니다.');
+            syncAsk('작업지시서 출발이 ' + res.현재출발 + '인데 ' + res.새출발 + '으로 바꿀까요?', '바꾸기', function () { syncSend(res.내부번호 || quoteId, true, true); }, function () { syncNote('견적서는 바뀌었고, 작업지시서는 바꾸지 않았습니다.'); });
             return;
           }
           if (e.code === 'many') {
