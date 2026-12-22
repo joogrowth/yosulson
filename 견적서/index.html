@@ -323,6 +323,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .catadd{min-height:36px;height:36px;padding:0 10px;font-size:14px}
 .menuname{min-width:0;overflow-wrap:anywhere}
 .miss{margin:0;color:#d9607c;font-size:12px;font-weight:700}
+.miss.own{color:#6b7384;font-weight:600}
 .newmenu{display:flex;flex-direction:column;gap:8px;min-width:0}
 .newmenu[hidden]{display:none}
 .newmenu-row{display:flex;gap:8px;align-items:center;min-width:0}
@@ -2484,8 +2485,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           이름.value = 구성.이름;
           이름.disabled = 잠금;
           var 없음 = document.createElement('p');
-          없음.className = 'miss';
-          없음.textContent = '로우에 없음';
+          없음.className = 'miss own';
+          없음.textContent = '직접 적은 메뉴 · 지시서 전처리 칸은 비어 있음';
           없음.hidden = !로우불러옴 || !메뉴연결({ 종류: '판단', 분류: 구성.분류, 이름: 구성.이름, 메뉴: 로우캐시.메뉴 }).로우없음;
           var 이름알림 = document.createElement('p');
           이름알림.className = 'miss';
