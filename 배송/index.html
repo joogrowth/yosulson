@@ -799,6 +799,20 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       out.시트반영 = true;
       return out;
     }
+    if (b.action === 'quoteSync') {
+      var syncRow = rows.filter(function (x) { return x.id === b.id; })[0];
+      if (!syncRow) return bad('notfound', '해당 건을 찾을 수 없습니다.');
+      if (canonStatus(syncRow.status) !== STATUS_WAIT) return bad('bad', '견적의뢰에서만 최신 정보를 보낼 수 있습니다.');
+      Object.keys(b.draft || {}).forEach(function (k) { syncRow[k] = b.draft[k]; });
+      syncRow.depart = b.depart || '';
+      if (String(b.fee || '') !== '') syncRow.fee = Number(b.fee);
+      demoSave();
+      out.row = demoView(syncRow);
+      out.바뀐항목 = [];
+      out.지시서 = { 있음: false };
+      out.시트반영 = true;
+      return out;
+    }
     if (b.action === 'naverCalendar') {
       var nr = rows.filter(function (x) { return x.id === b.id; })[0];
       if (!nr) return bad('notfound', '해당 건을 찾을 수 없습니다.');
@@ -1413,15 +1427,12 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<button class="btn sub" id="toWriting" type="button">문의로</button></div>' +
       naverCalBtn(true) +
       '<div id="delDraftBox"></div></div>' +
-      (S.role === 'admin'
-        ? '<div class="card"><div class="field"><label for="quoteFee">운송비 (원)</label><input id="quoteFee" type="number" min="0" step="1" inputmode="numeric" value="' + esc(r.fee == null ? '' : r.fee) + '"></div>' +
-          '<div class="btns"><button class="btn" id="sendFee" type="button">견적서에 운송비 넣기</button></div>' +
-          '<p class="muted" id="feeHint">출발시간은 작업지시서 출발 칸에 자동기입</p>' +
-          '<p class="muted" id="feeNote"></p><div id="feePick"></div></div>'
+      (r.fee !== '' && r.fee != null
+        ? '<div class="card"><p id="feeShown">운송비 <b>' + esc(money(r.fee)) + '원</b></p>' +
+          '<p class="muted">고치려면 「견적의뢰로」를 눌러 의뢰 화면에서 「최신 정보 보내기」를 누르세요.</p></div>'
         : ''));
     bindTop();
     $('#finalPre').textContent = displayedQuoteText(r);
-    bindQuoteFee(r);
     $('#back').addEventListener('click', viewList);
     $('#copy').addEventListener('click', function () { copyText(displayedQuoteText(r)); });
     bindKakaoShare(function () { return displayedQuoteText(r); });
@@ -1439,70 +1450,6 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     $('#toWriting').addEventListener('click', function () { revert(STATUS_WRITING, 'toWriting', '견적문의로 되돌렸습니다'); });
     $('#delDraft').addEventListener('click', function () { confirmDeleteDraft(r, $('#delDraft')); });
     bindNaverCal(function () { return r.id; });
-  }
-
-  function bindQuoteFee(r) {
-    var btn = $('#sendFee');
-    if (!btn) return;
-    function note(text) { var el = $('#feeNote'); if (el) el.textContent = text || ''; }
-    function feePutNote(fee, depart, kept, sheetOk) {
-      var 금액글 = Number(fee).toLocaleString('ko-KR') + '원';
-      var 글;
-      if (kept && depart) 글 = '운송비 ' + 금액글 + '. 출발은 ' + depart + ' 그대로입니다.';
-      else if (depart) 글 = '운송비 ' + 금액글 + ', 출발 ' + depart + '. 지시서를 만들면 출발 칸에 들어갑니다.';
-      else 글 = '운송비 ' + 금액글 + '를 넣었습니다.';
-      if (sheetOk === false) 글 += ' 구글시트는 다시 열어 확인해 주세요.';
-      return 글;
-    }
-    function picks(list) {
-      var box = $('#feePick');
-      if (!box) return;
-      box.innerHTML = (list || []).map(function (항, i) {
-        var 이름 = [항.견적번호 || '견적서', 항.행사일 || '', 항.상태 || ''].filter(Boolean).join(' · ');
-        return '<button class="btn sub" type="button" data-quote="' + esc(항.내부번호) + '">' + esc(이름 || ('견적서 ' + (i + 1))) + '</button>';
-      }).join('');
-      $all('[data-quote]', box).forEach(function (b) {
-        b.addEventListener('click', function () { send(b.getAttribute('data-quote'), false); });
-      });
-    }
-    function send(quoteId, confirmed, departConfirmed) {
-      var fee = String($('#quoteFee').value || '').replace(/,/g, '').trim();
-      if (!/^\d+$/.test(fee)) { note('운송비를 숫자로 적어 주세요.'); return; }
-      busy(btn, true);
-      note('');
-      api('quoteFeeSend', { id: r.id, fee: fee, quoteId: quoteId || r.quoteId || '', confirm: !!confirmed, 출발확인: !!departConfirmed }).then(function (res) {
-        if (res.row) upsertRow(res.row);
-        r.fee = fee;
-        if (res.내부번호) r.quoteId = res.내부번호;
-        picks([]);
-        if (res.출발다름) {
-          if (window.confirm('출발이 ' + res.현재출발 + '인데 ' + res.새출발 + '으로 바꿀까요?')) {
-            send(quoteId || r.quoteId || '', confirmed, true);
-            return;
-          }
-          note(feePutNote(fee, res.현재출발, true, res.시트반영));
-          toast('견적서에 운송비를 넣었습니다');
-          return;
-        }
-        note(feePutNote(fee, res.출발시간, false, res.시트반영));
-        toast('견적서에 운송비를 넣었습니다');
-      }).catch(function (e) {
-        if (e.code === 'draft') {
-          var draftId = (e.res && e.res.내부번호) || quoteId;
-          if (window.confirm('이 견적서는 가견적입니다. 최신 운송비로 바꿀까요?')) send(draftId, true, departConfirmed);
-          else note('가견적 운송비는 바꾸지 않았습니다.');
-          return;
-        }
-        if (e.code === 'many') {
-          note(e.message || '맞는 견적서가 여러 건입니다. 한 건을 골라 주세요.');
-          picks((e.res && e.res.후보) || []);
-          return;
-        }
-        note(e.message || '견적서에 운송비를 넣지 못했습니다.');
-        fail(e);
-      }).finally(function () { busy(btn, false); });
-    }
-    btn.addEventListener('click', function () { send(r.quoteId || '', false); });
   }
 
   /* ───────── 팀장님: 제원 입력 ───────── */
@@ -1579,7 +1526,14 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<div class="field"><label for="park">주차비 (원)</label><input id="park" type="number" min="0" step="any" inputmode="numeric" value="' + esc(n(row.park)) + '"></div></div>' +
       durHTML('go', '도착소요시간') + durHTML('back', '복귀소요시간') +
       '</div>' +
-      '<p class="muted" id="pickupCostHint" hidden>픽업은 거리·연료·소요시간 없이 완료합니다.</p></div>' +
+      '<p class="muted" id="pickupCostHint" hidden>픽업은 거리·연료·소요시간 없이 완료합니다.</p>' +
+      (canonStatus(row.status) === STATUS_WAIT
+        ? '<div id="syncBox"' + (isPickup(d.type) ? ' hidden' : '') + '>' +
+          '<div class="cols"><div class="field"><label for="quoteFee">운송비 (원)</label><input id="quoteFee" type="number" min="0" step="1" inputmode="numeric" value="' + esc(n(row.fee)) + '"></div>' +
+          '<div class="field"><label>&nbsp;</label><button class="btn" id="sendLatest" type="button">최신 정보 보내기</button></div></div>' +
+          '<p class="muted" id="syncHint">운송비·주소·날짜·시간·출발을 견적서와 작업지시서에 보냅니다.</p>' +
+          '<p class="muted" id="syncNote"></p><div id="syncPick"></div></div>'
+        : '') + '</div>' +
       '<div class="card"><h2>지난 건에서 불러오기</h2>' +
       '<input id="pq" type="search" placeholder="이름 또는 전화번호" autocomplete="off">' +
       '<div class="past" id="past"></div></div>' +
@@ -1606,9 +1560,11 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       var box = $('#costFields');
       var hint = $('#pickupCostHint');
       var dep = $('#departField');
+      var sync = $('#syncBox');
       if (box) box.hidden = !!pickup;
       if (hint) hint.hidden = !pickup;
       if (dep) dep.hidden = !!pickup;
+      if (sync) sync.hidden = !!pickup;
     }
     syncCostFields();
 
@@ -1684,6 +1640,85 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           if (saveBtn) saveBtn.disabled = false;
         });
       });
+    }
+    // 의뢰 화면: 「최신 정보 보내기」. 이 화면의 값을 저장하고 견적서(와 연결된 작업지시서)를 같은 값으로 맞춘다.
+    var sendBtn = $('#sendLatest');
+    if (sendBtn) {
+      var syncNote = function (text) { var el = $('#syncNote'); if (el) el.textContent = text || ''; };
+      var changeLines = function (list) {
+        return (list || []).map(function (x) { return '· ' + x.항목 + ': ' + (x.현재 || '-') + ' → ' + (x.새 || '-'); }).join('\n');
+      };
+      var syncDoneText = function (res) {
+        var 줄 = [];
+        var 바뀐 = res.바뀐항목 || [];
+        줄.push(바뀐.length ? '견적서에 보냈습니다: ' + 바뀐.join(', ') + '.' : '견적서는 이미 같은 내용입니다.');
+        var 지시 = res.지시서 || {};
+        if (지시.있음) {
+          if (지시.탭없음) 줄.push('연결된 작업지시서를 찾지 못했습니다.');
+          else {
+            줄.push('작업지시서 머리 칸도 바꿨습니다.');
+            if (지시.메뉴다름) 줄.push('메뉴가 지시서와 다릅니다. 견적서에서 「지시서 생성」을 눌러 정해 주세요.');
+          }
+        }
+        if (res.시트반영 === false) 줄.push('구글시트는 다시 열어 확인해 주세요.');
+        return 줄.join(' ');
+      };
+      var syncPicks = function (list) {
+        var box = $('#syncPick');
+        if (!box) return;
+        box.innerHTML = (list || []).map(function (항, i) {
+          var 이름 = [항.견적번호 || '견적서', 항.행사일 || '', 항.상태 || ''].filter(Boolean).join(' · ');
+          return '<button class="btn sub" type="button" data-quote="' + esc(항.내부번호) + '">' + esc(이름 || ('견적서 ' + (i + 1))) + '</button>';
+        }).join('');
+        $all('[data-quote]', box).forEach(function (b) {
+          b.addEventListener('click', function () { syncSend(b.getAttribute('data-quote'), false, false); });
+        });
+      };
+      var syncSend = function (quoteId, confirmed, departConfirmed) {
+        var dd = readDraft();
+        var err = draftError(dd);
+        if (err) { toast(err); return; }
+        var fee = String($('#quoteFee').value || '').replace(/,/g, '').trim();
+        if (fee !== '' && !/^\d+$/.test(fee)) { syncNote('운송비를 숫자로 적어 주세요.'); return; }
+        busy(sendBtn, true);
+        if ($('#save')) $('#save').disabled = true;
+        syncNote('');
+        api('quoteSync', {
+          id: row.id, draft: dd, depart: readTime('depart'), fee: fee,
+          quoteId: quoteId || row.quoteId || '', confirm: !!confirmed, 출발확인: !!departConfirmed
+        }).then(function (res) {
+          if (res.row) { upsertRow(res.row); row = res.row; }
+          syncPicks([]);
+          syncNote(syncDoneText(res));
+          toast('견적서에 보냈습니다');
+        }).catch(function (e) {
+          var res = (e && e.res) || {};
+          if (res.row) { upsertRow(res.row); row = res.row; }
+          if (e.code === 'confirm') {
+            var 글 = (res.가견적 ? '이 견적서는 가견적입니다. ' : '') +
+              ((res.변경 || []).length ? '견적서에서 아래처럼 바뀝니다.\n' + changeLines(res.변경) + '\n보낼까요?' : '최신 운송비로 바꿀까요?');
+            if (window.confirm(글)) syncSend(res.내부번호 || quoteId, true, departConfirmed);
+            else syncNote('견적서는 바꾸지 않았습니다.');
+            return;
+          }
+          if (e.code === 'depart') {
+            if (window.confirm('작업지시서 출발이 ' + res.현재출발 + '인데 ' + res.새출발 + '으로 바꿀까요?')) syncSend(res.내부번호 || quoteId, true, true);
+            else syncNote('견적서는 바뀌었고, 작업지시서는 바꾸지 않았습니다.');
+            return;
+          }
+          if (e.code === 'many') {
+            syncNote(e.message || '맞는 견적서가 여러 건입니다. 한 건을 골라 주세요.');
+            syncPicks(res.후보 || []);
+            return;
+          }
+          syncNote(e.message || '견적서에 보내지 못했습니다.');
+          fail(e);
+        }).finally(function () {
+          busy(sendBtn, false);
+          if ($('#save')) $('#save').disabled = false;
+        });
+      };
+      sendBtn.addEventListener('click', function () { syncSend(row.quoteId || '', false, false); });
     }
     // 의뢰 화면: 되돌리기는 문의로. 완료에서 수정 중: 의뢰로. 문의·제원 값은 남긴다.
     $('#midStatus').addEventListener('click', function () {

@@ -526,6 +526,15 @@ function handle_(req) {
   else if (action === 'saveDraft') out = saveDraft_(role, req);
   else if (action === 'deleteDraft') out = deleteDraft_(role, req);
   else if (action === 'finalize') out = finalize_(req);
+  else if (action === 'quoteSync') {
+    out = quoteSync_(role, req);
+    if (out && out.ok === false) {
+      out.role = role;
+      out.name = sess.이름;
+      out.token = issueToken_(sess);
+      return out;
+    }
+  }
   else if (action === 'setStatus') out = setStatus_(req);
   else if (action === 'naverCalendar') out = naverCalendar_(req);
   else if (action === 'quoteFeeCheck') {
@@ -1483,6 +1492,24 @@ function findQuoteRow_(quoteId) {
   return null;
 }
 
+function spaceless_(v) {
+  return String(v == null ? '' : v).replace(/\s+/g, '');
+}
+
+// 상담견적에서 온 값과 배송견적 값을 띄어쓰기를 무시하고 견줘, 다른 항목만 돌려준다.
+// 새 값이 비어 있으면 견주지 않는다(배송견적 값을 비우지 않는다).
+function keyInfoDiff_(obj, d) {
+  var defs = [['date', '행사일자'], ['arrive', '도착'], ['eventTime', '행사시간'], ['place', '장소']];
+  var out = [];
+  defs.forEach(function (def) {
+    var now = d[def[0]];
+    if (!String(now == null ? '' : now).trim()) return;
+    if (spaceless_(obj[def[0]]) === spaceless_(now)) return;
+    out.push({ 항목: def[1], 현재: String(obj[def[0]] || ''), 새: String(now) });
+  });
+  return out;
+}
+
 function quoteInquiry_(req) {
   if (!비밀맞나_(req.secret)) fail_('auth', '연결을 확인하지 못했습니다.');
   var quoteId = line_(req.quoteId, 80);
@@ -1498,10 +1525,31 @@ function quoteInquiry_(req) {
         upsertCustomer_(d);
         return { ok: true, id: loc.obj.id, updated: true };
       }
-      loc.obj.notes = d.notes;
+      // 견적의뢰·견적완료: 보낸 값이 최신이다. 비어 있는 값은 배송견적 값을 비우지 않고, 품목·특이사항은 그대로 맞춘다.
+      var diff = keyInfoDiff_(loc.obj, d);
+      var wasDone = loc.obj.status === STATUS_DONE;
+      if (wasDone && diff.length && !req.confirm) {
+        return {
+          ok: false,
+          error: 'confirm',
+          message: '견적완료 건의 장소·날짜·시간이 바뀝니다. 견적의뢰로 되돌립니다.',
+          변경: diff
+        };
+      }
+      DRAFT_KEYS.forEach(function (k) {
+        if (k === 'sang') return;
+        if (k === 'notes') { loc.obj.notes = d.notes; return; }
+        if (String(d[k] == null ? '' : d[k]).trim()) loc.obj[k] = d[k];
+      });
+      var back = false;
+      if (wasDone && diff.length) {
+        loc.obj.status = STATUS_WAIT;
+        back = true;
+      }
       loc.obj.quoteId = quoteId;
       writeRow_(loc.sheet, loc.row, loc.obj);
-      return { ok: true, id: loc.obj.id, updated: true, notesOnly: true };
+      upsertCustomer_(d);
+      return { ok: true, id: loc.obj.id, updated: true, backToWait: back };
     }
     var sh = ensureYearSheet_(currentYear_());
     var row = Math.max(sh.getLastRow() + 1, DATA_START);
@@ -1516,6 +1564,76 @@ function quoteInquiry_(req) {
     upsertCustomer_(d);
     return { ok: true, id: obj.id, updated: false };
   });
+}
+
+// 견적의뢰 화면의 「최신 정보 보내기」. 이 화면의 값을 배송견적에 저장하고, 견적서(와 연결된 작업지시서)를 같은 값으로 맞춘다.
+function quoteSync_(role, req) {
+  var id = String(req.id || '');
+  if (!id) fail_('bad', '건을 지정해 주세요.');
+  var d = cleanDraft_(req.draft || {});
+  var depart = timeText_(req.depart, '출발');
+  var feeText = String(req.fee == null ? '' : req.fee).replace(/,/g, '').trim();
+  var fee = '';
+  if (feeText !== '') fee = feeAmount_(feeText);
+  var saved = withLock_(function () {
+    var loc = findRow_(id);
+    if (!loc) fail_('notfound', '해당 건을 찾을 수 없습니다.');
+    if (loc.obj.status !== STATUS_WAIT) fail_('bad', '견적의뢰에서만 최신 정보를 보낼 수 있습니다.');
+    if (!SHOW_SANG) d.sang = loc.obj.sang;
+    DRAFT_KEYS.forEach(function (k) { loc.obj[k] = d[k]; });
+    loc.obj.depart = depart;
+    if (fee !== '') loc.obj.fee = fee;
+    writeRow_(loc.sheet, loc.row, loc.obj);
+    upsertCustomer_(d);
+    return loc.obj;
+  });
+  var 답 = quoteCall_({
+    action: '최신 반영',
+    내부번호: String(req.quoteId || saved.quoteId || ''),
+    연락처: String(saved.phone || ''),
+    행사일: String(saved.date || ''),
+    머리: {
+      고객명: saved.name,
+      소속: saved.org,
+      행사일자: saved.date,
+      행사장소: saved.place,
+      도착시간: saved.arrive,
+      행사시간: saved.eventTime,
+      담당자이름: saved.contactName,
+      연락처: saved.phone,
+      전달방식: saved.type,
+      품목특이사항: saved.notes
+    },
+    배송비: fee,
+    출발시간: depart,
+    확인: !!req.confirm,
+    출발확인: !!req.출발확인
+  });
+  if (답 && 답.error === 'many') return { ok: false, error: 'many', message: 답.message, 후보: 답.후보 || [], row: adminView_(saved) };
+  if (답 && 답.error === 'confirm') {
+    return { ok: false, error: 'confirm', message: 답.message, 가견적: !!답.가견적, 내부번호: 답.내부번호, 변경: 답.변경 || [], row: adminView_(saved) };
+  }
+  if (답 && 답.error === 'depart') {
+    return { ok: false, error: 'depart', message: 답.message, 현재출발: 답.현재출발, 새출발: 답.새출발, 내부번호: 답.내부번호, row: adminView_(saved) };
+  }
+  if (!답 || !답.ok) fail_(답 && 답.error || 'error', (답 && 답.message) || '견적서에 최신 정보를 보내지 못했습니다.');
+  if (답.내부번호 && String(saved.quoteId || '') !== String(답.내부번호)) {
+    saved = withLock_(function () {
+      var again = findRow_(id);
+      if (!again) return saved;
+      again.obj.quoteId = 답.내부번호;
+      writeRow_(again.sheet, again.row, again.obj);
+      return again.obj;
+    });
+  }
+  return {
+    내부번호: 답.내부번호,
+    바뀐항목: 답.바뀐항목 || [],
+    가견적: !!답.가견적,
+    지시서: 답.지시서 || { 있음: false },
+    시트반영: 답.시트반영 !== false,
+    row: adminView_(saved)
+  };
 }
 
 function quoteNotesPush_(obj) {
