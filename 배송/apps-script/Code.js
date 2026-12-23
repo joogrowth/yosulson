@@ -58,7 +58,7 @@ var COLUMNS = [
   { key: 'eventTime',   head: '행사시간',            group: '가안', text: true },
   { key: 'place',       head: '장소',               group: '가안', text: true },
   { key: 'contactName', head: '담당자',              group: '가안', text: true },
-  { key: 'phone',       head: '연락처',              group: '가안', text: true },
+  { key: 'phone',       head: '고객 연락처',          group: '가안', text: true },
   { key: 'notes',       head: '품목·특이사항',        group: '가안', text: true },
   { key: 'depart',      head: '출발',               group: '제원', text: true },
   { key: 'km',          head: '편도거리(km)',         group: '제원', num: true },
@@ -79,14 +79,16 @@ var COLUMNS = [
   { key: 'total13',     head: '합계13000',           group: '금액', num: true },
   { key: 'text',        head: '최종견적글',           group: '글', text: true },
   { key: 'quoteId',     head: '견적서번호',           group: '연결', text: true },
-  { key: 'fee',         head: '배송비',               group: '연결', num: true }
+  { key: 'fee',         head: '배송비',               group: '연결', num: true },
+  { key: 'contactTitle', head: '담당자 직함',         group: '담당', text: true },
+  { key: 'contactPhone', head: '담당자 연락처',       group: '담당', text: true }
 ];
 var ROW_HEIGHT = 21;                // 데이터 줄은 한 줄 높이로 고정한다(긴 글은 잘라서 보이고, 칸을 누르면 전체가 보인다)
 var UPKEEP_HEAD_COLOR = '#f2b36f'; // 차량유지비(인건비 제외) 칸을 다른 금액 칸과 구분하는 색
 var UPKEEP_CELL_COLOR = '#fdebd5';
-var GROUP_COLORS = { '관리': '#e3e6ea', '가안': '#d6e4f7', '제원': '#d8f0dc', '금액': '#fbeccb', '글': '#ead9f2', '연결': '#e7eef8' };
+var GROUP_COLORS = { '관리': '#e3e6ea', '가안': '#d6e4f7', '제원': '#d8f0dc', '금액': '#fbeccb', '글': '#ead9f2', '연결': '#e7eef8', '담당': '#d6e4f7' };
 
-var DRAFT_KEYS = ['sang', 'type', 'name', 'org', 'date', 'arrive', 'eventTime', 'place', 'contactName', 'phone', 'notes'];
+var DRAFT_KEYS = ['sang', 'type', 'name', 'org', 'date', 'arrive', 'eventTime', 'place', 'contactName', 'contactTitle', 'contactPhone', 'phone', 'notes'];
 var SPEC_KEYS = ['depart', 'km', 'fuel', 'toll', 'park', 'goMin', 'backMin'];
 var CALC_KEYS = ['labor11', 'labor12', 'labor13', 'vehicle', 'fuelCost', 'tollTotal', 'upkeep', 'total11', 'total12', 'total13'];
 
@@ -342,8 +344,9 @@ function naverDateLabel_(iso) {
 }
 
 function naverWho_(row) {
-  if (row.contactName) return row.contactName + ' (' + (row.phone || '연락처 확인중') + ')';
-  return row.phone || '';
+  var name = [row.contactName, row.contactTitle].filter(Boolean).join(' ');
+  if (name || row.contactPhone) return name ? name + (row.contactPhone ? ' (' + row.contactPhone + ')' : '') : String(row.contactPhone);
+  return '';
 }
 
 // 제목란에 붙이는 글. 금액은 넣지 않는다. 픽업은 출발·도착 대신 픽업시간만 둔다.
@@ -364,6 +367,7 @@ function naverTitleText_(row) {
     L.push('장소: ' + String(row.place).replace(/^\s+/, ''));
     L.push('');
   }
+  if (row.phone) L.push('고객 연락처: ' + row.phone);
   var who = naverWho_(row);
   if (who) L.push('담당자: ' + who);
   if (row.notes) L.push('', String(row.notes));
@@ -385,7 +389,8 @@ function naverDesc_(row) {
     if (row.arrive) L.push('도착 ' + row.arrive);
   }
   if (row.eventTime) L.push('행사시간 ' + row.eventTime);
-  var who = [row.contactName, row.phone].filter(Boolean).join(' ');
+  if (row.phone) L.push('고객 연락처 ' + row.phone);
+  var who = [row.contactName, row.contactTitle, row.contactPhone].filter(Boolean).join(' ');
   if (who) L.push('담당자 ' + who);
   if (row.notes) L.push(String(row.notes).slice(0, 500));
   return L.join('\n');
@@ -1153,6 +1158,7 @@ function objToRow_(o) {
 function readRows_(sh) {
   var last = sh.getLastRow();
   if (last < DATA_START) return [];
+  ensureCols_(sh, COLUMNS.length);
   var vals = sh.getRange(DATA_START, 1, last - DATA_START + 1, COLUMNS.length).getValues();
   var out = [];
   for (var i = 0; i < vals.length; i++) {
@@ -1164,6 +1170,7 @@ function readRows_(sh) {
 
 function writeRow_(sh, row, obj) {
   ensureRows_(sh, row);
+  ensureCols_(sh, COLUMNS.length);
   sh.getRange(row, 1, 1, COLUMNS.length).setValues([objToRow_(obj)]);
   try {
     sh.getRange(row, 1, 1, COLUMNS.length).setWrapStrategy(SpreadsheetApp.WrapStrategy.CLIP);
@@ -1291,6 +1298,8 @@ function cleanDraft_(d, opts) {
   o.eventTime = timeText_(d.eventTime, '행사');
   o.place = block_(d.place, 500);
   o.contactName = line_(d.contactName, 100);
+  o.contactTitle = line_(d.contactTitle, 100);
+  o.contactPhone = line_(d.contactPhone, 100);
   o.phone = line_(d.phone, 100);
   o.notes = block_(d.notes, 3000);
   return o;
@@ -1600,6 +1609,8 @@ function quoteSync_(role, req) {
       도착시간: saved.arrive,
       행사시간: saved.eventTime,
       담당자이름: saved.contactName,
+      직함: saved.contactTitle,
+      담당자연락처: saved.contactPhone,
       연락처: saved.phone,
       전달방식: saved.type,
       품목특이사항: saved.notes

@@ -69,6 +69,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible,button:focus-vis
 .range > span{color:var(--muted)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .cols > *{min-width:0}
+.cols3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.cols3 > *{min-width:0}
+@media (max-width:600px){.cols3{grid-template-columns:1fr 1fr}.cols3 > .field:last-child{grid-column:1 / -1}}
 .sw{display:flex;align-items:center;gap:8px;min-height:42px;cursor:pointer;white-space:nowrap;font-size:14px}
 .sw input{position:absolute;opacity:0;width:1px;height:1px}
 .sw .track{width:42px;height:24px;border-radius:12px;background:var(--line);position:relative;flex:0 0 auto;transition:background .15s}
@@ -378,13 +381,27 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     L.push('행사시간 : ' + (d.eventTime || ''));
     L.push('');
     if (d.place) { L.push(d.place); L.push(''); }
-    var who = [d.contactName, d.phone].filter(Boolean).join(' ');
-    if (who) { L.push('담당자 : ' + who); L.push(''); }
+    var who = [d.contactName, d.contactTitle, d.contactPhone].filter(Boolean).join(' ');
+    if (d.phone || who) {
+      if (d.phone) L.push('고객 연락처 : ' + d.phone);
+      if (who) L.push('담당자 : ' + who);
+      L.push('');
+    }
     if (d.notes) L.push(d.notes);
     return L.join('\n').replace(/\n+$/, '');
   }
 
   function isPickup(type) { return type === '픽업'; }
+
+  // 최종 견적 글의 연락처 줄. 고객 연락처와 담당자는 따로 적는다. 둘 다 없으면 연락처 확인중.
+  function contactLines(d) {
+    var L = [];
+    var name = [d.contactName, d.contactTitle].filter(Boolean).join(' ');
+    if (d.phone) L.push('고객 연락처: ' + d.phone);
+    if (name || d.contactPhone) L.push('담당자: ' + (name ? name + (d.contactPhone ? ' (' + d.contactPhone + ')' : '') : d.contactPhone));
+    if (!L.length) L.push('담당자: 연락처 확인중');
+    return L;
+  }
 
   // 최종 견적 글 (빈 줄 위치까지 정해진 틀). 픽업은 거리·비용 줄을 넣지 않는다.
   function finalText(d, sp, c) {
@@ -401,10 +418,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     if (d.eventTime) L.push('행사시간: ' + d.eventTime);
     L.push('');
     if (d.place) { L.push('장소: ' + d.place); L.push(''); }
-    var contact;
-    if (d.contactName) contact = d.contactName + ' (' + (d.phone || '연락처 확인중') + ')';
-    else contact = d.phone || '연락처 확인중';
-    L.push('담당자: ' + contact);
+    L.push.apply(L, contactLines(d));
     L.push('');
     if (d.notes) { L.push(d.notes); L.push(''); }
     if (isPickup(d.type)) return L.join('\n').replace(/\n+$/, '');
@@ -460,6 +474,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     return {
       sang: r.sang == null ? '예' : r.sang, type: r.type || '', name: r.name || '', org: r.org || '', date: r.date || '',
       arrive: r.arrive || '', eventTime: r.eventTime || '', place: r.place || '', contactName: r.contactName || '',
+      contactTitle: r.contactTitle || '', contactPhone: r.contactPhone || '',
       phone: r.phone || '', notes: r.notes || ''
     };
   }
@@ -571,13 +586,13 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function demoSave() { lsSet('bs_demo_rows', JSON.stringify(demoMem)); }
   function demoSeed() {
-    var d1 = { sang: '아니오', type: '배송', name: '김예시', org: '샘플회사', date: '2026-11-20', arrive: '12:00', eventTime: '13:00 ~ 15:00', place: '샘플센터\n서울 어딘가 1', contactName: '김예시', phone: '010 0000 0000', notes: '*샘플 도시락 30개' };
+    var d1 = { sang: '아니오', type: '배송', name: '김예시', org: '샘플회사', date: '2026-11-20', arrive: '12:00', eventTime: '13:00 ~ 15:00', place: '샘플센터\n서울 어딘가 1', contactName: '김예시', contactTitle: '', contactPhone: '', phone: '010 0000 0000', notes: '*샘플 도시락 30개' };
     var sp = { depart: '10:30', km: 20, fuel: 3000, toll: 0, park: '', goMin: 80, backMin: 80 };
     var c = calc(sp);
     var r1 = Object.assign({ id: '26-001', status: STATUS_DONE, review: '' }, d1, sp, calcPayload(c), { text: finalText(d1, sp, c) });
-    var d2 = { sang: '예', type: '출장', name: '박샘플', org: '예시상회', date: '', arrive: '16:30 ~ 17:00', eventTime: '18:00 ~ 21:00', place: '예시홀\n서울 어딘가 2', contactName: '', phone: '', notes: '*샘플 케이터링 40명' };
+    var d2 = { sang: '예', type: '출장', name: '박샘플', org: '예시상회', date: '', arrive: '16:30 ~ 17:00', eventTime: '18:00 ~ 21:00', place: '예시홀\n서울 어딘가 2', contactName: '', contactTitle: '', contactPhone: '', phone: '', notes: '*샘플 케이터링 40명' };
     var r2 = Object.assign({ id: '26-002', status: STATUS_WAIT, review: '' }, d2);
-    var d3 = { sang: '예', type: '출장', name: '이작성', org: '작성중회사', date: '', arrive: '', eventTime: '', place: '', contactName: '', phone: '', notes: '' };
+    var d3 = { sang: '예', type: '출장', name: '이작성', org: '작성중회사', date: '', arrive: '', eventTime: '', place: '', contactName: '', contactTitle: '', contactPhone: '', phone: '', notes: '' };
     var r3 = Object.assign({ id: '26-003', status: STATUS_WRITING, review: '' }, d3);
     return [r1, r2, r3];
   }
@@ -1105,9 +1120,9 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
     q = q.trim().toLowerCase();
     if (!q) return true;
     var digits = q.replace(/\D/g, '');
-    var text = [r.name, r.org, r.contactName].join(' ').toLowerCase();
+    var text = [r.name, r.org, r.contactName, r.contactTitle].join(' ').toLowerCase();
     if (text.indexOf(q) >= 0) return true;
-    if (digits.length >= 3 && String(r.phone || '').replace(/\D/g, '').indexOf(digits) >= 0) return true;
+    if (digits.length >= 3 && (String(r.phone || '') + ' ' + String(r.contactPhone || '')).replace(/[^\d ]/g, '').split(' ').some(function (n) { return n.indexOf(digits) >= 0; })) return true;
     return false;
   }
   function listGroup(row, today) {
@@ -1226,14 +1241,16 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       '<option value=""' + (d.type ? '' : ' selected') + '>선택</option>' +
       TYPES.map(function (t) { return '<option value="' + t + '"' + (d.type === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') +
       '</select></div></div>' +
-      '<div class="cols"><div class="field"><label for="name">이름</label><input id="name" autocomplete="off" value="' + esc(d.name) + '"></div>' +
-      '<div class="field"><label for="org">소속</label><input id="org" autocomplete="off" value="' + esc(d.org) + '"></div></div>' +
+      '<div class="cols3"><div class="field"><label for="name">고객 이름</label><input id="name" autocomplete="off" value="' + esc(d.name) + '"></div>' +
+      '<div class="field"><label for="org">소속</label><input id="org" autocomplete="off" value="' + esc(d.org) + '"></div>' +
+      '<div class="field"><label for="phone">연락처 <span class="muted">(글도 가능)</span></label><input id="phone" autocomplete="off" value="' + esc(d.phone) + '"></div></div>' +
+      '<div class="cols3"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
+      '<div class="field"><label for="ctitle">직함</label><input id="ctitle" autocomplete="off" value="' + esc(d.contactTitle) + '"></div>' +
+      '<div class="field"><label for="cphone">담당자 연락처</label><input id="cphone" autocomplete="off" value="' + esc(d.contactPhone) + '"></div></div>' +
       '<div class="field"><label for="date">날짜 <span id="wd" class="muted"></span></label><input id="date" type="date" value="' + esc(d.date) + '"><span class="muted">아직 정해지지 않았으면 비워 두세요.</span></div>' +
       '<div class="field"><span class="lbl">도착 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('a1', a[0], '도착') + '<span>~</span>' + timeInputHTML('a2', a[1], '도착 두 번째') + '</div></div>' +
       '<div class="field"><span class="lbl">행사시간 <span class="muted">(두 번째 칸은 비워도 됨)</span></span><div class="range">' + timeInputHTML('e1', e[0], '행사시간') + '<span>~</span>' + timeInputHTML('e2', e[1], '행사시간 두 번째') + '</div></div>' +
       '<div class="field"><label for="place">장소</label><textarea id="place" rows="3">' + esc(d.place) + '</textarea></div>' +
-      '<div class="cols"><div class="field"><label for="cname">담당자 이름</label><input id="cname" autocomplete="off" value="' + esc(d.contactName) + '"></div>' +
-      '<div class="field"><label for="phone">연락처 <span class="muted">(글도 가능)</span></label><input id="phone" autocomplete="off" value="' + esc(d.phone) + '"></div></div>' +
       '<div class="field"><label for="notes">품목·특이사항 <span class="muted">(적은 그대로 나옵니다)</span></label><textarea id="notes" rows="6">' + esc(d.notes) + '</textarea></div>';
   }
   function readDraft() {
@@ -1247,6 +1264,8 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       eventTime: rangeJoin(readTime('e1'), readTime('e2')),
       place: $('#place').value,
       contactName: $('#cname').value.trim(),
+      contactTitle: $('#ctitle').value.trim(),
+      contactPhone: $('#cphone').value.trim(),
       phone: $('#phone').value.trim(),
       notes: $('#notes').value
     };
@@ -1263,7 +1282,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
   }
   function viewDraft(row, back) {
     S.view = 'draft';
-    var d = row ? rowToDraft(row) : { sang: '예', type: '', name: '', org: '', date: '', arrive: '', eventTime: '', place: '', contactName: '', phone: '', notes: '' };
+    var d = row ? rowToDraft(row) : { sang: '예', type: '', name: '', org: '', date: '', arrive: '', eventTime: '', place: '', contactName: '', contactTitle: '', contactPhone: '', phone: '', notes: '' };
     back = back || viewList;
     // 픽업이면 처음부터 주 버튼 글자를 견적완료로 둔다. 숨김 버튼 두 개에 기대지 않는다.
     var primaryLabel = isPickup(d.type) ? '견적완료' : '견적의뢰';
