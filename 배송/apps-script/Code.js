@@ -1524,8 +1524,11 @@ function quoteInquiry_(req) {
   var quoteId = line_(req.quoteId, 80);
   if (!quoteId) fail_('bad', '견적서를 찾지 못했습니다.');
   var d = cleanDraft_(req.draft || {}, { loose: true });
+  var onlyExisting = !!req.onlyExisting;
   return withLock_(function () {
     var loc = findQuoteRow_(quoteId);
+    // 견적서 「저장」에서 온 요청: 연결된 건이 없으면 새 견적문의를 만들지 않는다.
+    if (!loc && onlyExisting) return { ok: true, none: true };
     if (loc) {
       if (loc.obj.status === STATUS_WRITING) {
         DRAFT_KEYS.forEach(function (k) { loc.obj[k] = d[k]; });
