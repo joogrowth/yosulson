@@ -567,7 +567,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       body[k] = data[k];
     });
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 30000) : 0;
+    // 저장·지시서 생성·배송 문의는 배송견적과 작업지시서까지 고치므로 더 오래 기다린다.
+    var 긴요청 = { '견적 저장': 1, '지시서 만들기': 1, '견적 배송문의': 1 };
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 긴요청[action] ? 90000 : 30000) : 0;
     var 보낸세션 = 세션.값;
     return fetch(API_URL, {
       method: 'POST',
