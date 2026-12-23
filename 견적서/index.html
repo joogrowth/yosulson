@@ -4070,7 +4070,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 지시서묻기() {
     if (저장중 || document.getElementById('confirmCard')) return;
     if (견적편집 && 견적편집.지시서번호) {
-      지시서만들기(false);
+      // 이미 지시서가 있어도 화면에서 고친 내용을 먼저 저장한 뒤 지시서를 맞춘다.
+      var 지금상태 = 견적편집.상태 === '최종확정' ? '최종확정' : '진행중';
+      var 저장먼저 = 견적편집.읽기전용 ? Promise.resolve({}) : 견적저장(지금상태, false);
+      저장먼저.then(function (저장) {
+        if (!저장 || 저장.실패) return;
+        지시서만들기(false);
+      });
       return;
     }
     var 카드 = document.createElement('section');
@@ -4218,6 +4224,34 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     글.textContent = 응답.월 ? '입금으로 되돌렸습니다 · ' + 응답.월 + ' 으로 옮겼습니다' : '입금으로 되돌렸습니다';
     화면안붙이기(글);
     setTimeout(function () { if (글.parentNode) 글.remove(); }, 3000);
+  }
+  // 저장 뒤 배송견적·작업지시서에 같이 바꾼 결과를 저장 알림 뒤에 붙인다.
+  function 반영알림(응답) {
+    var 줄 = [];
+    var 배송 = 응답 && 응답.배송반영;
+    if (배송) {
+      if (!배송.됨) 줄.push('배송견적은 바꾸지 못했습니다. 「배송 견적 문의」를 눌러 주세요.');
+      else 줄.push(배송.의뢰로돌림 ? '배송견적도 바꿨습니다. 장소·날짜·시간이 바뀌어 견적완료에서 견적의뢰로 되돌렸습니다.' : '배송견적도 바꿨습니다.');
+    }
+    var 지시 = 응답 && 응답.지시서반영;
+    if (지시) {
+      if (!지시.됨) 줄.push('작업지시서는 바꾸지 못했습니다. 「지시서 생성」을 눌러 주세요.');
+      else {
+        var 글 = '작업지시서 위쪽 칸도 바꿨습니다.';
+        if (지시.출발다름) 글 += ' 지시서 출발 ' + 지시.현재출발 + '은 그대로 두었습니다.';
+        if (지시.메뉴다름) 글 += ' 메뉴가 달라졌습니다. 「지시서 생성」을 눌러 맞춰 주세요.';
+        줄.push(글);
+      }
+    }
+    if (!줄.length) return;
+    var 있던 = document.getElementById('savedNote');
+    var 앞글 = 있던 ? 있던.textContent : '';
+    if (있던) 있던.remove();
+    var 곳 = document.createElement('p');
+    곳.id = 'savedNote';
+    곳.textContent = (앞글 ? 앞글 + ' · ' : '') + 줄.join(' ');
+    화면안붙이기(곳);
+    setTimeout(function () { if (곳.parentNode) 곳.remove(); }, 7000);
   }
   function 저장막힘알림(문구) {
     var 있던 = document.getElementById('savedNote');
@@ -4380,6 +4414,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         else if (확정동작) 확정알림(res);
         else 저장알림(res.견적번호 || 연.견적번호);
         if (res.배송문의실패) 저장막힘알림('견적서는 저장했습니다. 배송견적 견적문의는 만들지 못했습니다.');
+        if (typeof 반영알림 === 'function') 반영알림(res);
         return res;
       });
     }).catch(function (e2) {
