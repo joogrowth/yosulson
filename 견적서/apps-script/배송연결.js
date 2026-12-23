@@ -109,14 +109,16 @@ var 배송연결 = (function () {
       eventTime: 행사시간(머리),
       place: 글(머리.행사장소).trim(),
       contactName: 글(머리.담당자이름).trim(),
-      phone: 글(머리.연락처).trim() || 글(머리.담당자연락처).trim(),
+      contactTitle: 글(머리.직함).trim(),
+      contactPhone: 글(머리.담당자연락처).trim(),
+      phone: 글(머리.연락처).trim(),
       notes: 글(머리.품목특이사항)
     };
   }
 
   function 문의보낼까(내용) {
     var 초안 = 문의초안(내용);
-    return !!(초안.name || 초안.phone || 초안.date);
+    return !!(초안.name || 초안.phone || 초안.contactPhone || 초안.date);
   }
 
   function 견적찾기(요청, 의존) {
@@ -250,7 +252,9 @@ var 배송연결 = (function () {
     견줌('행사시간 끝', 머리.행사시간끝, 새시간.끝, function (m, v) { m.행사시간끝 = v; });
     견줌('행사장소', 머리.행사장소, 새.행사장소, function (m, v) { m.행사장소 = v; });
     견줌('담당자 이름', 머리.담당자이름, 새.담당자이름, function (m, v) { m.담당자이름 = v; });
-    견줌('연락처', 머리.연락처 || 머리.담당자연락처, 새.연락처, function (m, v) { m.연락처 = v; });
+    견줌('직함', 머리.직함, 새.직함, function (m, v) { m.직함 = v; });
+    견줌('연락처', 머리.연락처, 새.연락처, function (m, v) { m.연락처 = v; });
+    견줌('담당자 연락처', 머리.담당자연락처, 새.담당자연락처, function (m, v) { m.담당자연락처 = v; });
     var 새전달 = 글(새.전달방식);
     if (새전달 === '출장' || 새전달 === '배송' || 새전달 === '픽업') {
       견줌('전달 방식', 머리.전달방식, 새전달, function (m, v) { m.전달방식 = v; });
