@@ -351,6 +351,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .menufind + .suggest{margin-top:16px}
 .menudone{display:block;width:100%;min-height:40px;margin-top:6px;border:1px solid #d9607c;border-radius:10px;background:#fde8ee;color:#d9607c;font-weight:700}
 .menudone[hidden]{display:none}
+.menudone.on{background:#d9607c;color:#fff}
 /* 분류 목록은 아래에서 올라오는 창. 뒤 화면은 멈추고 목록만 오르내린다. */
 .catdim{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.35);touch-action:none}
 .catpanel{position:fixed;z-index:9001;top:28%;bottom:0;left:max(0px,calc(50% - 320px));right:max(0px,calc(50% - 320px));background:var(--box,#fffdf9);border-radius:18px 18px 0 0;padding:14px 16px;color:#d9607c;font-weight:700;font-size:18px;touch-action:none}
@@ -2508,6 +2509,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (목록.contains(이벤트.target) && 목록.scrollHeight > 목록.clientHeight) return;
     이벤트.preventDefault();
   }
+  // 분류 창이 열려 있으면 커서가 어디에 있든 Esc·↓↑·엔터는 창이 받는다.
+  document.addEventListener('keydown', function (이벤트) {
+    if (이벤트.isComposing || 이벤트.ctrlKey || 이벤트.metaKey || 이벤트.altKey) return;
+    if (['Escape', 'ArrowDown', 'ArrowUp', 'Enter'].indexOf(이벤트.key) < 0) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.item'), function (카드) {
+      if (!카드.분류키 || !카드.분류키(이벤트.key)) return;
+      이벤트.preventDefault();
+      이벤트.stopPropagation();
+    });
+  }, true);
   document.addEventListener('touchmove', 뒤화면멈춤, { passive: false });
   document.addEventListener('wheel', 뒤화면멈춤, { passive: false });
   function 메뉴뒤유지(index) {
@@ -2897,7 +2908,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             });
           }
           if (!후보.length) 고름 = 0;
-          else if (고름 >= 후보.length) 고름 = 후보.length - 1;
+          else if (고름 >= 후보.length + (분류값 ? 1 : 0)) 고름 = 후보.length - 1;
           후보.forEach(function (메뉴, 번호) {
             var 항 = document.createElement('button');
             항.type = 'button';
@@ -2921,6 +2932,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             제안.appendChild(항);
           });
           창보이기(!!(후보.length && 분류값));
+          // 분류 창에서는 마지막 메뉴 다음 자리가 「완료 · 닫기」다.
+          완료.classList.toggle('on', !!분류값 && 키보드있음() && 고름 === 후보.length && 후보.length > 0);
           if (후보.length && 분류값) {
             if (유지) 선택보이기();
           } else if (후보.length) {
@@ -3039,6 +3052,19 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           제안그리기(false);
         };
         완료.addEventListener('click', function () { 카드.분류닫기(); });
+        카드.분류키 = function (키) {
+          if (!판.getClientRects().length) return false;
+          var 끝 = 제안.children.length;
+          if (키 === 'Escape') 카드.분류닫기();
+          else if (키 === 'Enter') {
+            if (고름 >= 끝) 카드.분류닫기();
+            else 제안.children[고름].click();
+          } else {
+            고름 = (고름 + (키 === 'ArrowDown' ? 1 : -1) + 끝 + 1) % (끝 + 1);
+            제안그리기(true);
+          }
+          return true;
+        };
         카드.appendChild(없음알림);
         카드.appendChild(등록열기);
         카드.appendChild(등록상자);
