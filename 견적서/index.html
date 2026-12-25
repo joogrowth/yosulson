@@ -841,7 +841,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     };
   }
   function 진행중저장글() {
-    return '저장';
+    return '견적서 저장';
   }
   function 자유줄열기(줄) {
     줄 = 줄 || {};
@@ -3352,9 +3352,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성·저장' || 글 === '↩ 되돌리기' || 글 === '견적서 삭제' || 글 === '배송 견적 문의')) {
+      if (저장중 && (글 === '견적서 저장' || 글 === '최종확정' || 글 === '지시서 생성·저장' || 글 === '↩ 되돌리기' || 글 === '견적서 삭제' || 글 === '배송 견적 문의')) {
         버튼.disabled = true;
-        if (글 === '저장') 버튼.textContent = '저장 중';
+        if (글 === '견적서 저장') 버튼.textContent = '저장 중';
       }
       버튼.addEventListener('click', 일);
       줄.appendChild(버튼);
@@ -3366,7 +3366,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       var 저장줄 = 새줄('action-row pair');
       var 확정됨 = 견적편집.상태 === '최종확정';
       if (확정됨) {
-        단추(저장줄, '저장', 'btn', function () { 견적저장('최종확정', true); });
+        단추(저장줄, '견적서 저장', 'btn', function () { 견적저장('최종확정', true); });
         단추(저장줄, '지시서 생성·저장', 'btn sub line-strong', 지시서묻기);
       } else {
         단추(저장줄, 진행중저장글(), 'btn', 상담저장);
