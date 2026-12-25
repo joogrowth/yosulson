@@ -329,6 +329,22 @@ var 지시서 = (function () {
     return null;
   }
 
+  function 긴이름(이름) {
+    var 글값 = String(이름 || '');
+    var 맞음 = 글값.match(/^(.*\S)\s+(cw|sw|sl)$/i) || 글값.match(/^(.*[가-힣)])(cw|sw|sl)$/i);
+    if (!맞음) return 글값;
+    var 풀이 = { cw: '크로와상 샌드위치', sw: '샌드위치', sl: '샐러드' };
+    return 맞음[1] + ' ' + 풀이[맞음[2].toLowerCase()];
+  }
+
+  function 긴이름찾기(목록, 분류, 이름) {
+    var i;
+    for (i = 0; i < 목록.length; i++) {
+      if (분류키(목록[i].분류) === 분류키(분류) && 긴이름(목록[i].이름) === 이름) return 목록[i];
+    }
+    return null;
+  }
+
   function 검사(계획값, 로우) {
     var 없음 = [];
     var 빈재료 = [];
@@ -336,7 +352,7 @@ var 지시서 = (function () {
     var 본빈 = {};
     계획값.표.forEach(function (표) {
       표.메뉴.forEach(function (메뉴) {
-        var 찾음 = 메뉴찾기(로우.메뉴, 메뉴.이름);
+        var 찾음 = 메뉴찾기(로우.메뉴, 메뉴.이름) || 긴이름찾기(로우.메뉴, 메뉴.분류, 메뉴.보이는이름);
         if (!찾음) {
           메뉴.로우없음 = true;
           메뉴.이름 = 메뉴.보이는이름;
