@@ -3756,7 +3756,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 보기저장(창, 버튼, 경고) {
     if (!견적편집 || 견적편집.읽기전용 || 버튼.disabled) return;
     var 확정 = 견적편집.상태 === '최종확정';
-    if (!확정 && 견적편집.예약금새체크 && (견적편집.내용.입금 || {}).상태 === '입금') {
+    if (!확정 && (견적편집.내용.입금 || {}).상태 === '입금') {
       견적서창닫기();
       상담저장();
       return;
@@ -4482,7 +4482,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     확정창(false);
   }
   function 상담저장() {
-    if (견적편집.예약금새체크 && (견적편집.내용.입금 || {}).상태 === '입금') {
+    if ((견적편집.내용.입금 || {}).상태 === '입금') {
       확정창(true);
       return;
     }
