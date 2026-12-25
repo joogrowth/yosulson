@@ -211,19 +211,25 @@ ul.screens li{margin:4px 0}
   .freeline > .span2{grid-column:auto}
 }
 .deposit{display:flex;align-items:stretch;gap:8px;min-width:0}
-.paychk{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 8px;border:2px solid var(--line);border-radius:12px;background:#fff;color:#1c2430;font-weight:800;font-size:17px;white-space:nowrap}
+.paychk{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:10px;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:10px;background:#fff;color:#1c2430;font-weight:800;font-size:15px;white-space:nowrap}
 .paychk span{color:#1c2430;font-size:inherit;font-weight:inherit}
-.paychk input{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:#157347}
-.paychk.on{border-color:#157347}
-.deposit select.paymethod{flex:1 1 0;width:0;min-width:0;min-height:56px;padding:0 34px;border:3px solid #e8590c;border-radius:12px;background:#fff1e0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6' fill='none' stroke='%23e8590c' stroke-width='3'/%3E%3C/svg%3E") no-repeat right 14px center/16px;color:#b54708;font-weight:800;font-size:17px;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none}
-.deposit select.paymethod.done{border-color:#1d4ed8;background:#1d4ed8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E") no-repeat right 14px center/16px;color:#fff}
-.deposit select.paymethod option{background:#fff;color:#1c2430}
+.paychk input{width:18px;height:18px;min-height:0;flex:none;margin:0;accent-color:#157347}
+.paychk.on{border:1.5px solid #157347}
+.deposit .paywrap{flex:1 1 0;min-width:0;position:relative;display:flex}
+.deposit button.paymethod{width:100%;height:40px;min-height:40px;margin:0;padding:0 34px;border:1.5px solid #e8590c;border-radius:10px;background:#fff1e0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6' fill='none' stroke='%23e8590c' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right 14px center/14px;color:#b54708;font-weight:800;font-size:15px;line-height:1.2;text-align:center;white-space:nowrap;overflow:hidden}
+.deposit button.paymethod.done{border-color:#5b86e5;background:#eaf1fe url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6' fill='none' stroke='%231d4ed8' stroke-width='2.5'/%3E%3C/svg%3E") no-repeat right 14px center/14px;color:#1d4ed8}
+.deposit .paylist{position:absolute;z-index:40;top:calc(100% + 4px);left:0;right:0;padding:4px;border:1.5px solid #5b86e5;border-radius:10px;background:#fff;box-shadow:0 6px 16px rgba(60,40,20,.12)}
+.deposit .paylist[hidden]{display:none}
+.deposit .paylist button{display:block;width:100%;height:32px;min-height:32px;margin:0;padding:0;border:0;border-radius:7px;background:#fff;color:#1c2430;font-weight:600;font-size:15px;text-align:center}
+.deposit .paylist button[aria-selected="true"]{background:#eaf1fe;color:#1d4ed8;font-weight:800}
+.deposit button:disabled{opacity:.6}
 @media (max-width:600px){
   .deposit{gap:6px}
-  .paychk{flex:0 0 auto;gap:5px;padding:0 7px;font-size:14px}
-  .paychk input{width:20px;height:20px}
-  .deposit select.paymethod{padding:0 17px 0 3px;font-size:14px;background-position:right 5px center;background-size:11px}
-  .deposit select.paymethod.done{background-position:right 5px center;background-size:11px}
+  .paychk{flex:0 0 auto;gap:4px;min-height:36px;padding:0 7px;font-size:13px}
+  .paychk input{width:16px;height:16px}
+  .deposit button.paymethod{height:36px;min-height:36px;padding:0 17px 0 3px;font-size:13px;background-position:right 5px center;background-size:10px}
+  .deposit button.paymethod.done{background-position:right 5px center;background-size:10px}
+  .deposit .paylist button{font-size:13px}
 }
 .popdim{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,12,16,.72);overflow:auto}
 .popbox{width:100%;max-width:340px;margin:auto;border-radius:18px;overflow:hidden;background:#fff;text-align:center;color:#1c2430}
@@ -2826,26 +2832,59 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     체크('fullPay', '전액완료', 견적편집.내용.전체입금 === '입금', function (켬) {
       견적편집.내용.전체입금 = 켬 ? '입금' : '미수';
     });
-    var 방법 = document.createElement('select');
-    방법.setAttribute('aria-label', '결제처리방식');
     var 목록 = ['카드', '현금', '세금계산서'];
     if (입금.방법 && 목록.indexOf(입금.방법) < 0) 목록.push(입금.방법);
-    [''].concat(목록).forEach(function (값) {
-      var 옵션 = document.createElement('option');
-      옵션.value = 값;
-      옵션.textContent = 값 || '결제처리방식';
-      방법.appendChild(옵션);
-    });
-    방법.value = 입금.방법 || '';
-    방법.className = 'paymethod' + (방법.value ? ' done' : '');
-    방법.addEventListener('change', function () {
-      입금.방법 = 방법.value;
-      방법.className = 'paymethod' + (방법.value ? ' done' : '');
-      초안예약();
-    });
-    줄.appendChild(방법);
+    var 방법칸 = document.createElement('div');
+    방법칸.className = 'paywrap';
+    var 방법 = document.createElement('button');
+    방법.type = 'button';
+    방법.setAttribute('aria-haspopup', 'listbox');
+    var 펼침 = document.createElement('div');
+    펼침.className = 'paylist';
+    펼침.setAttribute('role', 'listbox');
+    펼침.setAttribute('aria-label', '결제처리방식');
+    function 그리기() {
+      방법.textContent = 입금.방법 || '결제처리방식';
+      방법.className = 'paymethod' + (입금.방법 ? ' done' : '');
+    }
+    function 바깥누름(e) { if (!방법칸.contains(e.target)) 닫기(); }
+    function 키누름(e) { if (e.key === 'Escape') { 닫기(); 방법.focus(); } }
+    function 닫기() {
+      펼침.hidden = true;
+      방법.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('click', 바깥누름, true);
+      document.removeEventListener('keydown', 키누름);
+    }
+    function 열기() {
+      펼침.textContent = '';
+      목록.forEach(function (값) {
+        var 항목 = document.createElement('button');
+        항목.type = 'button';
+        항목.setAttribute('role', 'option');
+        항목.setAttribute('aria-selected', 값 === 입금.방법 ? 'true' : 'false');
+        항목.textContent = 값;
+        항목.addEventListener('click', function () {
+          입금.방법 = 값;
+          그리기();
+          닫기();
+          방법.focus();
+          초안예약();
+        });
+        펼침.appendChild(항목);
+      });
+      펼침.hidden = false;
+      방법.setAttribute('aria-expanded', 'true');
+      document.addEventListener('click', 바깥누름, true);
+      document.addEventListener('keydown', 키누름);
+    }
+    방법.addEventListener('click', function () { if (펼침.hidden) 열기(); else 닫기(); });
+    그리기();
+    닫기();
+    방법칸.appendChild(방법);
+    방법칸.appendChild(펼침);
+    줄.appendChild(방법칸);
     if (견적편집.읽기전용) {
-      var 잠글 = 줄.querySelectorAll('input,select');
+      var 잠글 = 줄.querySelectorAll('input,button');
       for (var i = 0; i < 잠글.length; i++) 잠글[i].disabled = true;
     }
     return 줄;
