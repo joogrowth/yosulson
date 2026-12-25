@@ -8,7 +8,7 @@ var 견적시트 = (function () {
   var 도장아이디 = '1ZpxdFVrissqB1dpxpo0g6guddjrVtELW';
   var 메타키 = '견적내부번호';
   var 해시키 = '견적내용해시';
-  var 양식버전 = '23';
+  var 양식버전 = '24';
 
   function 글(값) {
     return 값 == null ? '' : String(값);
