@@ -2935,7 +2935,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       겉.appendChild(말);
       줄.appendChild(겉);
     }
-    체크('depositPaid', '예약금 입금', 입금.상태 === '입금', function (켬) {
+    체크('depositPaid', '예약금', 입금.상태 === '입금', function (켬) {
       입금.상태 = 켬 ? '입금' : '미입금';
       견적편집.예약금새체크 = 켬;
     });
@@ -4381,7 +4381,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (빔(머리.고객명)) 못함.push('고객이름');
     if (빔(머리.행사일자)) 못함.push('행사일자');
     var 있음 = [];
-    if ((내용.입금 || {}).상태 !== '입금') 있음.push('예약금 입금');
+    if ((내용.입금 || {}).상태 !== '입금') 있음.push('예약금');
     if (빔(머리.도착시간)) 있음.push('도착시간');
     if (빔(머리.행사시간시작)) 있음.push('행사 시작시간');
     function 메뉴있음(품목) {
@@ -4399,7 +4399,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (라벨) {
       var 글들 = document.querySelectorAll('#quoteHead span, #quoteHead p');
       for (var i = 0; i < 글들.length && !곳; i++) if (글들[i].textContent.trim() === 라벨) 곳 = 글들[i].parentNode;
-    } else if (이름 === '예약금 입금') 곳 = document.querySelector('.deposit');
+    } else if (이름 === '예약금') 곳 = document.querySelector('.deposit');
     else 곳 = document.getElementById('quoteItems');
     if (!곳) return;
     for (var 위 = 곳; 위; 위 = 위.parentNode) if (위.tagName === 'DETAILS') 위.open = true;
