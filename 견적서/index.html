@@ -356,6 +356,7 @@ body:has(.wrap.quote){background:#f6f2ec}
 .suggest button{text-align:left;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px;color:#222}
 .suggest button.on{background:#fde8ee;border-color:#d9607c}
 .suggest button.picked{background:#d9607c;border-color:#d9607c;color:#fff;font-weight:700}
+.suggest button.picked.on{box-shadow:inset 0 0 0 3px #fde8ee}
 .dashinput{border-style:dashed;border-color:#d9607c;color:#d9607c}
 .quote h3{margin:0;font-size:13px;font-weight:700;color:var(--fg)}
 .catadd{min-height:36px;height:36px;padding:0 10px;font-size:14px}
@@ -2477,6 +2478,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 후보닫힘 = [];
   // 「분류」 칸에서 고른 값. 화면에만 두고 견적 내용에는 넣지 않는다.
   var 분류고름 = new WeakMap();
+  // 마우스를 쓰는 기기(PC). 핸드폰에서는 글자판이 뜨지 않게 한다.
+  function 키보드있음() {
+    return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
+  }
   function 메뉴뒤유지(index) {
     var 전칸 = document.querySelectorAll('.dashinput')[index];
     var 전자리 = 전칸 ? 전칸.getBoundingClientRect().top : null;
@@ -2488,8 +2493,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       입력칸.value = '';
       var 고른 = 입력칸.parentElement.querySelector('.catpick');
       // 분류로 고르는 중에는 글자판을 띄우지 않고 보던 자리를 지킨다.
-      if (고른 && 고른.value) window.scrollBy(0, 입력칸.getBoundingClientRect().top - (전자리 == null ? 입력칸.getBoundingClientRect().top : 전자리));
-      else 입력칸.focus();
+      if (고른 && 고른.value) {
+        window.scrollBy(0, 입력칸.getBoundingClientRect().top - (전자리 == null ? 입력칸.getBoundingClientRect().top : 전자리));
+        if (키보드있음()) 입력칸.focus({ preventScroll: true });
+      } else 입력칸.focus();
     }
   }
   function 첫줄종류글맞추기(값) {
@@ -2843,14 +2850,15 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             var 항 = document.createElement('button');
             항.type = 'button';
             var 넣음 = !!분류값 && 메뉴이미있음(품목.제품구성, 메뉴);
-            if (넣음) 항.className = 'picked';
-            else if (!분류값 && 번호 === 고름) 항.className = 'on';
+            var 커서 = 번호 === 고름 && (!분류값 || 키보드있음());
+            if (넣음) 항.className = 커서 ? 'picked on' : 'picked';
+            else if (커서) 항.className = 'on';
             항.dataset.이름 = 메뉴.이름;
             항.dataset.분류 = 메뉴.분류;
             항.textContent = 넣음 ? '✓ ' + 메뉴.이름 + ' · 넣음' : 메뉴.이름 + ' · ' + 메뉴.분류;
             if (분류값) 항.setAttribute('aria-pressed', 넣음 ? 'true' : 'false');
             항.addEventListener('click', function () {
-              if (분류값) 분류고름.set(품목, { 분류: 분류값, 위치: 제안.scrollTop });
+              if (분류값) 분류고름.set(품목, { 분류: 분류값, 위치: 제안.scrollTop, 고름: 번호 });
               if (!메뉴이미있음(품목.제품구성, 메뉴)) 품목.제품구성.push({ 분류: 메뉴.분류, 이름: 메뉴.이름, 개수: '', 로우없음: false });
               else if (분류값) {
                 // 한 번 더 누르면 뺀다.
@@ -2886,6 +2894,17 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           제안.scrollTop = 0;
           제안그리기(false);
           if (분류칸.value) 찾기줄.scrollIntoView({ block: 'start' });
+          if (분류칸.value && 키보드있음() && !분류글쇠) 입력.focus({ preventScroll: true });
+        });
+        // 「분류」 칸 자체를 화살표로 넘기는 동안에는 커서를 옮기지 않고, 엔터에서 옮긴다.
+        var 분류글쇠 = false;
+        분류칸.addEventListener('mousedown', function () { 분류글쇠 = false; });
+        분류칸.addEventListener('keydown', function (이벤트) {
+          분류글쇠 = true;
+          if (이벤트.key === 'Enter' && 분류칸.value) {
+            이벤트.preventDefault();
+            입력.focus({ preventScroll: true });
+          }
         });
         입력.addEventListener('focus', function () {
           if (분류칸.value && !입력.value) return;
@@ -2893,8 +2912,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         });
         입력.addEventListener('keydown', function (이벤트) {
           if (이벤트.isComposing || 이벤트.keyCode === 229) return;
-          // 분류 목록은 눌러서만 넣고 뺀다. 빈 칸의 엔터로 빠지지 않게 한다.
-          if (분류칸.value && !입력.value && 이벤트.key !== 'Escape') return;
           if (이벤트.key === 'ArrowDown' || 이벤트.key === 'ArrowUp') {
             if (!제안.children.length && 후보닫음) {
               후보닫음 = false;
@@ -2962,7 +2979,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         카드.appendChild(등록상자);
         카드.appendChild(중복알림);
         if (분류칸.value) {
-          제안그리기(false);
+          고름 = 분류고름.get(품목).고름 || 0;
+          제안그리기(true);
           var 위치 = 분류고름.get(품목).위치;
           setTimeout(function () { 제안.scrollTop = 위치; }, 0);
         }
