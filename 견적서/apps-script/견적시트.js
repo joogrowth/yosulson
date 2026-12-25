@@ -371,7 +371,7 @@ var 견적시트 = (function () {
     var 끝행 = 최종행 + 5;
     if (시트.setRowHeight) 시트.setRowHeight(끝행, 픽셀(49));
     var 입금 = 내용.입금 || {};
-    if (입금.상태 === '입금') {
+    if (입금.상태 === '입금' && 글(입금.금액)) {
       끝행 += 1;
       글꼴(범위(시트, 'B' + 끝행).setValue('입금 ' + 글(입금.금액) + (입금.방법 ? ' ' + 입금.방법 : '')).setHorizontalAlignment('left'), 10, false);
     }

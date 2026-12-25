@@ -152,7 +152,6 @@ var 보관 = (function () {
     if (상태 !== '최종확정') return '';
     var 머리 = (내용 && 내용.머리) || {};
     if (!글(머리.행사일자).trim()) return '날짜';
-    if (!글(머리.도착시간).trim() || !글(머리.행사시간시작).trim()) return '입력';
     return '';
   }
 
