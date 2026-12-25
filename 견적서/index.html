@@ -349,6 +349,8 @@ body:has(.wrap.quote){background:#f6f2ec}
 .catgrid:empty{display:none}
 .item > .suggest:empty{display:none}
 .menufind + .suggest{margin-top:16px}
+.menudone{display:block;width:100%;min-height:40px;margin-top:6px;border:1px solid #d9607c;border-radius:10px;background:#fde8ee;color:#d9607c;font-weight:700}
+.menudone[hidden]{display:none}
 .menufind{display:flex;gap:8px;min-width:0}
 .menufind .dashinput{flex:1;min-width:0;width:auto}
 .menufind .catpick{flex:0 0 112px;width:112px;border:1px solid #d9607c;color:#d9607c;font-weight:700;padding-left:12px}
@@ -2482,6 +2484,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 키보드있음() {
     return !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
   }
+  // 열린 「분류」 목록은 그 줄의 분류 칸·목록·「완료 · 닫기」 바깥을 누르면 닫는다.
+  // 누른 것이 다시 그려지기 전에 보려고 먼저(capture) 받는다.
+  document.addEventListener('click', function (이벤트) {
+    Array.prototype.forEach.call(document.querySelectorAll('.item'), function (카드) {
+      if (카드.분류닫기 && !카드.분류안(이벤트.target)) 카드.분류닫기();
+    });
+  }, true);
   function 메뉴뒤유지(index) {
     var 전칸 = document.querySelectorAll('.dashinput')[index];
     var 전자리 = 전칸 ? 전칸.getBoundingClientRect().top : null;
@@ -2748,6 +2757,11 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         분류칸.value = 분류고름.has(품목) ? 분류고름.get(품목).분류 : '';
         찾기줄.appendChild(분류칸);
         찾기줄.appendChild(입력);
+        var 완료 = document.createElement('button');
+        완료.type = 'button';
+        완료.className = 'menudone';
+        완료.textContent = '완료 · 닫기';
+        완료.hidden = true;
         var 분류알림 = document.createElement('p');
         분류알림.className = 'miss';
         분류알림.hidden = true;
@@ -2868,8 +2882,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             });
             제안.appendChild(항);
           });
+          완료.hidden = !(후보.length && 분류값);
           if (후보.length && 분류값) {
-            제안.style.maxHeight = '50vh';
+            // 다섯 줄쯤만 보이고 나머지는 밀어서 본다.
+            제안.style.maxHeight = '222px';
             제안.style.overflowY = 'auto';
             if (유지) 선택보이기();
           } else if (후보.length) {
@@ -2893,7 +2909,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           } else 분류고름.delete(품목);
           제안.scrollTop = 0;
           제안그리기(false);
-          if (분류칸.value) 찾기줄.scrollIntoView({ block: 'start' });
+          if (분류칸.value && !완료.hidden) 완료.scrollIntoView({ block: 'nearest' });
           if (분류칸.value && 키보드있음() && !분류글쇠) 입력.focus({ preventScroll: true });
         });
         // 「분류」 칸 자체를 화살표로 넘기는 동안에는 커서를 옮기지 않고, 엔터에서 옮긴다.
@@ -2931,6 +2947,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             후보닫음 = true;
             제안.textContent = '';
             중복알림.hidden = true;
+            완료.hidden = true;
           }
         });
         function 분류칸채우기() {
@@ -2973,7 +2990,16 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         });
         카드.appendChild(찾기줄);
         카드.appendChild(제안);
+        카드.appendChild(완료);
         카드.appendChild(분류알림);
+        카드.분류안 = function (대상) { return 찾기줄.contains(대상) || 제안.contains(대상) || 완료.contains(대상); };
+        카드.분류닫기 = function () {
+          if (!분류칸.value) return;
+          분류칸.value = '';
+          분류고름.delete(품목);
+          제안그리기(false);
+        };
+        완료.addEventListener('click', function () { 카드.분류닫기(); });
         카드.appendChild(없음알림);
         카드.appendChild(등록열기);
         카드.appendChild(등록상자);
