@@ -353,8 +353,9 @@ body:has(.wrap.quote){background:#f6f2ec}
 .menufind .dashinput{flex:1;min-width:0;width:auto}
 .menufind .catpick{flex:0 0 112px;width:112px;border:1px solid #d9607c;color:#d9607c;font-weight:700;padding-left:12px}
 .suggest{display:flex;flex-direction:column;gap:4px;min-width:0}
-.suggest button{text-align:left;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px}
+.suggest button{text-align:left;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px;color:#222}
 .suggest button.on{background:#fde8ee;border-color:#d9607c}
+.suggest button.picked{background:#d9607c;border-color:#d9607c;color:#fff;font-weight:700}
 .dashinput{border-style:dashed;border-color:#d9607c;color:#d9607c}
 .quote h3{margin:0;font-size:13px;font-weight:700;color:var(--fg)}
 .catadd{min-height:36px;height:36px;padding:0 10px;font-size:14px}
@@ -2824,11 +2825,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           var 글 = 입력.value.replace(/\s+/g, ' ').trim();
           var 분류값 = 글 ? '' : 분류칸.value;
           var 찾은 = 글 ? 메뉴찾기(글) : (분류값 ? 메뉴찾기('').filter(function (메뉴) { return 메뉴.분류 === 분류값; }) : []);
-          var 거른 = 줄후보(품목.제품구성, 찾은);
+          // 분류로 고를 때는 넣은 메뉴도 목록에 남겨 「✓ 넣음」으로 보여 준다.
+          var 거른 = 분류값 ? 찾은 : 줄후보(품목.제품구성, 찾은);
           var 후보 = 후보닫음 ? [] : 거른;
           없음알림.hidden = 없음숨김(로우불러옴, 글, 찾은.length);
           중복알림.hidden = 중복알림숨김(후보닫음, 글, 찾은.length, 거른.length);
-          분류알림.textContent = !로우불러옴 ? '메뉴를 읽는 중입니다' : '이 분류에 더 넣을 메뉴가 없습니다';
+          분류알림.textContent = !로우불러옴 ? '메뉴를 읽는 중입니다' : '이 분류에는 메뉴가 없습니다';
           분류알림.hidden = !분류값 || 후보닫음 || 거른.length > 0;
           if (기억) {
             후보.forEach(function (메뉴, 번호) {
@@ -2840,13 +2842,20 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           후보.forEach(function (메뉴, 번호) {
             var 항 = document.createElement('button');
             항.type = 'button';
-            if (번호 === 고름) 항.className = 'on';
+            var 넣음 = !!분류값 && 메뉴이미있음(품목.제품구성, 메뉴);
+            if (넣음) 항.className = 'picked';
+            else if (!분류값 && 번호 === 고름) 항.className = 'on';
             항.dataset.이름 = 메뉴.이름;
             항.dataset.분류 = 메뉴.분류;
-            항.textContent = 메뉴.이름 + ' · ' + 메뉴.분류;
+            항.textContent = 넣음 ? '✓ ' + 메뉴.이름 + ' · 넣음' : 메뉴.이름 + ' · ' + 메뉴.분류;
+            if (분류값) 항.setAttribute('aria-pressed', 넣음 ? 'true' : 'false');
             항.addEventListener('click', function () {
               if (분류값) 분류고름.set(품목, { 분류: 분류값, 위치: 제안.scrollTop });
               if (!메뉴이미있음(품목.제품구성, 메뉴)) 품목.제품구성.push({ 분류: 메뉴.분류, 이름: 메뉴.이름, 개수: '', 로우없음: false });
+              else if (분류값) {
+                // 한 번 더 누르면 뺀다.
+                품목.제품구성 = 품목.제품구성.filter(function (줄) { return 줄.분류 !== 메뉴.분류 || 줄.이름 !== 메뉴.이름; });
+              }
               메뉴뒤유지(index);
             });
             제안.appendChild(항);
@@ -2879,10 +2888,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           if (분류칸.value) 찾기줄.scrollIntoView({ block: 'start' });
         });
         입력.addEventListener('focus', function () {
+          if (분류칸.value && !입력.value) return;
           if (제안.children.length) 목록열기();
         });
         입력.addEventListener('keydown', function (이벤트) {
           if (이벤트.isComposing || 이벤트.keyCode === 229) return;
+          // 분류 목록은 눌러서만 넣고 뺀다. 빈 칸의 엔터로 빠지지 않게 한다.
+          if (분류칸.value && !입력.value && 이벤트.key !== 'Escape') return;
           if (이벤트.key === 'ArrowDown' || 이벤트.key === 'ArrowUp') {
             if (!제안.children.length && 후보닫음) {
               후보닫음 = false;
