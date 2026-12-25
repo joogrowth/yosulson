@@ -388,12 +388,20 @@ body:has(.wrap.quote){background:#f6f2ec}
 .dock-total{margin:0;font-size:16px;font-weight:700;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .preview{position:fixed;inset:0;z-index:40;background:rgba(20,24,28,.55);display:flex;align-items:flex-start;justify-content:center;padding:12px}
 .preview-box{background:#fff;color:#111;color-scheme:light;width:min(980px,100%);max-height:calc(100vh - 24px);display:flex;flex-direction:column;border-radius:8px;overflow:hidden}
-.preview-bar{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:6px 8px 0;background:#fff}
-.preview-bar .btn{min-height:34px;padding:4px 8px;font-size:13px;font-weight:600;line-height:1.2;border-radius:8px}
-.preview-doc{display:flex;align-items:center;gap:6px;margin-right:auto;font-size:13px;color:#111}
+.preview-bar{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:6px 8px 0;background:#fff}
+.preview-bar .btn{width:100%;margin:0;min-height:34px;padding:4px 8px;font-size:13px;font-weight:600;line-height:1.2;border-radius:8px}
+.preview-top{display:flex;justify-content:flex-end;gap:8px;padding-bottom:8px;border-bottom:1px solid #eadfd3}
+.preview-bar .preview-top .btn{flex:none;width:auto;height:38px;min-height:38px;border-radius:10px;font-weight:800}
+.preview-bar .preview-top .preview-save{width:180px;font-size:15px}
+.preview-bar .preview-top .preview-save.busy{background:#fff1e0;color:#b54708;opacity:1}
+.preview-bar .preview-top .preview-save.done{background:#e8f5ee;color:#157347;opacity:1}
+.preview-bar .preview-top .preview-close{padding:0 16px;font-size:14px;background:#fff;border:1.5px solid #d9607c;color:#d9607c}
+.preview-files{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:600px){.preview-files{grid-template-columns:repeat(2,1fr)}.preview-bar .preview-top .preview-save{width:150px}}
+.preview-doc{display:flex;align-items:center;gap:6px;font-size:13px;color:#111}
 .preview-doc select{width:auto;height:36px;min-height:36px;font-size:14px;padding:0 8px}
-.preview-warn{flex:1 0 100%;margin:0;color:#b42318;font-size:13px}
-.preview-filehint{flex:1 0 100%;margin:0;color:#5a6676;font-size:12px;text-align:right}
+.preview-warn{margin:0;color:#b42318;font-size:13px;white-space:pre-line}
+.preview-warn.note{color:#157347}
 .preview-stamp{position:absolute;z-index:2;pointer-events:none}
 .preview-scroll{overflow:auto;flex:1;background:#fff}
 .preview-fit{width:100%}
@@ -436,6 +444,16 @@ body:has(.wrap.quote){background:#f6f2ec}
 .preview-final .label{background:#ffff00}
 .preview-end{margin:18px 0 0;text-align:center}
 .preview-end p{margin:2px 0}
+@media print{
+body:has(#quotePreview) > *:not(#quotePreview){display:none !important}
+body:has(#quotePreview){overflow:visible !important;background:#fff}
+#quotePreview{position:static;display:block;padding:0;background:#fff}
+#quotePreview .preview-box{width:100%;max-height:none;display:block;overflow:visible;border-radius:0}
+#quotePreview .preview-bar{display:none !important}
+#quotePreview .preview-scroll{overflow:visible}
+#quotePreview .preview-fit{height:auto !important}
+#quotePreview .preview-paper{transform:none !important;zoom:.75;margin:0 auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 .notice{
   position:fixed;left:12px;right:12px;z-index:30;max-width:696px;margin:0 auto;
   background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;
@@ -3250,7 +3268,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     var 조회 = 묶음('조회');
     단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기);
-    단추(조회, '견적서 보기', 'btn sub line-strong', 견적서창열기);
+    단추(조회, '견적서 보기', 'btn sub line-strong', function () { 견적서창열기(); });
     if (!견적편집.읽기전용) {
       function 칸묶음(이름) {
         var 칸 = document.createElement('div');
@@ -3480,6 +3498,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 견적서창키(이벤트) {
     if (이벤트.key === 'Escape') {
       이벤트.preventDefault();
+      var 열린창 = document.getElementById('quotePreview');
+      if (열린창) 열린창.손으로닫음 = true;
       견적서창닫기();
       return;
     }
@@ -3641,7 +3661,38 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       글내려받기(res.base64, res.mime, 견적서파일이름(견적편집.내용.머리, 확장, 견적편집.내용.문서이름));
     });
   }
-  function 견적서창열기() {
+  // 견적서 보기 안의 「저장」. 저장하면 화면을 다시 그리면서 창이 닫히므로, 직접 닫지 않았으면 다시 연다.
+  function 보기저장(창, 버튼, 경고) {
+    if (!견적편집 || 견적편집.읽기전용 || 버튼.disabled) return;
+    var 확정 = 견적편집.상태 === '최종확정';
+    if (!확정 && 견적편집.예약금새체크 && (견적편집.내용.입금 || {}).상태 === '입금') {
+      견적서창닫기();
+      상담저장();
+      return;
+    }
+    var 스크롤 = 창.querySelector('.preview-scroll');
+    var 위치 = 스크롤 ? 스크롤.scrollTop : 0;
+    버튼.disabled = true;
+    버튼.className = 'btn preview-save busy';
+    버튼.textContent = '저장 중…';
+    경고.hidden = true;
+    var 준비 = 확정 ? 견적저장('최종확정', true) : 견적저장('진행중');
+    준비.then(function (res) {
+      if (!res || res.실패) {
+        버튼.disabled = false;
+        버튼.className = 'btn preview-save';
+        버튼.textContent = '저장';
+        경고.className = 'preview-warn';
+        경고.hidden = false;
+        경고.textContent = (res && res.message) || '저장하지 못했습니다.';
+        return;
+      }
+      if (창.손으로닫음) return;
+      var 알림 = document.getElementById('savedNote');
+      견적서창열기({ 저장됨: true, 알림: 알림 ? 알림.textContent : '', 위치: 위치 });
+    });
+  }
+  function 견적서창열기(뒤) {
     if (!견적편집) return;
     견적서창닫기();
     var 양식 = 견적서꾸미기(견적편집.내용);
@@ -3713,16 +3764,27 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 시트열기 = 파일단추('구글시트 열기', 'sheet');
     var pdf = 파일단추('PDF 저장', 'pdf');
     var 파일들 = [시트열기, pdf];
-    var 파일안내 = document.createElement('p');
-    파일안내.className = 'preview-filehint';
-    파일안내.textContent = 견적편집.상태 === '최종확정'
-      ? '누르면 지금 내용을 최종확정 상태로 저장하고 파일을 엽니다'
-      : '누르면 지금 내용을 저장하고 파일을 엽니다';
+    var 저장 = document.createElement('button');
+    저장.type = 'button';
+    저장.className = 'btn preview-save';
+    저장.textContent = '저장';
+    저장.hidden = !!견적편집.읽기전용;
+    저장.addEventListener('click', function () { 보기저장(창, 저장, 경고); });
+    if (뒤 && 뒤.저장됨) {
+      저장.disabled = true;
+      저장.className = 'btn preview-save done';
+      저장.textContent = '✓ 저장됐습니다';
+      if (뒤.알림) {
+        경고.hidden = false;
+        경고.className = 'preview-warn note';
+        경고.textContent = 뒤.알림;
+      }
+    }
     var 닫기 = document.createElement('button');
     닫기.type = 'button';
-    닫기.className = 'btn sub';
-    닫기.textContent = '닫기';
-    닫기.addEventListener('click', 견적서창닫기);
+    닫기.className = 'btn sub preview-close';
+    닫기.textContent = '✕ 닫기';
+    닫기.addEventListener('click', function () { 창.손으로닫음 = true; 견적서창닫기(); });
     var 문서라벨 = document.createElement('label');
     문서라벨.className = 'preview-doc';
     문서라벨.appendChild(document.createTextNode('문서 이름'));
@@ -3736,14 +3798,20 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
     문서선택.value = 문서이름정리(견적편집.내용.문서이름);
     문서라벨.appendChild(문서선택);
+    var 윗줄 = document.createElement('div');
+    윗줄.className = 'preview-top';
+    윗줄.appendChild(저장);
+    윗줄.appendChild(닫기);
+    var 파일줄 = document.createElement('div');
+    파일줄.className = 'preview-files';
+    파일줄.appendChild(피엔지);
+    파일줄.appendChild(제페그);
+    파일줄.appendChild(시트열기);
+    파일줄.appendChild(pdf);
+    막대.appendChild(윗줄);
     막대.appendChild(경고);
     막대.appendChild(문서라벨);
-    막대.appendChild(피엔지);
-    막대.appendChild(제페그);
-    막대.appendChild(시트열기);
-    막대.appendChild(pdf);
-    막대.appendChild(파일안내);
-    막대.appendChild(닫기);
+    막대.appendChild(파일줄);
     var 스크롤 = document.createElement('div');
     스크롤.className = 'preview-scroll';
     var 틀 = document.createElement('div');
@@ -3866,6 +3934,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     document.addEventListener('keydown', 견적서창키);
     window.addEventListener('resize', 견적서맞춤);
     견적서맞춤();
+    if (뒤 && 뒤.위치) 스크롤.scrollTop = 뒤.위치;
     닫기.focus();
     도장받기().then(function (캐시) {
       if (!document.getElementById('quotePreview')) return;

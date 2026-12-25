@@ -340,7 +340,7 @@ var 할인맞춤보기 = 양식도구.견적서꾸미기({
 확인(JSON.stringify(미리).indexOf('예약금') < 0 && JSON.stringify(미리).indexOf('999') < 0 && 미리.행사시간 === '오전 9:00 ~ 오후 2:30', '예약금이 안 나오고 행사시간은 시작과 끝이다');
 var 창함수 = 입력글.slice(입력글.indexOf('function 견적서창열기'), 입력글.indexOf('function 되돌리기묻기'));
 var 창키 = 입력글.slice(입력글.indexOf('function 견적서창키'), 입력글.indexOf('function 견적서창열기'));
-확인(창함수.indexOf("닫기.textContent = '닫기'") >= 0 && 창함수.indexOf('견적서창닫기') >= 0 && 창키.indexOf("이벤트.key === 'Escape'") >= 0 && 창키.indexOf('견적서창닫기()') >= 0 && 창함수.indexOf("document.body.style.overflow = 'hidden'") >= 0, '닫기·Esc로 닫힌다');
+확인(창함수.indexOf("닫기.textContent = '✕ 닫기'") >= 0 && 창함수.indexOf('견적서창닫기') >= 0 && 창키.indexOf("이벤트.key === 'Escape'") >= 0 && 창키.indexOf('견적서창닫기()') >= 0 && 창함수.indexOf("document.body.style.overflow = 'hidden'") >= 0, '닫기·Esc로 닫힌다');
 var 가둠글 = 입력글.slice(입력글.indexOf('function 견적서수'), 입력글.indexOf('function 견적서칸'));
 var 가둠 = new Function(가둠글 + '\nreturn { 견적서수: 견적서수, 견적서탭가둠: 견적서탭가둠 };')();
 var 앞 = { 이름: '닫기' };
@@ -399,7 +399,7 @@ while ((선언맞음 = 인자식.exec(창함수))) 선언맞음[1].split(',').fo
 var 붙임없는 = [];
 var 붙임식 = /\.appendChild\(\s*([A-Za-z_\u3131-\uD7A3][A-Za-z0-9_\u3131-\uD7A3]*)\s*\)/g;
 while ((선언맞음 = 붙임식.exec(창함수))) if (!창선언[선언맞음[1]]) 붙임없는.push(선언맞음[1]);
-확인(붙임없는.length === 0 && 창함수.indexOf('막대.appendChild(시트열기)') >= 0, '견적서 보기 창에서 붙이는 변수는 모두 그 함수 안에서 선언된다');
+확인(붙임없는.length === 0 && 창함수.indexOf('파일줄.appendChild(시트열기)') >= 0, '견적서 보기 창에서 붙이는 변수는 모두 그 함수 안에서 선언된다');
 확인(창함수.indexOf('버튼.disabled = !!견적편집.읽기전용') >= 0 && 입력글.indexOf('이전 버전에서는 파일을 받을 수 없습니다.') >= 0, '이전 버전을 보는 중에는 엑셀과 PDF 저장을 잠근다');
 var 판단함수 = new Function(입력글.slice(입력글.indexOf('function 파일요청판단'), 입력글.indexOf('function 견적파일받기')) + '\nreturn 파일요청판단;')();
 var 실패응답 = 판단함수({ 실패: true, message: '저장하지 못했습니다.' });
@@ -445,8 +445,8 @@ var 같은세션 = 재시도함수(2, 2, true, false);
 확인(입력글.indexOf('function 로그인그리기') >= 0 && 입력글.slice(입력글.indexOf('function 로그인그리기'), 입력글.indexOf('function 로그인그리기') + 220).indexOf('도장세션비우기()') >= 0, '로그인 화면으로 돌아가면 도장 세션을 비운다');
 확인(창함수.indexOf("견적서칸(왼쪽, '행사장소'") < 창함수.indexOf("견적서칸(왼쪽, '도착시간'") && 창함수.indexOf("견적서칸(왼쪽, '도착시간'") < 창함수.indexOf("견적서칸(왼쪽, '행사시간'") && 창함수.indexOf('행사유형') < 0 && 창함수.indexOf('전달방식') < 0 && 창함수.indexOf('예약금') < 0 && 창함수.indexOf('입금') < 0 && 창함수.indexOf("견적서칸(왼쪽, '소속'") < 0 && 창함수.indexOf("견적서칸(왼쪽, '직함'") < 0 && 창함수.indexOf("견적서칸(왼쪽, '주차가능여부'") < 0, '견적서 보기는 행사장소와 행사시간 사이에 도착시간을 두고 소속·직함·주차·행사유형·전달방식·예약금은 없다');
 var 동작 = 입력글.slice(입력글.indexOf("단추(조회, '배송 견적 문의'"), 입력글.indexOf('function 견적서돈'));
-확인(동작.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', 견적서창열기)") >= 0 && 동작.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
-확인(동작.indexOf("단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기)") >= 0 && 동작.indexOf("단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기)") < 동작.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', 견적서창열기)") && 동작.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', 견적서창열기)") < 동작.indexOf('if (!견적편집.읽기전용)') && 입력글.indexOf("요청('견적 배송문의'") >= 0, '배송 견적 문의 단추는 견적서 보기보다 앞에 있고 미입금과 입금과 최종확정과 잠긴 견적에서도 보인다');
+확인(동작.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', function () { 견적서창열기(); })") >= 0 && 동작.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', function () { 견적서창열기(); })") < 동작.indexOf('if (!견적편집.읽기전용)'), '견적서 보기는 잠긴 견적에서도 열린다');
+확인(동작.indexOf("단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기)") >= 0 && 동작.indexOf("단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기)") < 동작.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', function () { 견적서창열기(); })") && 동작.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', function () { 견적서창열기(); })") < 동작.indexOf('if (!견적편집.읽기전용)') && 입력글.indexOf("요청('견적 배송문의'") >= 0, '배송 견적 문의 단추는 견적서 보기보다 앞에 있고 미입금과 입금과 최종확정과 잠긴 견적에서도 보인다');
 
 var 자리빵 = 화면.로우읽기.입구({
   종류: '자리',
