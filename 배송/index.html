@@ -41,6 +41,17 @@ button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
 .btn.sub{background:var(--btn);color:var(--fg)}
 .btn.small{min-height:36px;padding:6px 12px;font-size:13px}
 .ghost{background:transparent;border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-height:36px;font-size:13px}
+.popdim{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,12,16,.72);overflow:auto}
+.popbox{width:100%;max-width:340px;margin:auto;border-radius:18px;overflow:hidden;background:#fff;text-align:center;color:#1c2430}
+.popbox h3{margin:0;padding:18px 10px;background:#d92d20;color:#fff;font-size:19px}
+.popbody{display:flex;flex-direction:column;gap:10px;padding:16px}
+.popbody label.pick{display:flex;gap:12px;align-items:center;text-align:left;border:1.5px solid #cfc5b8;border-radius:12px;padding:10px 12px;font-weight:700;font-size:16px;line-height:1.45;color:#1c2430;margin:0}
+.popbody label.pick input{width:22px;height:22px;min-height:0;margin:0;padding:0;flex:none;accent-color:#157347}
+.popbody label.pick span{min-width:0;overflow-wrap:anywhere}
+.popbody label.pick small{display:block;font-weight:700;font-size:13px;color:#b54708}
+.popbody button{min-height:54px;border-radius:12px;font-weight:800;font-size:18px;border:2px solid #6b7280;background:#fff;color:#1c2430}
+.popbody button.yes{border-color:#157347;background:#157347;color:#fff}
+.popbody button:disabled{opacity:.5}
 .btns{display:flex;gap:6px;flex-wrap:nowrap}
 [hidden]{display:none!important}
 .btns > *{flex:1;min-width:0;padding-left:8px;padding-right:8px;font-size:13px;white-space:nowrap}
@@ -828,6 +839,10 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
       out.시트반영 = true;
       return out;
     }
+    if (b.action === 'quoteSheet') {
+      out.바꾼 = b.고른 || [];
+      return out;
+    }
     if (b.action === 'naverCalendar') {
       var nr = rows.filter(function (x) { return x.id === b.id; })[0];
       if (!nr) return bad('notfound', '해당 건을 찾을 수 없습니다.');
@@ -1550,7 +1565,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         ? '<div id="syncBox"' + (isPickup(d.type) ? ' hidden' : '') + '>' +
           '<div class="cols"><div class="field"><label for="quoteFee">운송비 (원)</label><input id="quoteFee" type="number" min="0" step="1" inputmode="numeric" value="' + esc(n(row.fee)) + '"></div>' +
           '<div class="field"><label>&nbsp;</label><button class="btn" id="sendLatest" type="button">최신 정보 보내기</button></div></div>' +
-          '<p class="muted" id="syncHint">운송비·주소·날짜·시간·출발을 견적서와 작업지시서에 보냅니다.</p>' +
+          '<p class="muted" id="syncHint">운송비·주소·날짜·시간·출발을 견적서에 보냅니다. 작업지시서는 고른 것만 바꿉니다.</p>' +
           '<p class="muted" id="syncNote"></p><div id="syncPick"></div></div>'
         : '') + '</div>' +
       '<div class="card"><h2>지난 건에서 불러오기</h2>' +
@@ -1675,8 +1690,7 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         if (지시.있음) {
           if (지시.탭없음) 줄.push('연결된 작업지시서를 찾지 못했습니다.');
           else {
-            줄.push('작업지시서 머리 칸도 바꿨습니다.');
-            if (지시.메뉴다름) 줄.push('메뉴가 지시서와 다릅니다. 견적서에서 「지시서 생성」을 눌러 정해 주세요.');
+            줄.push((지시.다름 || []).length ? '작업지시서는 창에서 고른 것만 바뀝니다.' : '작업지시서는 이미 같은 내용입니다.');
           }
         }
         if (res.시트반영 === false) 줄.push('구글시트는 다시 열어 확인해 주세요.');
@@ -1701,10 +1715,45 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
           return '<button class="btn sub" type="button" data-quote="' + esc(항.내부번호) + '">' + esc(이름 || ('견적서 ' + (i + 1))) + '</button>';
         }).join('');
         $all('[data-quote]', box).forEach(function (b) {
-          b.addEventListener('click', function () { syncSend(b.getAttribute('data-quote'), false, false); });
+          b.addEventListener('click', function () { syncSend(b.getAttribute('data-quote'), false); });
         });
       };
-      var syncSend = function (quoteId, confirmed, departConfirmed) {
+      // 작업지시서는 저절로 바꾸지 않는다. 다른 곳을 보여 주고 고른 것만 덮어쓴다.
+      var sheetNames = { 날짜: '날짜', 고객: '고객이름', 종류: '종류', 출발: '출발', 도착: '도착', 연락처: '연락처', 행사시간: '행사시간', 장소: '장소' };
+      var sheetAsk = function (quoteId, list) {
+        if (document.querySelector('.popdim')) return;
+        var dim = document.createElement('div');
+        dim.className = 'popdim';
+        dim.innerHTML = '<div class="popbox" role="dialog" aria-modal="true"><h3>이미 만든 지시서에 덮어쓸까요?</h3><div class="popbody">' +
+          list.map(function (x) {
+            var tail = x.손 ? '지시서에 손으로 적은 값' : (x.모름 ? '지시서에 다른 값이 있음' : '');
+            return '<label class="pick"><input type="checkbox" data-sheetkey="' + esc(x.키) + '"' + (x.체크 ? ' checked' : '') + '><span>' +
+              esc(sheetNames[x.키] || x.키) + '<br>' + esc(x.옛 || '(비어 있음)') + ' → ' + esc(x.새) +
+              (tail ? '<small>' + tail + '</small>' : '') + '</span></label>';
+          }).join('') +
+          '<button type="button" class="yes" data-sheetgo>체크한 것 덮어쓰기</button><button type="button" data-sheetno>안 바꾸기</button></div></div>';
+        document.body.appendChild(dim);
+        var go = dim.querySelector('[data-sheetgo]');
+        var boxes = Array.prototype.slice.call(dim.querySelectorAll('[data-sheetkey]'));
+        var picked = function () { return boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.getAttribute('data-sheetkey'); }); };
+        var refresh = function () { go.disabled = !picked().length; };
+        boxes.forEach(function (b) { b.addEventListener('change', refresh); });
+        refresh();
+        dim.querySelector('[data-sheetno]').addEventListener('click', function () { dim.remove(); syncNote('작업지시서는 바꾸지 않았습니다.'); });
+        go.addEventListener('click', function () {
+          var keys = picked();
+          dim.remove();
+          syncNote('작업지시서를 고치는 중입니다. 잠시 기다려 주세요.');
+          api('quoteSheet', { id: row.id, quoteId: quoteId || '', 고른: keys }).then(function (res) {
+            syncNote('작업지시서 ' + (res.바꾼 || []).length + '곳을 덮어썼습니다. 인원 스케줄은 그대로입니다.');
+            toast('작업지시서에 덮어썼습니다');
+          }).catch(function (e) {
+            syncNote((e && e.message) || '작업지시서를 고치지 못했습니다.');
+            fail(e);
+          });
+        });
+      };
+      var syncSend = function (quoteId, confirmed) {
         var dd = readDraft();
         var err = draftError(dd);
         if (err) { toast(err); return; }
@@ -1715,23 +1764,21 @@ pre.msg{margin:0;background:var(--box);border:1px solid var(--line);border-radiu
         syncNote('');
         api('quoteSync', {
           id: row.id, draft: dd, depart: readTime('depart'), fee: fee,
-          quoteId: quoteId || row.quoteId || '', confirm: !!confirmed, 출발확인: !!departConfirmed
+          quoteId: quoteId || row.quoteId || '', confirm: !!confirmed
         }).then(function (res) {
           if (res.row) { upsertRow(res.row); row = res.row; }
           syncPicks([]);
           syncNote(syncDoneText(res));
           toast('견적서에 보냈습니다');
+          var 지시 = res.지시서 || {};
+          if ((지시.다름 || []).length) sheetAsk(res.내부번호, 지시.다름);
         }).catch(function (e) {
           var res = (e && e.res) || {};
           if (res.row) { upsertRow(res.row); row = res.row; }
           if (e.code === 'confirm') {
             var 글 = (res.가견적 ? '이 견적서는 가견적입니다. ' : '') +
               ((res.변경 || []).length ? '견적서에서 아래처럼 바뀝니다.\n' + changeLines(res.변경) + '\n보낼까요?' : '최신 운송비로 바꿀까요?');
-            syncAsk(글, '보내기', function () { syncSend(res.내부번호 || quoteId, true, departConfirmed); }, function () { syncNote('견적서는 바꾸지 않았습니다.'); });
-            return;
-          }
-          if (e.code === 'depart') {
-            syncAsk('작업지시서 출발이 ' + res.현재출발 + '인데 ' + res.새출발 + '으로 바꿀까요?', '바꾸기', function () { syncSend(res.내부번호 || quoteId, true, true); }, function () { syncNote('견적서는 바뀌었고, 작업지시서는 바꾸지 않았습니다.'); });
+            syncAsk(글, '보내기', function () { syncSend(res.내부번호 || quoteId, true); }, function () { syncNote('견적서는 바꾸지 않았습니다.'); });
             return;
           }
           if (e.code === 'many') {

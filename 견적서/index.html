@@ -479,6 +479,17 @@ body:has(#quotePreview){overflow:visible !important;background:#fff}
 .btn.del{background:#fff;color:var(--danger);border:1.5px solid var(--danger)}
 .btn.delall{background:var(--danger);color:#fff;border:0}
 .btn.revert{background:#eef7f6;color:#0f766e;border:1.5px solid #0f766e}
+.action-links{display:flex;justify-content:space-between;gap:12px}
+.linkbtn{background:none;border:0;text-decoration:underline;font-size:14px;font-weight:700;padding:8px 2px}
+.linkbtn.back{color:#0f766e}
+.linkbtn.del{margin-inline-start:auto;color:#b42318}
+.linkbtn:disabled{opacity:.55}
+.popbody label.pick{display:flex;gap:12px;align-items:center;text-align:left;border:1.5px solid #cfc5b8;border-radius:12px;padding:10px 12px;font-weight:700;font-size:16px;line-height:1.45;color:#1c2430;margin:0}
+.popbody label.pick input{width:22px;height:22px;min-height:0;margin:0;padding:0;flex:none;accent-color:#157347}
+.popbody label.pick span{min-width:0;overflow-wrap:anywhere;white-space:pre-line}
+.popbody label.pick small{display:block;font-weight:700;font-size:13px;color:#b54708}
+.popbody button.red{border-color:#b42318;color:#b42318}
+.popbody button.redfill{border-color:#d92d20;background:#d92d20;color:#fff}
 @media (min-width:768px){
   .action-row .btn{flex:1 1 0;min-width:0}
   .action-row .btn.wide{flex:1 1 0;min-width:0}
@@ -588,7 +599,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
 
   /* 읽기만 하는 요청. 저장·되돌리기·보냄·승인처럼 쓰는 요청은 여기 없다. */
-  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true, '지시서 확인': true, '도장': true };
+  var 읽기요청 = { '메인': true, '견적 목록': true, '견적 열기': true, '견적 이력': true, '승인 목록': true, '로우 읽기': true, '로우 메뉴': true, '지시서 확인': true, '지시서 비교': true, '도장': true };
   /* 서버로 나가는 입구는 이 함수 하나다. */
   var 세션 = { 값: 1 };
   function 응답판단(보낸세션, 지금세션, res) {
@@ -619,8 +630,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       body[k] = data[k];
     });
     var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    // 저장·지시서 생성·배송 문의는 배송견적과 작업지시서까지 고치므로 더 오래 기다린다.
-    var 긴요청 = { '견적 저장': 1, '지시서 만들기': 1, '견적 배송문의': 1 };
+    // 저장·지시서 생성/저장·배송 문의는 다른 시트까지 고치므로 더 오래 기다린다.
+    var 긴요청 = { '견적 저장': 1, '지시서 만들기': 1, '지시서 비교': 1, '지시서 덮어쓰기': 1, '견적 배송문의': 1 };
     var timer = ctl ? setTimeout(function () { ctl.abort(); }, 긴요청[action] ? 90000 : 30000) : 0;
     var 보낸세션 = 세션.값;
     return fetch(API_URL, {
@@ -3330,19 +3341,10 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     });
     var 동작 = document.getElementById('quoteActions');
     동작.textContent = '';
-    function 묶음(이름, 한줄) {
-      var 상자 = document.createElement('div');
-      상자.className = 'action-group';
-      if (이름) {
-        var 제목 = document.createElement('p');
-        제목.className = 'action-name';
-        제목.textContent = 이름;
-        상자.appendChild(제목);
-      }
+    function 새줄(클래스) {
       var 줄 = document.createElement('div');
-      줄.className = 'action-row' + (한줄 ? ' one' : '');
-      상자.appendChild(줄);
-      동작.appendChild(상자);
+      줄.className = 클래스;
+      동작.appendChild(줄);
       return 줄;
     }
     function 단추(줄, 글, 클래스, 일) {
@@ -3350,61 +3352,30 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       버튼.type = 'button';
       버튼.className = 클래스;
       버튼.textContent = 글;
-      if (저장중 && (글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '되돌리기' || 글 === '견적서 삭제' || 글 === '지시서 삭제' || 글 === '견적서와 지시서 삭제' || 글 === '배송 견적 문의')) {
+      if (저장중 && (글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성·저장' || 글 === '↩ 되돌리기' || 글 === '견적서 삭제' || 글 === '배송 견적 문의')) {
         버튼.disabled = true;
         if (글 === '저장') 버튼.textContent = '저장 중';
       }
       버튼.addEventListener('click', 일);
       줄.appendChild(버튼);
     }
-    var 조회 = 묶음('조회');
+    var 조회 = 새줄('action-row pair');
     단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기);
     단추(조회, '견적서 보기', 'btn sub line-strong', function () { 견적서창열기(); });
     if (!견적편집.읽기전용) {
-      function 칸묶음(이름) {
-        var 칸 = document.createElement('div');
-        칸.className = 'action-group';
-        var 제목 = document.createElement('p');
-        제목.className = 'action-name';
-        제목.textContent = 이름;
-        칸.appendChild(제목);
-        var 줄 = document.createElement('div');
-        줄.className = 'action-row one';
-        칸.appendChild(줄);
-        return { 칸: 칸, 줄: 줄 };
-      }
-      if (견적편집.상태 === '최종확정') {
-        var 확정줄 = document.createElement('div');
-        확정줄.className = 'action-row trio';
-        동작.appendChild(확정줄);
-        var 확정저장 = 칸묶음('저장');
-        var 되돌림칸 = 칸묶음('상태');
-        var 생성칸 = 칸묶음('생성');
-        확정줄.appendChild(확정저장.칸);
-        확정줄.appendChild(되돌림칸.칸);
-        확정줄.appendChild(생성칸.칸);
-        단추(확정저장.줄, '저장', 'btn', function () { 견적저장('최종확정', true); });
-        단추(되돌림칸.줄, '되돌리기', 'btn revert', 되돌리기묻기);
-        단추(생성칸.줄, '지시서 생성', 'btn sub line-strong', 지시서묻기);
+      var 저장줄 = 새줄('action-row pair');
+      var 확정됨 = 견적편집.상태 === '최종확정';
+      if (확정됨) {
+        단추(저장줄, '저장', 'btn', function () { 견적저장('최종확정', true); });
+        단추(저장줄, '지시서 생성·저장', 'btn sub line-strong', 지시서묻기);
       } else {
-        var 저장줄 = document.createElement('div');
-        저장줄.className = 'action-row pair';
-        동작.appendChild(저장줄);
-        var 저장칸 = 칸묶음('저장');
-        저장줄.appendChild(저장칸.칸);
-        var 오른쪽 = 칸묶음('확정');
-        저장줄.appendChild(오른쪽.칸);
-        단추(저장칸.줄, 진행중저장글(), 'btn', 상담저장);
-        단추(오른쪽.줄, '최종확정', 'btn sub line-strong', 확정묻기);
+        단추(저장줄, 진행중저장글(), 'btn', 상담저장);
+        단추(저장줄, '최종확정', 'btn sub line-strong', 확정묻기);
       }
-      if (견적편집.내부번호) {
-        var 삭제줄 = 묶음('삭제');
-        if (!견적편집.지시서번호) 삭제줄.className = 'action-row one';
-        단추(삭제줄, '견적서 삭제', 'btn del', function () { 지우기묻기('견적'); });
-        if (견적편집.지시서번호) {
-          단추(삭제줄, '지시서 삭제', 'btn del', function () { 지우기묻기('지시서'); });
-          단추(삭제줄, '견적서와 지시서 삭제', 'btn delall wide', function () { 지우기묻기('둘다'); });
-        }
+      if (확정됨 || 견적편집.내부번호) {
+        var 작은줄 = 새줄('action-links');
+        if (확정됨) 단추(작은줄, '↩ 되돌리기', 'linkbtn back', 되돌리기묻기);
+        if (견적편집.내부번호) 단추(작은줄, '견적서 삭제', 'linkbtn del', 지우기묻기);
       }
     }
   }
@@ -4064,159 +4035,157 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     화면안붙이기(상자);
   }
-  function 견적출발글() {
-    var 값 = String((견적편집 && 견적편집.내용 && 견적편집.내용.출발시간) || '').trim();
-    var 맞음 = 값.match(/^(\d{1,2}):(\d{2})$/);
-    if (!맞음) return '';
-    var 시 = Number(맞음[1]);
-    var 분 = Number(맞음[2]);
-    if (시 > 23 || 분 > 59) return '';
-    return (시 < 10 ? '0' : '') + 시 + ':' + 맞음[2];
+  // 가운데 창. 제목과 단추만 정해서 띄운다. 이미 떠 있으면 새로 띄우지 않는다.
+  function 고름창(제목글, 좋음) {
+    if (document.querySelector('.popdim')) return null;
+    var 겉 = document.createElement('div');
+    겉.className = 'popdim';
+    var 상자 = document.createElement('div');
+    상자.className = 'popbox' + (좋음 ? ' ok' : '');
+    상자.setAttribute('role', 'dialog');
+    상자.setAttribute('aria-modal', 'true');
+    var 제목 = document.createElement('h3');
+    제목.textContent = 제목글;
+    var 몸 = document.createElement('div');
+    몸.className = 'popbody';
+    상자.appendChild(제목);
+    상자.appendChild(몸);
+    겉.appendChild(상자);
+    document.body.appendChild(겉);
+    return {
+      몸: 몸,
+      닫기: function () { 겉.remove(); },
+      글: function (글, 클래스) {
+        var p = document.createElement('p');
+        p.textContent = 글;
+        if (클래스) p.className = 클래스;
+        몸.appendChild(p);
+        return p;
+      },
+      단추: function (글, 클래스, 일) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        if (클래스) b.className = 클래스;
+        b.textContent = 글;
+        b.addEventListener('click', 일);
+        몸.appendChild(b);
+        return b;
+      }
+    };
   }
-  function 지시서만들기(확인함, 출발확인, 선택) {
+  function 지시서실패(e2, 기본글) {
+    저장중 = false;
+    견적금액그리기();
+    if (세션풀림(e2)) return;
+    var 곳 = document.getElementById('quoteErr');
+    if (곳) 곳.textContent = (e2 && e2.message) || 기본글;
+  }
+  // 지시서를 부르는 동안 단추를 잠그고, 그 사이 다른 견적서로 옮겼으면 답을 버린다.
+  function 지시서요청(이름, 더, 실패글, 일) {
     if (저장중 || !견적편집 || !견적편집.내부번호) return;
+    var 건 = 견적편집.내부번호;
+    var 보낼 = { 내부번호: 건 };
+    Object.keys(더 || {}).forEach(function (k) { 보낼[k] = 더[k]; });
     저장중 = true;
     견적금액그리기();
-    요청('지시서 만들기', { 내부번호: 견적편집.내부번호, 확인함: !!확인함, 출발확인: !!출발확인, 선택: 선택 || '' }).then(function (res) {
+    지시서알림('지시서를 확인하는 중입니다. 잠시 기다려 주세요.', '');
+    요청(이름, 보낼).then(function (res) {
       저장중 = false;
+      if (!견적편집 || 견적편집.내부번호 !== 건) return;
       견적금액그리기();
-      if (res.확인필요) {
-        지시서확인(res.빈재료 || []);
-        return;
-      }
-      // 서버가 옛 버전이면(갱신 표시 없음) 메뉴가 다를 때 예전처럼 고르는 상자를 띄운다.
-      if (res.메뉴다름 && !선택 && !res.머리바꿈 && !res.갱신) {
-        지시서고르기(res, 확인함, 출발확인);
-        return;
-      }
-      if (res.출발확인필요) {
-        출발덮기묻기(res, 확인함, 선택);
-        return;
-      }
+      var 알림 = document.getElementById('savedNote');
+      if (알림) 알림.remove();
+      일(res);
+    }).catch(function (e2) {
+      var 알림 = document.getElementById('savedNote');
+      if (알림) 알림.remove();
+      지시서실패(e2, 실패글);
+    });
+  }
+  function 지시서만들기() {
+    지시서요청('지시서 만들기', {}, '지시서를 만들지 못했습니다.', function (res) {
       견적편집.지시서번호 = res.시트번호 || 견적편집.지시서번호 || '';
       목록지시서번호넣기(견적편집.지시서번호);
-      var 글;
-      if (res.갱신) 글 = '작업지시서를 최신 내용으로 바꿨습니다. 인원 스케줄은 그대로입니다.';
-      else if (res.다시만듦) 글 = '지시서를 새로 만들었습니다. 지시서 링크가 새 주소로 바뀌었습니다.';
-      else if (res.머리바꿈) 글 = '지시서 머리 칸(날짜·고객·종류·출발·도착·연락처·행사시간·장소)을 최신 정보로 바꿨습니다.';
-      else if (res.이미) 글 = res.출발넣음 ? '이미 만든 지시서에 출발을 넣었습니다.' : '이미 만든 지시서가 있습니다.';
-      else 글 = '지시서를 만들었습니다.';
-      지시서알림(글, res.주소 || '');
-    }).catch(function (e2) {
-      저장중 = false;
-      견적금액그리기();
-      if (세션풀림(e2)) return;
-      var 곳 = document.getElementById('quoteErr');
-      if (곳) 곳.textContent = (e2 && e2.message) || '지시서를 만들지 못했습니다.';
+      // 그 사이 다른 곳에서 이미 만들었으면 덮어쓸지 묻는 창으로 넘어간다.
+      if (res.이미) { 지시서비교(); return; }
+      지시서알림('지시서를 만들었습니다.', res.주소 || '');
     });
   }
-  function 지시서고르기(결과, 확인함, 출발확인) {
-    if (document.getElementById('confirmCard')) return;
-    var 카드 = document.createElement('section');
-    카드.id = 'confirmCard';
-    var 제목 = document.createElement('p');
-    제목.textContent = '지시서를 어떻게 할까요?';
-    var 안내 = document.createElement('p');
-    안내.textContent = '이 건은 이미 작업지시서가 있습니다. 견적서와 메뉴 표가 다릅니다. 지시서 메뉴는 견적서와 같아야 합니다.';
-    var 목록 = document.createElement('ul');
-    (결과.바뀐 || []).slice(0, 12).forEach(function (줄글) {
-      var 줄 = document.createElement('li');
-      줄.textContent = 줄글;
-      목록.appendChild(줄);
+  function 지시서비교() {
+    지시서요청('지시서 비교', {}, '작업지시서를 확인하지 못했습니다.', function (res) {
+      if (res.지시서없음) {
+        견적편집.지시서번호 = '';
+        목록지시서번호넣기('');
+        지시서새로묻기();
+        return;
+      }
+      덮어쓰기창(res);
     });
-    카드.appendChild(제목);
-    카드.appendChild(안내);
-    카드.appendChild(목록);
-    function 선택줄(이름, 설명, 값, 주단추) {
-      var 칸 = document.createElement('div');
-      var 단추 = document.createElement('button');
-      단추.type = 'button';
-      단추.className = 주단추 ? 'btn' : 'btn sub';
-      단추.textContent = 이름;
-      단추.addEventListener('click', function () {
-        카드.remove();
-        if (값) 지시서만들기(확인함, 출발확인, 값);
-      });
-      var 글 = document.createElement('p');
-      글.className = 'muted';
-      글.textContent = 설명;
-      칸.appendChild(단추);
-      칸.appendChild(글);
-      카드.appendChild(칸);
+  }
+  var 지시서항목이름 = { 날짜: '날짜', 고객: '고객이름', 종류: '종류', 출발: '출발', 도착: '도착', 연락처: '연락처', 행사시간: '행사시간', 장소: '장소', 메뉴: '메뉴' };
+  function 덮어쓰기창(res) {
+    var 목록 = res.항목 || [];
+    if (!목록.length) {
+      지시서알림('지시서와 견적서가 같습니다. 바꿀 것이 없습니다.', res.주소 || '');
+      return;
     }
-    선택줄('다시 만들기', '지시서 탭을 지우고 최신 견적서의 메뉴로 새로 만듭니다. 손으로 고친 내용은 사라집니다. 지시서 링크가 새 주소로 바뀝니다.', '다시', true);
-    선택줄('취소', '지시서는 아무것도 바뀌지 않습니다.', '', false);
-    화면안붙이기(카드);
-  }
-  function 출발덮기묻기(결과, 확인함, 선택) {
-    if (document.getElementById('confirmCard')) return;
-    var 카드 = document.createElement('section');
-    카드.id = 'confirmCard';
-    var 문장 = document.createElement('p');
-    문장.textContent = '출발이 ' + (결과.현재출발 || '') + '인데 ' + (결과.새출발 || '') + '으로 바꿀까요?';
-    var 줄 = document.createElement('div');
-    줄.className = 'btns';
-    var 만들기 = document.createElement('button');
-    만들기.type = 'button';
-    만들기.className = 'btn';
-    만들기.textContent = '바꾸기';
-    만들기.addEventListener('click', function () {
-      카드.remove();
-      지시서만들기(확인함, true, 선택);
+    var 창 = 고름창('이미 만든 지시서에 덮어쓸까요?');
+    if (!창) return;
+    var 칸들 = [];
+    목록.forEach(function (항) {
+      var 줄 = document.createElement('label');
+      줄.className = 'pick';
+      var 칸 = document.createElement('input');
+      칸.type = 'checkbox';
+      칸.checked = !!항.체크;
+      var 글 = document.createElement('span');
+      var 이름 = 지시서항목이름[항.키] || 항.키;
+      글.textContent = 항.키 === '메뉴'
+        ? 이름 + '\n' + (항.줄 || []).slice(0, 8).join('\n') + ((항.줄 || []).length > 8 ? '\n외 ' + ((항.줄 || []).length - 8) + '곳' : '')
+        : 이름 + '\n' + (항.옛 || '(비어 있음)') + ' → ' + 항.새;
+      var 꼬리 = [];
+      if (항.손) 꼬리.push('지시서에 손으로 적은 값');
+      else if (항.모름) 꼬리.push('지시서에 다른 값이 있음');
+      if (항.키 === '메뉴') 꼬리.push('덮어쓰면 메뉴 옆에 적은 메모는 지워집니다');
+      if (꼬리.length) {
+        var 작은 = document.createElement('small');
+        작은.textContent = 꼬리.join('\n');
+        글.appendChild(작은);
+      }
+      줄.appendChild(칸);
+      줄.appendChild(글);
+      창.몸.appendChild(줄);
+      칸들.push({ 키: 항.키, 칸: 칸 });
     });
-    var 취소 = document.createElement('button');
-    취소.type = 'button';
-    취소.className = 'btn sub';
-    취소.textContent = '그대로';
-    취소.addEventListener('click', function () { 카드.remove(); });
-    줄.appendChild(만들기);
-    줄.appendChild(취소);
-    카드.appendChild(문장);
-    카드.appendChild(줄);
-    화면안붙이기(카드);
-  }
-  function 지시서확인(빈재료) {
-    if (document.getElementById('confirmCard')) return;
-    var 카드 = document.createElement('section');
-    카드.id = 'confirmCard';
-    var 문장 = document.createElement('p');
-    문장.textContent = '재료가 비어 있는 메뉴가 있습니다: ' + 빈재료.join(', ') + '. 그래도 만들까요?';
-    var 줄 = document.createElement('div');
-    줄.className = 'btns';
-    var 만들기 = document.createElement('button');
-    만들기.type = 'button';
-    만들기.className = 'btn';
-    만들기.textContent = '만들기';
-    만들기.addEventListener('click', function () {
-      카드.remove();
-      지시서만들기(true);
+    var 덮기 = 창.단추('체크한 것 덮어쓰기', 'yes', function () {
+      var 고른 = 칸들.filter(function (한) { return 한.칸.checked; }).map(function (한) { return 한.키; });
+      창.닫기();
+      지시서요청('지시서 덮어쓰기', { 고른: 고른 }, '작업지시서를 고치지 못했습니다.', function (답) {
+        if (답.지시서없음) { 견적편집.지시서번호 = ''; 목록지시서번호넣기(''); 지시서새로묻기(); return; }
+        지시서알림('지시서에 ' + (답.바꾼 || []).length + '곳을 덮어썼습니다. 인원 스케줄은 그대로입니다.', 답.주소 || '');
+      });
     });
-    var 취소 = document.createElement('button');
-    취소.type = 'button';
-    취소.className = 'btn sub';
-    취소.textContent = '취소';
-    취소.addEventListener('click', function () { 카드.remove(); });
-    줄.appendChild(만들기);
-    줄.appendChild(취소);
-    카드.appendChild(문장);
-    카드.appendChild(줄);
-    화면안붙이기(카드);
+    function 고른수보기() { 덮기.disabled = !칸들.some(function (한) { return 한.칸.checked; }); }
+    칸들.forEach(function (한) { 한.칸.addEventListener('change', 고른수보기); });
+    고른수보기();
+    창.단추('안 바꾸기', '', function () { 창.닫기(); });
+  }
+  function 지시서새로묻기() {
+    var 창 = 고름창('지시서를 생성할까요?', true);
+    if (!창) return;
+    창.단추('생성', 'yes', function () {
+      창.닫기();
+      지시서만들기();
+    });
+    창.단추('아니요', '', function () { 창.닫기(); });
   }
   function 지우기실행(종류) {
-    var 동작 = 종류 === '지시서' ? '지시서 삭제' : (종류 === '둘다' ? '견적과 지시서 삭제' : '견적 삭제');
+    var 동작 = 종류 === '둘다' ? '견적과 지시서 삭제' : '견적 삭제';
     저장중 = true;
     견적금액그리기();
     요청(동작, { 내부번호: 견적편집.내부번호 }).then(function () {
       저장중 = false;
       목록원본비우기();
-      if (종류 === '지시서') {
-        견적편집.지시서번호 = '';
-        견적화면(견적편집, true);
-        var 곳 = document.getElementById('quoteErr');
-        if (곳) 곳.textContent = '';
-        지시서알림('작업지시서를 지웠습니다.', '');
-        return;
-      }
       견적목록그리기();
     }).catch(function (e2) {
       저장중 = false;
@@ -4226,114 +4195,46 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       if (곳) 곳.textContent = (e2 && e2.message) || '지우지 못했습니다.';
     });
   }
-  function 지우기묻기(종류) {
-    if (저장중 || !견적편집 || !견적편집.내부번호 || document.getElementById('confirmCard')) return;
+  function 지우기묻기() {
+    if (저장중 || !견적편집 || !견적편집.내부번호 || document.querySelector('.popdim')) return;
     var 고객 = String((견적편집.내용.머리 && 견적편집.내용.머리.고객명) || '').trim() || '고객 없음';
-    function 창열기(글) {
-      var 카드 = document.createElement('section');
-      카드.id = 'confirmCard';
-      var 문장 = document.createElement('p');
-      문장.textContent = 글;
-      var 줄 = document.createElement('div');
-      줄.className = 'btns';
-      var 지우기 = document.createElement('button');
-      지우기.type = 'button';
-      지우기.className = 'btn';
-      지우기.textContent = '지우기';
-      지우기.addEventListener('click', function () {
-        카드.remove();
-        지우기실행(종류);
-      });
-      var 취소 = document.createElement('button');
-      취소.type = 'button';
-      취소.className = 'btn sub';
-      취소.textContent = '취소';
-      취소.addEventListener('click', function () { 카드.remove(); });
-      줄.appendChild(지우기);
-      줄.appendChild(취소);
-      카드.appendChild(문장);
-      카드.appendChild(줄);
-      화면안붙이기(카드);
-    }
-    if (종류 === '견적' && !견적편집.지시서번호) {
-      창열기(고객 + ' 견적서를 지울까요?');
-      return;
-    }
-    요청('지시서 확인', { 내부번호: 견적편집.내부번호 }).then(function (res) {
-      if (res.탭없음 || res.지시서없음) {
-        if (종류 === '지시서') {
-          var 없음곳 = document.getElementById('quoteErr');
-          if (없음곳) 없음곳.textContent = '연결된 작업지시서 탭을 찾지 못했습니다.';
-          return;
-        }
-        창열기(고객 + (종류 === '둘다' ? ' 견적서를 지울까요? 연결된 작업지시서 탭은 이미 없습니다.' : ' 견적서를 지울까요? 작업지시서는 남습니다.'));
-        return;
+    function 창열기(지시서있음) {
+      var 창 = 고름창('견적서를 지울까요?');
+      if (!창) return;
+      창.글(고객);
+      창.단추(지시서있음 ? '견적서만 지우기' : '지우기', 'red', function () { 창.닫기(); 지우기실행('견적'); });
+      if (지시서있음) {
+        창.단추('지시서도 같이 지우기', 'redfill', function () { 창.닫기(); 지우기실행('둘다'); });
+        창.글('지시서를 지우면 적어둔 인원 스케줄도 지워집니다', 'draftwarn');
       }
-      var 탭 = res.탭이름 || '작업지시서';
-      var 글 = 종류 === '둘다'
-        ? 고객 + ' 견적서와 작업지시서 ' + 탭 + '을 함께 지울까요?'
-        : (종류 === '지시서'
-          ? 고객 + ' 견적서의 작업지시서 ' + 탭 + '을 지울까요? 견적서는 남습니다.'
-          : 고객 + ' 견적서를 지울까요? 작업지시서 ' + 탭 + '은 남습니다.');
-      if (res.스케줄있음) 글 += ' 인원 스케줄이나 출발시간이 적혀 있습니다.';
-      창열기(글);
-    }).catch(function (e2) {
-      if (세션풀림(e2)) return;
-      var 곳 = document.getElementById('quoteErr');
-      if (곳) 곳.textContent = (e2 && e2.message) || '작업지시서를 확인하지 못했습니다.';
+      창.단추('취소', '', function () { 창.닫기(); });
+    }
+    if (!견적편집.지시서번호) { 창열기(false); return; }
+    지시서요청('지시서 확인', {}, '작업지시서를 확인하지 못했습니다.', function (res) {
+      창열기(!(res.탭없음 || res.지시서없음));
     });
   }
   function 지시서묻기() {
-    if (저장중 || document.getElementById('confirmCard')) return;
-    if (견적편집 && 견적편집.지시서번호) {
-      // 이미 지시서가 있어도 화면에서 고친 내용을 먼저 저장한 뒤 지시서를 맞춘다.
-      var 지금상태 = 견적편집.상태 === '최종확정' ? '최종확정' : '진행중';
+    if (저장중 || document.getElementById('confirmCard') || document.querySelector('.popdim')) return;
+    // 화면에서 고친 내용을 먼저 견적서에 저장한 뒤 지시서를 만들거나 견줘 본다.
+    var 지금상태 = 견적편집.상태 === '최종확정' ? '최종확정' : '진행중';
+    function 저장하고(일) {
       var 저장먼저 = 견적편집.읽기전용 ? Promise.resolve({}) : 견적저장(지금상태, false);
       저장먼저.then(function (저장) {
         if (!저장 || 저장.실패) return;
-        var 반영 = 저장.지시서반영;
-        // 저장이 이미 지시서를 최신으로 맞췄으면 다시 부르지 않는다. 출발이 다르면 물어보려고 한 번 더 부른다.
-        if (반영 && 반영.됨 && 반영.갱신 && !반영.출발다름) {
-          지시서알림('작업지시서를 최신 내용으로 바꿨습니다. 인원 스케줄은 그대로입니다.', 반영.주소 || '');
-          return;
-        }
-        지시서만들기(false);
+        일();
       });
-      return;
     }
-    var 카드 = document.createElement('section');
-    카드.id = 'confirmCard';
-    var 문장 = document.createElement('p');
-    var 출발 = 견적출발글();
-    문장.textContent = 출발
-      ? ('출발 ' + 출발 + '을 작업지시서에 넣습니다. 만들까요?')
-      : '기본양식을 복사해 작업지시서 탭을 만듭니다. 인원 스케줄과 출발시간은 비워 둡니다. 만들까요?';
-    var 줄 = document.createElement('div');
-    줄.className = 'btns';
-    var 만들기 = document.createElement('button');
-    만들기.type = 'button';
-    만들기.className = 'btn';
-    만들기.textContent = '만들기';
-    만들기.addEventListener('click', function () {
-      문장.textContent = '지시서를 만드는 중입니다. 이 창을 닫지 말고 기다려 주세요.';
-      줄.remove();
-      견적저장('최종확정', false).then(function (저장) {
-        if (카드.parentNode) 카드.remove();
-        if (!저장 || 저장.실패) return;
-        지시서만들기(false);
-      });
+    if (견적편집.지시서번호) { 저장하고(지시서비교); return; }
+    var 창 = 고름창('지시서를 생성할까요?', true);
+    if (!창) return;
+    창.단추('생성', 'yes', function () {
+      창.닫기();
+      저장하고(지시서만들기);
     });
-    var 취소 = document.createElement('button');
-    취소.type = 'button';
-    취소.className = 'btn sub';
-    취소.textContent = '취소';
-    취소.addEventListener('click', function () { 카드.remove(); });
-    줄.appendChild(만들기);
-    줄.appendChild(취소);
-    카드.appendChild(문장);
-    카드.appendChild(줄);
-    화면안붙이기(카드);
+    창.단추('아니요', '', function () { 창.닫기(); });
   }
+
   function 되돌리기묻기() {
     if (저장중 || document.getElementById('confirmCard') || !견적편집 || 견적편집.상태 !== '최종확정') return;
     var 카드 = document.createElement('section');
@@ -4525,22 +4426,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     화면안붙이기(글);
     setTimeout(function () { if (글.parentNode) 글.remove(); }, 3000);
   }
-  // 저장 뒤 배송견적·작업지시서에 같이 바꾼 결과를 저장 알림 뒤에 붙인다.
+  // 저장 뒤 배송견적에 같이 바꾼 결과를 저장 알림 뒤에 붙인다.
   function 반영알림(응답) {
     var 줄 = [];
     var 배송 = 응답 && 응답.배송반영;
     if (배송) {
       if (!배송.됨) 줄.push('배송견적은 바꾸지 못했습니다. 「배송 견적 문의」를 눌러 주세요.');
       else 줄.push(배송.의뢰로돌림 ? '배송견적도 바꿨습니다. 장소·날짜·시간이 바뀌어 견적완료에서 견적의뢰로 되돌렸습니다.' : '배송견적도 바꿨습니다.');
-    }
-    var 지시 = 응답 && 응답.지시서반영;
-    if (지시) {
-      if (!지시.됨) 줄.push('작업지시서는 바꾸지 못했습니다. 「지시서 생성」을 눌러 주세요.');
-      else {
-        var 글 = 지시.갱신 ? '작업지시서도 최신 내용으로 바꿨습니다(인원 스케줄은 그대로).' : '작업지시서 위쪽 칸도 바꿨습니다.';
-        if (지시.출발다름) 글 += ' 지시서 출발 ' + 지시.현재출발 + '은 그대로 두었습니다.';
-        줄.push(글);
-      }
     }
     if (!줄.length) return;
     var 있던 = document.getElementById('savedNote');

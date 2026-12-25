@@ -540,6 +540,7 @@ function handle_(req) {
       return out;
     }
   }
+  else if (action === 'quoteSheet') out = quoteSheet_(req);
   else if (action === 'setStatus') out = setStatus_(req);
   else if (action === 'naverCalendar') out = naverCalendar_(req);
   else if (action === 'quoteFeeCheck') {
@@ -1620,15 +1621,11 @@ function quoteSync_(role, req) {
     },
     배송비: fee,
     출발시간: depart,
-    확인: !!req.confirm,
-    출발확인: !!req.출발확인
+    확인: !!req.confirm
   });
   if (답 && 답.error === 'many') return { ok: false, error: 'many', message: 답.message, 후보: 답.후보 || [], row: adminView_(saved) };
   if (답 && 답.error === 'confirm') {
     return { ok: false, error: 'confirm', message: 답.message, 가견적: !!답.가견적, 내부번호: 답.내부번호, 변경: 답.변경 || [], row: adminView_(saved) };
-  }
-  if (답 && 답.error === 'depart') {
-    return { ok: false, error: 'depart', message: 답.message, 현재출발: 답.현재출발, 새출발: 답.새출발, 내부번호: 답.내부번호, row: adminView_(saved) };
   }
   if (!답 || !답.ok) fail_(답 && 답.error || 'error', (답 && 답.message) || '견적서에 최신 정보를 보내지 못했습니다.');
   if (답.내부번호 && String(saved.quoteId || '') !== String(답.내부번호)) {
@@ -1648,6 +1645,21 @@ function quoteSync_(role, req) {
     시트반영: 답.시트반영 !== false,
     row: adminView_(saved)
   };
+}
+
+// 「최신 정보 보내기」 뒤의 창에서 고른 것만 작업지시서에 덮어쓴다. 메뉴 표는 여기서 바꾸지 않는다.
+function quoteSheet_(req) {
+  var id = String(req.id || '');
+  if (!id) fail_('bad', '건을 지정해 주세요.');
+  var loc = findRow_(id);
+  if (!loc) fail_('notfound', '해당 건을 찾을 수 없습니다.');
+  var 답 = quoteCall_({
+    action: '지시서 반영',
+    내부번호: String(req.quoteId || loc.obj.quoteId || ''),
+    고른: [].concat(req.고른 || []).map(String)
+  });
+  if (!답 || !답.ok) fail_(답 && 답.error || 'error', (답 && 답.message) || '작업지시서를 고치지 못했습니다.');
+  return { ok: true, 바꾼: 답.바꾼 || [], 탭이름: 답.탭이름 || '' };
 }
 
 function quoteNotesPush_(obj) {
