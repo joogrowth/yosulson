@@ -242,6 +242,11 @@ ul.screens li{margin:4px 0}
 .popbody button{min-height:54px;border-radius:12px;font-weight:800;font-size:18px;border:2px solid #6b7280;background:#fff;color:#1c2430}
 .popbody button.yes{border-color:#157347;background:#157347;color:#fff}
 .popbody button:disabled{opacity:.5}
+.popbody p.draftwarn{color:#b42318;font-size:15px}
+.popbody .draftrow{display:flex;gap:8px}
+.popbody .draftrow button{flex:1;min-height:42px;padding:0 4px;border-radius:10px;font-size:14px;white-space:nowrap}
+.popbody button.draftnew{border:1.5px solid #d9607c;color:#d9607c}
+.popbody button.draftgo{border:1.5px solid #d9607c;background:#d9607c;color:#fff}
 .ratebox{flex:0 1 auto}
 .rateentry{display:flex;align-items:center;gap:4px;min-width:0}
 .rateentry input{width:4.5rem;flex:0 0 auto}
@@ -1096,10 +1101,28 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       return 값;
     } catch (e) { return null; }
   }
+  // 적던 내용과 저장돼 있는 내용이 같은지 견주는 글. 빈 값, 펼침, 저장확인표는 보지 않는다.
+  function 내용지문(값) {
+    function 정리(v) {
+      if (Array.isArray(v)) return v.length ? v.map(정리) : undefined;
+      if (v && typeof v === 'object') {
+        var 새것 = {}, 있음 = false;
+        Object.keys(v).sort().forEach(function (k) {
+          if (k === '펼침' || k === '저장확인표') return;
+          var x = 정리(v[k]);
+          if (x !== undefined) { 새것[k] = x; 있음 = true; }
+        });
+        return 있음 ? 새것 : undefined;
+      }
+      return v === '' || v === null || v === false ? undefined : v;
+    }
+    return JSON.stringify(정리(값)) || '';
+  }
   function 초안쓰기() {
+    초안타이머 = 0;
     if (초안대기 || 저장중 || !견적편집 || 견적편집.읽기전용 || !지금계정()) return;
     try {
-      localStorage.setItem(초안키(견적편집.내부번호), JSON.stringify({ 내용: 견적편집.내용, 시각: Date.now() }));
+      localStorage.setItem(초안키(견적편집.내부번호), JSON.stringify({ 내용: 견적편집.내용, 시각: Date.now(), 원본: 견적편집.원본지문 || '', 예약금새체크: !!견적편집.예약금새체크 }));
     } catch (e) { /* 초안 저장 불가 */ }
   }
   function 초안예약() {
@@ -1110,6 +1133,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 초안하나지우기(내부번호) {
     try { localStorage.removeItem(초안키(내부번호)); } catch (e) { /* 없음 */ }
   }
+  // 화면이 닫히거나 뒤로 갈 때 아직 안 적은 것을 바로 적는다.
+  function 초안바로쓰기() {
+    if (!초안타이머) return;
+    clearTimeout(초안타이머);
+    초안쓰기();
+  }
+  window.addEventListener('pagehide', 초안바로쓰기);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') 초안바로쓰기(); });
   function 초안모두지우기() {
     if (초안타이머) clearTimeout(초안타이머);
     초안타이머 = 0;
@@ -1780,8 +1811,68 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     로우메뉴불러오기();
     금액상자그리기();
     견적금액그리기();
-    if (!자료.읽기전용 && !선택함) 초안하나지우기(자료.내부번호);
     초안대기 = false;
+    if (자료.읽기전용 || 선택함) return;
+    자료.원본지문 = 내용지문(자료.내용);
+    var 초안 = 초안읽기(자료.내부번호);
+    if (!초안) return;
+    if (내용지문(초안.내용) === 자료.원본지문) { 초안하나지우기(자료.내부번호); return; }
+    이어쓰기창(자료, 초안);
+  }
+  function 이어쓰기창(자료, 초안) {
+    초안대기 = true;
+    var 겉 = document.createElement('div');
+    겉.id = 'draftCard';
+    겉.className = 'popdim';
+    var 상자 = document.createElement('div');
+    상자.className = 'popbox ok';
+    상자.setAttribute('role', 'dialog');
+    상자.setAttribute('aria-modal', 'true');
+    var 제목 = document.createElement('h3');
+    제목.textContent = '저장하지 않은 내용이 있어요';
+    var 몸 = document.createElement('div');
+    몸.className = 'popbody';
+    function 문단(글, 클래스) {
+      var p = document.createElement('p');
+      p.textContent = 글;
+      if (클래스) p.className = 클래스;
+      몸.appendChild(p);
+    }
+    var 머리값 = 초안.내용.머리 || {};
+    var 날 = /^\d{4}-(\d{2})-(\d{2})/.exec(String(머리값.행사일자 || ''));
+    문단([String(머리값.고객명 || '').trim() || '새 견적서', 날 ? Number(날[1]) + '월 ' + Number(날[2]) + '일' : ''].filter(Boolean).join(' · '));
+    var 때 = new Date(Number(초안.시각));
+    문단('오늘 ' + ('0' + 때.getHours()).slice(-2) + ':' + ('0' + 때.getMinutes()).slice(-2) + '에 적던 내용입니다.');
+    if (자료.내부번호 && 초안.원본 && 초안.원본 !== 자료.원본지문) 문단('그 뒤에 이 견적서가 새로 저장됐습니다.\n계속 작성하면 새 내용을 덮을 수 있어요.', 'draftwarn');
+    var 줄 = document.createElement('div');
+    줄.className = 'draftrow';
+    function 단추(글, 클래스, 일) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 클래스;
+      b.textContent = 글;
+      b.addEventListener('click', function () { 겉.remove(); 일(); });
+      줄.appendChild(b);
+      return b;
+    }
+    단추('지우고 새로시작', 'draftnew', function () {
+      초안하나지우기(자료.내부번호);
+      초안대기 = false;
+    });
+    var 계속 = 단추('계속 작성하기', 'draftgo', function () {
+      var 이어 = {};
+      Object.keys(자료).forEach(function (k) { 이어[k] = 자료[k]; });
+      이어.내용 = 초안.내용;
+      이어.예약금새체크 = !!초안.예약금새체크;
+      견적화면(이어, true);
+      초안예약();
+    });
+    몸.appendChild(줄);
+    상자.appendChild(제목);
+    상자.appendChild(몸);
+    겉.appendChild(상자);
+    document.body.appendChild(겉);
+    계속.focus();
   }
   function 안내지우기() {
     견적서창닫기();
@@ -4120,7 +4211,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       목록원본비우기();
       if (종류 === '지시서') {
         견적편집.지시서번호 = '';
-        견적화면(견적편집);
+        견적화면(견적편집, true);
         var 곳 = document.getElementById('quoteErr');
         if (곳) 곳.textContent = '';
         지시서알림('작업지시서를 지웠습니다.', '');
