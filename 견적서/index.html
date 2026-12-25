@@ -222,6 +222,7 @@ ul.screens li{margin:4px 0}
 .deposit .paylist[hidden]{display:none}
 .deposit .paylist button{display:block;width:100%;height:32px;min-height:32px;margin:0;padding:0;border:0;border-radius:7px;background:#fff;color:#1c2430;font-weight:600;font-size:15px;text-align:center}
 .deposit .paylist button[aria-selected="true"]{background:#eaf1fe;color:#1d4ed8;font-weight:800}
+.deposit .paylist button.paytitle{color:#8a6d5a;font-weight:800;border-bottom:1px solid var(--line);border-radius:0;margin-bottom:3px}
 .deposit button:disabled{opacity:.6}
 @media (max-width:600px){
   .deposit{gap:6px}
@@ -2857,12 +2858,13 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     }
     function 열기() {
       펼침.textContent = '';
-      목록.forEach(function (값) {
+      [''].concat(목록).forEach(function (값) {
         var 항목 = document.createElement('button');
         항목.type = 'button';
         항목.setAttribute('role', 'option');
-        항목.setAttribute('aria-selected', 값 === 입금.방법 ? 'true' : 'false');
-        항목.textContent = 값;
+        항목.setAttribute('aria-selected', 값 && 값 === 입금.방법 ? 'true' : 'false');
+        항목.textContent = 값 || '결제처리방식';
+        if (!값) 항목.className = 'paytitle';
         항목.addEventListener('click', function () {
           입금.방법 = 값;
           그리기();
