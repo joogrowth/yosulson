@@ -210,10 +210,31 @@ ul.screens li{margin:4px 0}
   .freeline.discount{grid-template-columns:minmax(8rem,1.6fr) minmax(5rem,0.8fr) minmax(6rem,0.9fr)}
   .freeline > .span2{grid-column:auto}
 }
-.deposit{display:flex;flex-wrap:wrap;align-items:end;gap:8px;min-width:0}
-.fullpay{display:flex;align-items:center;gap:8px;min-height:48px;font-weight:700}
-.fullpay input{width:22px;height:22px;margin:0}
-.deposit .field{flex:1 1 8rem;min-width:0}
+.deposit{display:flex;align-items:stretch;gap:8px;min-width:0}
+.paychk{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 8px;border:2px solid var(--line);border-radius:12px;background:#fff;color:#1c2430;font-weight:800;font-size:17px;white-space:nowrap}
+.paychk span{color:#1c2430;font-size:inherit;font-weight:inherit}
+.paychk input{width:24px;height:24px;min-height:0;flex:none;margin:0;accent-color:#157347}
+.paychk.on{border-color:#157347}
+.deposit select.paymethod{flex:1 1 0;width:0;min-width:0;min-height:56px;padding:0 34px;border:3px solid #e8590c;border-radius:12px;background:#fff1e0 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6' fill='none' stroke='%23e8590c' stroke-width='3'/%3E%3C/svg%3E") no-repeat right 14px center/16px;color:#b54708;font-weight:800;font-size:17px;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none}
+.deposit select.paymethod.done{border-color:#1d4ed8;background:#1d4ed8 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 5l6 6 6-6' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E") no-repeat right 14px center/16px;color:#fff}
+.deposit select.paymethod option{background:#fff;color:#1c2430}
+@media (max-width:600px){
+  .deposit{gap:6px}
+  .paychk{flex:0 0 auto;gap:5px;padding:0 7px;font-size:14px}
+  .paychk input{width:20px;height:20px}
+  .deposit select.paymethod{padding:0 17px 0 3px;font-size:14px;background-position:right 5px center;background-size:11px}
+  .deposit select.paymethod.done{background-position:right 5px center;background-size:11px}
+}
+.popdim{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(10,12,16,.72);overflow:auto}
+.popbox{width:100%;max-width:340px;margin:auto;border-radius:18px;overflow:hidden;background:#fff;text-align:center;color:#1c2430}
+.popbox h3{margin:0;padding:18px 10px;background:#d92d20;color:#fff;font-size:19px}
+.popbox.ok h3{background:#157347}
+.popbody{display:flex;flex-direction:column;gap:10px;padding:16px}
+.popbody ul{margin:0;padding:10px 14px;list-style:none;text-align:left;border:3px solid #e8590c;border-radius:12px;background:#fff1e0;color:#b54708;font-weight:800;font-size:17px;line-height:1.8}
+.popbody p{margin:0;font-weight:800;font-size:17px;white-space:pre-line}
+.popbody button{min-height:54px;border-radius:12px;font-weight:800;font-size:18px;border:2px solid #6b7280;background:#fff;color:#1c2430}
+.popbody button.yes{border-color:#157347;background:#157347;color:#fff}
+.popbody button:disabled{opacity:.5}
 .ratebox{flex:0 1 auto}
 .rateentry{display:flex;align-items:center;gap:4px;min-width:0}
 .rateentry input{width:4.5rem;flex:0 0 auto}
@@ -1739,7 +1760,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   }
   function 안내지우기() {
     견적서창닫기();
-    var 알림 = document.querySelectorAll('.notice');
+    var 알림 = document.querySelectorAll('.notice, .popdim');
     Array.prototype.forEach.call(알림, function (카드) { 카드.remove(); });
   }
   function 알림자리맞추기() {
@@ -1830,8 +1851,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 열림 = 있던 ? 있던.open : true;
     상자.textContent = '';
     상자.appendChild(입금줄그리기());
-    var 전체줄 = 전체입금줄그리기();
-    if (전체줄) 상자.appendChild(전체줄);
     function 넣기(부모, 키, 라벨, 종류) {
       if (종류 === 'time') {
         부모.appendChild(시간칸(라벨, 머리값[키], function (값) { 머리값[키] = 값; }, 잠금));
@@ -2779,72 +2798,56 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   function 입금줄그리기() {
     var 입금 = 입금정리(견적편집.내용.입금);
     견적편집.내용.입금 = 입금;
+    견적편집.내용.전체입금 = 견적편집.내용.전체입금 === '입금' ? '입금' : '미수';
     var 줄 = document.createElement('div');
     줄.className = 'deposit';
-    var 이름 = document.createElement('span');
-    이름.className = 'field strong';
-    var 글 = document.createElement('span');
-    글.textContent = '예약금';
-    이름.appendChild(글);
-    줄.appendChild(이름);
-    function 상태단추(상태, 클래스) {
-      var 단추 = document.createElement('button');
-      단추.type = 'button';
-      단추.className = 'paystate ' + 클래스 + (입금.상태 === 상태 ? ' on' : '');
-      단추.textContent = 상태;
-      단추.addEventListener('click', function () {
-        입금.상태 = 상태;
+    function 체크(이름, 글, 켜짐, 바꿈) {
+      var 겉 = document.createElement('label');
+      겉.className = 'paychk' + (켜짐 ? ' on' : '');
+      var 칸 = document.createElement('input');
+      칸.type = 'checkbox';
+      칸.id = 이름;
+      칸.checked = 켜짐;
+      칸.addEventListener('change', function () {
+        바꿈(칸.checked);
+        겉.className = 'paychk' + (칸.checked ? ' on' : '');
         초안예약();
-        견적머리그리기();
-        견적금액그리기();
       });
-      줄.appendChild(단추);
+      var 말 = document.createElement('span');
+      말.textContent = 글;
+      겉.appendChild(칸);
+      겉.appendChild(말);
+      줄.appendChild(겉);
     }
-    상태단추('미입금', 'unpaid');
-    상태단추('입금', 'paid');
-    if (입금.상태 === '입금') {
-      줄.appendChild(칸('받은 금액', 입금.금액, function (값) { if (값 !== null) 입금.금액 = 값; }, false, '금액'));
-      var 방법칸 = document.createElement('label');
-      방법칸.className = 'field';
-      var 방법글 = document.createElement('span');
-      방법글.textContent = '받은 방법';
-      var 방법 = document.createElement('select');
-      [['', '고르기'], ['계좌이체', '계좌이체'], ['카드', '카드'], ['현금', '현금']].forEach(function (항) {
-        var 옵션 = document.createElement('option');
-        옵션.value = 항[0];
-        옵션.textContent = 항[1];
-        방법.appendChild(옵션);
-      });
-      방법.value = 입금.방법 || '';
-      방법.addEventListener('change', function () { 입금.방법 = 방법.value; 초안예약(); });
-      방법칸.appendChild(방법글);
-      방법칸.appendChild(방법);
-      줄.appendChild(방법칸);
-    }
-    if (견적편집.읽기전용) {
-      var 잠글 = 줄.querySelectorAll('button,input,select');
-      for (var i = 0; i < 잠글.length; i++) 잠글[i].disabled = true;
-    }
-    return 줄;
-  }
-  function 전체입금줄그리기() {
-    if (!견적편집 || 견적편집.상태 !== '최종확정') return null;
-    견적편집.내용.전체입금 = 견적편집.내용.전체입금 === '입금' ? '입금' : '미수';
-    var 줄 = document.createElement('label');
-    줄.className = 'fullpay';
-    var 칸 = document.createElement('input');
-    칸.type = 'checkbox';
-    칸.id = 'fullPay';
-    칸.checked = 견적편집.내용.전체입금 === '입금';
-    칸.disabled = !!견적편집.읽기전용;
-    칸.addEventListener('change', function () {
-      견적편집.내용.전체입금 = 칸.checked ? '입금' : '미수';
+    체크('depositPaid', '예약금 입금', 입금.상태 === '입금', function (켬) {
+      입금.상태 = 켬 ? '입금' : '미입금';
+      견적편집.예약금새체크 = 켬;
+    });
+    체크('fullPay', '전액완료', 견적편집.내용.전체입금 === '입금', function (켬) {
+      견적편집.내용.전체입금 = 켬 ? '입금' : '미수';
+    });
+    var 방법 = document.createElement('select');
+    방법.setAttribute('aria-label', '결제처리방식');
+    var 목록 = ['카드', '현금', '세금계산서'];
+    if (입금.방법 && 목록.indexOf(입금.방법) < 0) 목록.push(입금.방법);
+    [''].concat(목록).forEach(function (값) {
+      var 옵션 = document.createElement('option');
+      옵션.value = 값;
+      옵션.textContent = 값 || '결제처리방식';
+      방법.appendChild(옵션);
+    });
+    방법.value = 입금.방법 || '';
+    방법.className = 'paymethod' + (방법.value ? ' done' : '');
+    방법.addEventListener('change', function () {
+      입금.방법 = 방법.value;
+      방법.className = 'paymethod' + (방법.value ? ' done' : '');
       초안예약();
     });
-    var 글 = document.createElement('span');
-    글.textContent = '전체 입금';
-    줄.appendChild(칸);
-    줄.appendChild(글);
+    줄.appendChild(방법);
+    if (견적편집.읽기전용) {
+      var 잠글 = 줄.querySelectorAll('input,select');
+      for (var i = 0; i < 잠글.length; i++) 잠글[i].disabled = true;
+    }
     return 줄;
   }
   function 금액상자그리기() {
@@ -3241,7 +3244,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         저장줄.appendChild(저장칸.칸);
         var 오른쪽 = 칸묶음('확정');
         저장줄.appendChild(오른쪽.칸);
-        단추(저장칸.줄, 진행중저장글(), 'btn', function () { 견적저장('진행중'); });
+        단추(저장칸.줄, 진행중저장글(), 'btn', 상담저장);
         단추(오른쪽.줄, '최종확정', 'btn sub line-strong', 확정묻기);
       }
       if (견적편집.내부번호) {
@@ -4169,42 +4172,120 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     카드.appendChild(줄);
     화면안붙이기(카드);
   }
-  function 확정묻기() {
+  function 빈항목() {
+    var 내용 = 견적편집.내용;
+    var 머리 = 내용.머리 || {};
+    function 빔(값) { return !String(값 == null ? '' : 값).trim(); }
+    var 못함 = [];
+    if (빔(머리.고객명)) 못함.push('고객이름');
+    if (빔(머리.행사일자)) 못함.push('행사일자');
+    var 있음 = [];
+    if ((내용.입금 || {}).상태 !== '입금') 있음.push('예약금 입금');
+    if (빔(머리.도착시간)) 있음.push('도착시간');
+    if (빔(머리.행사시간시작)) 있음.push('행사 시작시간');
+    function 메뉴있음(품목) {
+      return (품목.제품구성 || []).some(function (하나) { return !빔(하나.이름); }) || !빔(품목.부연) || (!!품목.직접 && !빔(품목.내용));
+    }
+    var 쓴줄 = (내용.품목 || []).filter(function (품목) { return 메뉴있음(품목) || !빔(품목.수량) || !빔(품목.단가); });
+    if (!쓴줄.some(메뉴있음)) 있음.push('메뉴');
+    if (!쓴줄.length || 쓴줄.some(function (품목) { return 빔(품목.수량); })) 있음.push('갯수');
+    if (!쓴줄.length || 쓴줄.some(function (품목) { return 빔(품목.단가); })) 있음.push('단가');
+    return { 못함: 못함, 있음: 있음 };
+  }
+  function 빈칸으로(이름) {
+    var 라벨 = { 고객이름: '고객 이름', 행사일자: '행사일자', 도착시간: '도착시간', '행사 시작시간': '행사시작' }[이름];
+    var 곳 = null;
+    if (라벨) {
+      var 글들 = document.querySelectorAll('#quoteHead span, #quoteHead p');
+      for (var i = 0; i < 글들.length && !곳; i++) if (글들[i].textContent.trim() === 라벨) 곳 = 글들[i].parentNode;
+    } else if (이름 === '예약금 입금') 곳 = document.querySelector('.deposit');
+    else 곳 = document.getElementById('quoteItems');
+    if (!곳) return;
+    for (var 위 = 곳; 위; 위 = 위.parentNode) if (위.tagName === 'DETAILS') 위.open = true;
+    곳.scrollIntoView({ block: 'center' });
+    var 칸 = 곳.querySelector('input,select,button');
+    if (칸) 칸.focus({ preventScroll: true });
+  }
+  function 확정창(저장에서) {
     if (저장중 || document.getElementById('confirmCard')) return;
-    var 카드 = document.createElement('section');
-    카드.id = 'confirmCard';
+    var 빈 = 빈항목();
+    var 못함 = 빈.못함.length > 0;
+    var 목록 = 못함 ? 빈.못함 : 빈.있음;
+    var 겉 = document.createElement('div');
+    겉.id = 'confirmCard';
+    겉.className = 'popdim';
+    var 상자 = document.createElement('div');
+    상자.className = 'popbox' + (목록.length ? '' : ' ok');
+    상자.setAttribute('role', 'dialog');
+    var 제목 = document.createElement('h3');
+    제목.textContent = 못함 ? '⚠ 확정할 수 없어요' : (목록.length ? '⚠ 아직 비어 있는 것이 있어요' : '최종확정할까요?');
+    var 몸 = document.createElement('div');
+    몸.className = 'popbody';
+    if (목록.length) {
+      var 줄들 = document.createElement('ul');
+      목록.forEach(function (이름) {
+        var 줄 = document.createElement('li');
+        줄.textContent = '· ' + 이름;
+        줄들.appendChild(줄);
+      });
+      몸.appendChild(줄들);
+    }
     var 문장 = document.createElement('p');
-    문장.textContent = '최종확정하면 이 견적서가 확정됩니다. 확정할까요?';
-    var 줄 = document.createElement('div');
-    줄.className = 'btns';
-    var 확정 = document.createElement('button');
-    확정.type = 'button';
-    확정.className = 'btn';
-    확정.textContent = '확정';
-    확정.addEventListener('click', function () {
-      문장.textContent = '확정하는 중입니다. 10~20초 걸릴 수 있어요. 이 창을 닫지 말고 기다려 주세요.';
-      확정.disabled = true;
-      취소.disabled = true;
-      견적저장('최종확정', true).then(function (저장) {
-        if (!저장 || 저장.실패) {
-          문장.textContent = (저장 && 저장.message) || '확정하지 못했습니다.';
-          확정.disabled = false;
-          취소.disabled = false;
-          return;
-        }
-        if (카드.parentNode) 카드.remove();
+    문장.textContent = 못함 ? '먼저 적어 주세요' : (목록.length ? '그래도 최종확정할까요?' : '');
+    몸.appendChild(문장);
+    function 단추(글, 클래스, 일) {
+      var 버튼 = document.createElement('button');
+      버튼.type = 'button';
+      버튼.className = 클래스;
+      버튼.textContent = 글;
+      버튼.addEventListener('click', 일);
+      몸.appendChild(버튼);
+      return 버튼;
+    }
+    function 닫기() { if (겉.parentNode) 겉.remove(); }
+    var 확정 = null;
+    var 아니 = null;
+    if (!못함) {
+      확정 = 단추(목록.length ? '그래도 확정' : '예', 'yes', function () {
+        문장.textContent = '확정하는 중입니다. 10~20초 걸릴 수 있어요.\n이 창을 닫지 말고 기다려 주세요.';
+        확정.disabled = true;
+        아니.disabled = true;
+        견적저장('최종확정', true).then(function (저장) {
+          if (!저장 || 저장.실패) {
+            문장.textContent = (저장 && 저장.message) || '확정하지 못했습니다.';
+            확정.disabled = false;
+            아니.disabled = false;
+            return;
+          }
+          닫기();
+        });
+      });
+    }
+    아니 = 단추(목록.length ? '돌아가서 적기' : '아니요', 못함 ? 'yes' : 'no', function () {
+      var 첫칸 = 목록[0];
+      닫기();
+      if (!저장에서) {
+        if (첫칸) 빈칸으로(첫칸);
+        return;
+      }
+      견적저장('진행중').then(function (저장) {
+        if (첫칸 && 저장 && !저장.실패) 빈칸으로(첫칸);
       });
     });
-    var 취소 = document.createElement('button');
-    취소.type = 'button';
-    취소.className = 'btn sub';
-    취소.textContent = '취소';
-    취소.addEventListener('click', function () { 카드.remove(); });
-    줄.appendChild(확정);
-    줄.appendChild(취소);
-    카드.appendChild(문장);
-    카드.appendChild(줄);
-    화면안붙이기(카드);
+    상자.appendChild(제목);
+    상자.appendChild(몸);
+    겉.appendChild(상자);
+    document.body.appendChild(겉);
+  }
+  function 확정묻기() {
+    확정창(false);
+  }
+  function 상담저장() {
+    if (견적편집.예약금새체크 && (견적편집.내용.입금 || {}).상태 === '입금') {
+      확정창(true);
+      return;
+    }
+    견적저장('진행중');
   }
   function 저장알림(번호) {
     var 있던 = document.getElementById('savedNote');
@@ -4372,10 +4453,6 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (상태 === '최종확정' && !String(머리값.행사일자 || '').trim()) {
       저장막힘알림('행사일자를 입력해 주세요.');
       return Promise.resolve({ 실패: true, message: '행사일자를 입력해 주세요.' });
-    }
-    if (상태 === '최종확정' && (!String(머리값.도착시간 || '').trim() || !String(머리값.행사시간시작 || '').trim())) {
-      저장막힘알림('도착시간과 행사시간 시작을 입력해 주세요.');
-      return Promise.resolve({ 실패: true, message: '도착시간과 행사시간 시작을 입력해 주세요.' });
     }
     (견적편집.내용.자유줄 || []).forEach(function (줄) {
       if (줄.종류 !== '할인') return;
