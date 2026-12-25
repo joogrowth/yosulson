@@ -348,7 +348,10 @@ body:has(.wrap.quote){background:#f6f2ec}
 .menupiece .x{position:absolute;right:6px;top:10px;width:28px;height:28px;min-height:28px;padding:0;line-height:1}
 .catgrid:empty{display:none}
 .item > .suggest:empty{display:none}
-.item > .dashinput + .suggest{margin-top:16px}
+.menufind + .suggest{margin-top:16px}
+.menufind{display:flex;gap:8px;min-width:0}
+.menufind .dashinput{flex:1;min-width:0;width:auto}
+.menufind .catpick{flex:0 0 112px;width:112px;border:1px solid #d9607c;color:#d9607c;font-weight:700;padding-left:12px}
 .suggest{display:flex;flex-direction:column;gap:4px;min-width:0}
 .suggest button{text-align:left;min-height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;padding:0 10px}
 .suggest button.on{background:#fde8ee;border-color:#d9607c}
@@ -2444,7 +2447,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       document.querySelectorAll('.dashinput').forEach(function (입력, 번호) {
         적힌[번호] = 입력.value;
         if (document.activeElement === 입력) 포커스 = 번호;
-        var 항 = 입력.parentElement && 입력.parentElement.querySelector('.suggest button.on');
+        var 항 = 입력.closest('.item') && 입력.closest('.item').querySelector('.suggest button.on');
         if (항) 후보기억[번호] = { 이름: 항.dataset.이름 || '', 분류: 항.dataset.분류 || '' };
       });
       견적품목그리기();
@@ -2471,14 +2474,21 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
   var 행사종류다시 = function () {};
   var 후보기억 = [];
   var 후보닫힘 = [];
+  // 「분류」 칸에서 고른 값. 화면에만 두고 견적 내용에는 넣지 않는다.
+  var 분류고름 = new WeakMap();
   function 메뉴뒤유지(index) {
+    var 전칸 = document.querySelectorAll('.dashinput')[index];
+    var 전자리 = 전칸 ? 전칸.getBoundingClientRect().top : null;
     초안예약();
     견적품목그리기();
     견적금액그리기();
     var 입력칸 = document.querySelectorAll('.dashinput')[index];
     if (입력칸) {
       입력칸.value = '';
-      입력칸.focus();
+      var 고른 = 입력칸.parentElement.querySelector('.catpick');
+      // 분류로 고르는 중에는 글자판을 띄우지 않고 보던 자리를 지킨다.
+      if (고른 && 고른.value) window.scrollBy(0, 입력칸.getBoundingClientRect().top - (전자리 == null ? 입력칸.getBoundingClientRect().top : 전자리));
+      else 입력칸.focus();
     }
   }
   function 첫줄종류글맞추기(값) {
@@ -2504,7 +2514,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       적힌[번호] = 입력.value;
       자리[번호] = [입력.selectionStart, 입력.selectionEnd];
       if (document.activeElement === 입력) 포커스 = 번호;
-      var 제안 = 입력.parentElement && 입력.parentElement.querySelector('.suggest');
+      var 제안 = 입력.closest('.item') && 입력.closest('.item').querySelector('.suggest');
       var 글 = 입력.value.replace(/\s+/g, ' ').trim();
       닫힘[번호] = !!(글 && 제안 && !제안.children.length && 메뉴찾기(글).length);
       var 항 = 제안 && 제안.querySelector('button.on');
@@ -2716,6 +2726,23 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
         입력.type = 'text';
         입력.className = 'dashinput';
         입력.placeholder = '+ 메뉴 이름을 치세요';
+        var 찾기줄 = document.createElement('div');
+        찾기줄.className = 'menufind';
+        var 분류칸 = document.createElement('select');
+        분류칸.className = 'catpick';
+        분류칸.setAttribute('aria-label', '분류');
+        [''].concat(분류순서.filter(function (이름) { return 이름 !== '서비스'; })).forEach(function (이름) {
+          var 항 = document.createElement('option');
+          항.value = 이름;
+          항.textContent = 이름 || '분류';
+          분류칸.appendChild(항);
+        });
+        분류칸.value = 분류고름.has(품목) ? 분류고름.get(품목).분류 : '';
+        찾기줄.appendChild(분류칸);
+        찾기줄.appendChild(입력);
+        var 분류알림 = document.createElement('p');
+        분류알림.className = 'miss';
+        분류알림.hidden = true;
         var 제안 = document.createElement('div');
         제안.className = 'suggest';
         var 없음알림 = document.createElement('p');
@@ -2795,11 +2822,14 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
           }
           제안.textContent = '';
           var 글 = 입력.value.replace(/\s+/g, ' ').trim();
-          var 찾은 = 글 ? 메뉴찾기(글) : [];
+          var 분류값 = 글 ? '' : 분류칸.value;
+          var 찾은 = 글 ? 메뉴찾기(글) : (분류값 ? 메뉴찾기('').filter(function (메뉴) { return 메뉴.분류 === 분류값; }) : []);
           var 거른 = 줄후보(품목.제품구성, 찾은);
           var 후보 = 후보닫음 ? [] : 거른;
           없음알림.hidden = 없음숨김(로우불러옴, 글, 찾은.length);
           중복알림.hidden = 중복알림숨김(후보닫음, 글, 찾은.length, 거른.length);
+          분류알림.textContent = !로우불러옴 ? '메뉴를 읽는 중입니다' : '이 분류에 더 넣을 메뉴가 없습니다';
+          분류알림.hidden = !분류값 || 후보닫음 || 거른.length > 0;
           if (기억) {
             후보.forEach(function (메뉴, 번호) {
               if (메뉴.이름 === 기억.이름 && 메뉴.분류 === 기억.분류) 고름 = 번호;
@@ -2815,19 +2845,38 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             항.dataset.분류 = 메뉴.분류;
             항.textContent = 메뉴.이름 + ' · ' + 메뉴.분류;
             항.addEventListener('click', function () {
+              if (분류값) 분류고름.set(품목, { 분류: 분류값, 위치: 제안.scrollTop });
               if (!메뉴이미있음(품목.제품구성, 메뉴)) 품목.제품구성.push({ 분류: 메뉴.분류, 이름: 메뉴.이름, 개수: '', 로우없음: false });
               메뉴뒤유지(index);
             });
             제안.appendChild(항);
           });
-          if (후보.length) {
+          if (후보.length && 분류값) {
+            제안.style.maxHeight = '50vh';
+            제안.style.overflowY = 'auto';
+            if (유지) 선택보이기();
+          } else if (후보.length) {
             if (!유지 || 비었음) 목록열기();
             else 선택보이기();
           }
         }
         입력.addEventListener('input', function () {
           후보닫음 = false;
+          if (입력.value) {
+            분류칸.value = '';
+            분류고름.delete(품목);
+          }
           제안그리기(false);
+        });
+        분류칸.addEventListener('change', function () {
+          후보닫음 = false;
+          if (분류칸.value) {
+            분류고름.set(품목, { 분류: 분류칸.value, 위치: 0 });
+            입력.value = '';
+          } else 분류고름.delete(품목);
+          제안.scrollTop = 0;
+          제안그리기(false);
+          if (분류칸.value) 찾기줄.scrollIntoView({ block: 'start' });
         });
         입력.addEventListener('focus', function () {
           if (제안.children.length) 목록열기();
@@ -2893,12 +2942,18 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             if (곳) 곳.textContent = (e2 && e2.message) || '메뉴를 넣지 못했습니다.';
           });
         });
-        카드.appendChild(입력);
+        카드.appendChild(찾기줄);
         카드.appendChild(제안);
+        카드.appendChild(분류알림);
         카드.appendChild(없음알림);
         카드.appendChild(등록열기);
         카드.appendChild(등록상자);
         카드.appendChild(중복알림);
+        if (분류칸.value) {
+          제안그리기(false);
+          var 위치 = 분류고름.get(품목).위치;
+          setTimeout(function () { 제안.scrollTop = 위치; }, 0);
+        }
       }
       상자.appendChild(카드);
     });
