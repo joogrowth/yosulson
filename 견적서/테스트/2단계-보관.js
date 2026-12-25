@@ -314,7 +314,7 @@ var 토큰함수 = 화면글.slice(화면글.indexOf('function 토큰저장'), �
   확인(머리부분.indexOf('안내지우기()') >= 0, 이름 + '을 그릴 때 안내 카드를 지운다');
 });
 확인(화면글.indexOf('id="quoteHistory"') < 0 && 화면글.indexOf('function 견적이력그리기') < 0 && 화면글.indexOf("요청('견적 이력'") < 0 && 화면글.indexOf("요청('견적 보냄'") < 0 && 화면글.indexOf("요청('견적 되돌리기'") < 0 && 화면글.indexOf("textContent = '보냄'") < 0 && 화면글.indexOf("textContent = '보냄'") < 0 && 화면글.indexOf("요청('견적 되돌리기'") < 0, '견적서 화면에 저장 이력 줄과 보기·보냄 단추가 없다');
-확인(화면글.indexOf("단추(오른쪽.줄, '최종확정', 'btn sub line-strong', 확정묻기)") >= 0, '최종확정 단추는 확인 카드를 연다');
+확인(화면글.indexOf("단추(저장줄, '최종확정', 'btn sub line-strong', 확정묻기)") >= 0, '최종확정 단추는 확인 카드를 연다');
 확인(화면글.indexOf("'⚠ 아직 비어 있는 것이 있어요'") >= 0, '최종확정 확인 문장이 있다');
 var 확정함수 = 화면글.slice(화면글.indexOf('function 확정창'), 화면글.indexOf('function 저장알림'));
 확인(확정함수.indexOf("견적저장('최종확정', true)") > 확정함수.indexOf("확정 = 단추(목록.length ? '그래도 확정' : '예'"), '확정 단추를 눌러야 요청한다');
@@ -346,19 +346,19 @@ var 다채움 = { 머리: { 고객명: '시험고객', 행사일자: '2026-12-31
 확인(빈({ 머리: {}, 품목: [{ 내용: '', 제품구성: [], 수량: '', 단가: '' }] }).있음.join() === '예약금,도착시간,행사 시작시간,메뉴,갯수,단가', '비어 있는 것만 차례대로 알려 준다');
 var 서비스 = JSON.parse(JSON.stringify(다채움)); 서비스.품목[0].단가 = '0';
 확인(빈(서비스).있음.length === 0, '단가 0은 빈칸이 아니다');
-확인(화면글.indexOf("단추(저장칸.줄, 진행중저장글(), 'btn', 상담저장)") >= 0 && 화면글.indexOf("진행중으로 저장") < 0 && 화면글.indexOf('미입금 저장') < 0 && 화면글.indexOf('입금완료 저장') < 0, '저장 단추는 미입금과 입금 모두 저장이라고 적고 진행중 저장을 호출한다');
-확인(화면글.indexOf("글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '되돌리기'") >= 0 && 화면글.indexOf("글 === '배송 견적 문의'") >= 0, '저장 중에는 저장과 배송 견적 문의와 입금으로 되돌리기 단추도 잠근다');
+확인(화면글.indexOf("단추(저장줄, 진행중저장글(), 'btn', 상담저장)") >= 0 && 화면글.indexOf("진행중으로 저장") < 0 && 화면글.indexOf('미입금 저장') < 0 && 화면글.indexOf('입금완료 저장') < 0, '저장 단추는 미입금과 입금 모두 저장이라고 적고 진행중 저장을 호출한다');
+확인(화면글.indexOf("글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성·저장' || 글 === '↩ 되돌리기' || 글 === '견적서 삭제' || 글 === '배송 견적 문의'") >= 0, '저장 중에는 저장과 배송 견적 문의와 지시서 단추도 잠근다');
 function 저장단추잠금(글, 저장중) {
   var 버튼 = { disabled: false };
-  if (저장중 && (글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성' || 글 === '되돌리기' || 글 === '배송 견적 문의')) 버튼.disabled = true;
+  if (저장중 && (글 === '저장' || 글 === '최종확정' || 글 === '지시서 생성·저장' || 글 === '↩ 되돌리기' || 글 === '배송 견적 문의')) 버튼.disabled = true;
   return 버튼.disabled;
 }
-확인(저장단추잠금('저장', true) && 저장단추잠금('최종확정', true) && 저장단추잠금('되돌리기', true) && !저장단추잠금('저장', false) && !저장단추잠금('견적서 보기', true), '저장 중에는 저장 단추가 잠긴다');
+확인(저장단추잠금('저장', true) && 저장단추잠금('최종확정', true) && 저장단추잠금('↩ 되돌리기', true) && !저장단추잠금('저장', false) && !저장단추잠금('견적서 보기', true), '저장 중에는 저장 단추가 잠긴다');
 var 동작함수 = 화면글.slice(화면글.indexOf("단추(조회, '배송 견적 문의'"), 화면글.indexOf('function 견적서돈'));
-확인(동작함수.indexOf("견적편집.상태 === '최종확정'") >= 0 && 동작함수.indexOf("단추(확정저장.줄, '저장', 'btn', function () { 견적저장('최종확정', true); })") >= 0 && 동작함수.indexOf("단추(되돌림칸.줄, '되돌리기', 'btn revert', 되돌리기묻기)") > 동작함수.indexOf("단추(확정저장.줄, '저장'") && 동작함수.indexOf("단추(생성칸.줄, '지시서 생성', 'btn sub line-strong', 지시서묻기)") > 동작함수.indexOf("단추(되돌림칸.줄, '되돌리기'") && 동작함수.indexOf("단추(저장칸.줄, 진행중저장글(), 'btn', 상담저장)") > 동작함수.indexOf("} else {") && 동작함수.indexOf("단추(오른쪽.줄, '최종확정', 'btn sub line-strong', 확정묻기)") > 동작함수.indexOf("} else {"), '최종확정 화면은 저장 다음 되돌리기 다음 지시서 생성을 한 줄에 두고 상담중은 저장과 최종확정을 둔다');
+확인(동작함수.indexOf("견적편집.상태 === '최종확정'") >= 0 && 동작함수.indexOf("단추(저장줄, '저장', 'btn', function () { 견적저장('최종확정', true); })") >= 0 && 동작함수.indexOf("단추(저장줄, '지시서 생성·저장', 'btn sub line-strong', 지시서묻기)") > 동작함수.indexOf("단추(저장줄, '저장'") && 동작함수.indexOf("단추(저장줄, 진행중저장글(), 'btn', 상담저장)") > 동작함수.indexOf("} else {") && 동작함수.indexOf("단추(저장줄, '최종확정', 'btn sub line-strong', 확정묻기)") > 동작함수.indexOf("} else {") && 동작함수.indexOf("단추(작은줄, '↩ 되돌리기', 'linkbtn back', 되돌리기묻기)") > 동작함수.indexOf("'최종확정', 'btn sub"), '최종확정 화면은 저장과 지시서 생성·저장을 한 줄에, 되돌리기는 그 아래 작은 글로 둔다');
 확인(동작함수.indexOf("단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기)") >= 0 && 동작함수.indexOf("단추(조회, '배송 견적 문의', 'btn sub line-strong', 배송문의보내기)") < 동작함수.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', function () { 견적서창열기(); })") && 동작함수.indexOf("단추(조회, '견적서 보기', 'btn sub line-strong', function () { 견적서창열기(); })") < 동작함수.indexOf('if (!견적편집.읽기전용)') && 화면글.indexOf("요청('견적 배송문의'") >= 0 && 화면글.indexOf("getElementById('backList').addEventListener('click', 견적목록그리기)") >= 0, '배송 견적 문의 단추는 견적서 보기보다 앞에 있고 세 결제 화면에서 보이며 목록 단추는 견적 목록으로 돌아간다');
-확인(화면글.indexOf('.btn.sub{background:transparent;color:var(--fg);border:1px solid var(--line)}') >= 0 && 화면글.indexOf('.btn.sub.line-strong{border-color:#d9607c}') >= 0 && 화면글.indexOf('#quoteActions .btn{border-color:#d9607c}') < 0 && 화면글.indexOf("단추(확정저장.줄, '저장', 'btn'") >= 0 && 화면글.indexOf('.btn.del{background:#fff;color:var(--danger);border:1.5px solid var(--danger)}') >= 0, '문의와 보기와 최종확정과 지시서 생성만 테두리 색을 진하게 하고 저장과 삭제와 두께는 그대로 둔다');
-확인(화면글.indexOf("단추(삭제줄, '견적서 삭제', 'btn del'") >= 0 && 화면글.indexOf("단추(삭제줄, '지시서 삭제', 'btn del'") >= 0 && 화면글.indexOf("단추(삭제줄, '견적서와 지시서 삭제', 'btn delall wide'") >= 0 && 화면글.indexOf('.btn.del{background:#fff;color:var(--danger);border:1.5px solid var(--danger)}') >= 0 && 화면글.indexOf('.btn.delall{background:var(--danger);color:#fff;border:0}') >= 0 && 화면글.indexOf('.btn.revert{background:#eef7f6;color:#0f766e;border:1.5px solid #0f766e}') >= 0 && 화면글.indexOf('min-height:44px;font-size:14px') < 0, '삭제 단추는 빨간 테두리와 빨간 바탕으로 나누고 되돌리기는 초록 테두리다');
+확인(화면글.indexOf('.btn.sub{background:transparent;color:var(--fg);border:1px solid var(--line)}') >= 0 && 화면글.indexOf('.btn.sub.line-strong{border-color:#d9607c}') >= 0 && 화면글.indexOf('#quoteActions .btn{border-color:#d9607c}') < 0, '문의와 보기와 최종확정과 지시서 단추만 테두리 색을 진하게 한다');
+확인(화면글.indexOf("단추(작은줄, '견적서 삭제', 'linkbtn del', 지우기묻기)") >= 0 && 화면글.indexOf("'지시서 삭제', 'btn del'") < 0 && 화면글.indexOf('견적서와 지시서 삭제') < 0 && 화면글.indexOf('.linkbtn.back{color:#0f766e}') >= 0 && 화면글.indexOf('color:#b42318}') >= 0 && 화면글.indexOf('지시서도 같이 지우기') >= 0 && 화면글.indexOf('지시서를 지우면 적어둔 인원 스케줄도 지워집니다') >= 0, '삭제는 견적서 삭제 하나이고 창에서 지시서를 같이 지울지 고른다');
 확인(화면글.indexOf("문장.textContent = '최종확정을 풀고 상담 목록으로 되돌릴까요?'") >= 0 && 화면글.indexOf("견적저장('진행중', false, true)") >= 0 && 화면글.indexOf("견적편집.내용.입금.상태 = '입금'") >= 0 && 화면글.indexOf("if (되돌림) 저장요청.되돌림 = true") >= 0, '되돌리기는 입금 상태로 진행중 저장을 보낸다');
 var 보기저장글 = 화면글.slice(화면글.indexOf('function 보기저장'), 화면글.indexOf('function 견적서창열기'));
 확인(화면글.indexOf("저장.addEventListener('click', function () { 보기저장(창, 저장, 경고); })") >= 0 && 보기저장글.indexOf("견적저장('최종확정', true) : 견적저장('진행중')") >= 0 && 보기저장글.indexOf('상담저장()') >= 0 && 보기저장글.indexOf('견적서창열기({ 저장됨: true') >= 0, '견적서 보기 안의 저장은 화면의 저장과 같게 저장하고 창을 다시 연다');
