@@ -2190,15 +2190,26 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       }
       return null;
     }
+    function 보이는이름(분류, 이름) {
+      var 줄 = 줄찾기(분류, 이름);
+      if (줄) return 줄[2];
+      var 글값 = String(이름 || '');
+      var 맞음 = 글값.match(/^(.*\S)\s+(cw|sw|sl)$/i) || 글값.match(/^(.*[가-힣)])(cw|sw|sl)$/i);
+      if (!맞음) return 글값;
+      var 풀이 = { cw: '크로와상 샌드위치', sw: '샌드위치', sl: '샐러드' };
+      return 맞음[1] + ' ' + 풀이[맞음[2].toLowerCase()];
+    }
     요청 = 요청 || {};
     if (요청.종류 === '표') return 표.map(function (줄) { return { 분류: 줄[0], 로우: 줄[1], 견적: 줄[2] }; });
+    if (요청.종류 === '보이는') return 보이는이름(요청.분류, 요청.이름);
     if (요청.종류 === '판단') {
       if (!요청.이름) return { 로우없음: false };
       var 줄 = 줄찾기(요청.분류, 요청.이름);
       var 로우명 = 줄 ? 줄[1] : 요청.이름;
       var 있음 = false;
       (요청.메뉴 || []).forEach(function (메뉴) {
-        if (메뉴 && 메뉴.분류 === 요청.분류 && 메뉴.이름 === 로우명) 있음 = true;
+        if (!메뉴 || 메뉴.분류 !== 요청.분류) return;
+        if (메뉴.이름 === 로우명 || 보이는이름(메뉴.분류, 메뉴.이름) === 요청.이름) 있음 = true;
       });
       return { 로우없음: !있음 };
     }
@@ -2213,9 +2224,8 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     var 글 = 요청.글 || '';
     (요청.메뉴 || []).forEach(function (메뉴) {
       if (!메뉴 || !메뉴.이름 || 메뉴.분류 === '스프레드') return;
-      var 연결 = 줄찾기(메뉴.분류, 메뉴.이름);
-      var 보이는 = 연결 ? 연결[2] : 메뉴.이름;
-      var 줄임맞음 = 연결 && String(메뉴.이름).toLowerCase().indexOf(String(글).toLowerCase()) >= 0;
+      var 보이는 = 보이는이름(메뉴.분류, 메뉴.이름);
+      var 줄임맞음 = 보이는 !== 메뉴.이름 && String(메뉴.이름).toLowerCase().indexOf(String(글).toLowerCase()) >= 0;
       if (글 && 메뉴.이름.indexOf(글) < 0 && 보이는.indexOf(글) < 0 && !줄임맞음) return;
       후보넣기(메뉴, 보이는);
     });
@@ -2223,8 +2233,7 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
       (요청.메뉴 || []).forEach(function (메뉴) {
         if (!메뉴 || !메뉴.이름 || 메뉴.분류 === '스프레드') return;
         if (String(메뉴.분류 || '').indexOf(글) < 0) return;
-        var 연결 = 줄찾기(메뉴.분류, 메뉴.이름);
-        후보넣기(메뉴, 연결 ? 연결[2] : 메뉴.이름);
+        후보넣기(메뉴, 보이는이름(메뉴.분류, 메뉴.이름));
       });
     }
     return 결과;
@@ -2271,8 +2280,9 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     return 요청('로우 메뉴 추가', { 이름: 글, 분류: 분류, 전처리: String(전처리 || '').trim() }).then(function (res) {
       로우캐시 = { 종류: res.종류 || 로우캐시.종류 || [], 메뉴: res.메뉴 || [], 분류줄: res.분류줄 || 로우캐시.분류줄 || [] };
       로우불러옴 = true;
-      if (품목 && !메뉴이미있음(품목.제품구성, { 분류: 분류, 이름: 글 })) {
-        품목.제품구성.push({ 분류: 분류, 이름: 글, 개수: '', 로우없음: false });
+      var 보이는 = 메뉴연결({ 종류: '보이는', 분류: 분류, 이름: 글 });
+      if (품목 && !메뉴이미있음(품목.제품구성, { 분류: 분류, 이름: 보이는 })) {
+        품목.제품구성.push({ 분류: 분류, 이름: 보이는, 개수: '', 로우없음: false });
       }
       메뉴뒤유지(index);
     });
@@ -2510,6 +2520,12 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
             없음.hidden = !로우불러옴 || !구성.이름 || !구성.로우없음;
           });
           function 이름검사() {
+            var 풀어쓴 = 메뉴연결({ 종류: '보이는', 분류: 구성.분류, 이름: 이름.value });
+            if (풀어쓴 !== 이름.value) {
+              이름.value = 풀어쓴;
+              구성.이름 = 풀어쓴;
+              초안예약();
+            }
             var 결과 = 이름확정(품목.제품구성, 구성, 이름.value, 이전이름);
             if (!결과.알림) {
               이전이름 = 이름.value;
