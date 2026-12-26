@@ -1265,13 +1265,29 @@ details.more .inside{display:flex;flex-direction:column;gap:14px;padding-bottom:
     if (품목.내용) return 품목.내용;
     return 품목.부연 ? (품목.종류 || '') + '\n' + 품목.부연 : (품목.종류 || '');
   }
+  // 견적서의 메뉴는 입력 화면처럼 분류끼리 모은다. 같은 분류 안에서는 넣은 차례, 저장된 내용은 그대로 둔다.
+  function 분류순메뉴(제품구성) {
+    // 작업지시서(지시서.js 분류자리)와 같은 규칙. 목록에 없는 분류는 맨 뒤에 넣은 차례로 둔다.
+    function 자리(분류) {
+      var 값 = String(분류 || '').trim();
+      if (값 === '핑거') 값 = '핑거푸드';
+      if (값 === '스프레드') 값 = '사이드';
+      if (값 === '이유식') 값 = '서비스';
+      var 번째 = 분류순서.indexOf(값);
+      return 번째 < 0 ? 분류순서.length : 번째;
+    }
+    return (제품구성 || []).map(function (메뉴, 차례) {
+      return { 메뉴: 메뉴, 차례: 차례, 자리: 자리(메뉴 && 메뉴.분류) };
+    }).sort(function (가, 나) { return 가.자리 - 나.자리 || 가.차례 - 나.차례; })
+      .map(function (줄) { return 줄.메뉴; });
+  }
   function 견적서꾸미기(내용) {
     var 돈 = 금액미리보기(내용);
     var 머리 = 내용.머리 || {};
     var 줄 = [];
     (내용.품목 || []).forEach(function (품목, 번호) {
       var 구성 = [];
-      (품목.제품구성 || []).forEach(function (메뉴) {
+      분류순메뉴(품목.제품구성).forEach(function (메뉴) {
         if (메뉴 && 메뉴.이름) 구성.push(메뉴.이름);
       });
       var 단가글 = String(품목.단가 == null ? '' : 품목.단가).replace(/,/g, '').trim();
