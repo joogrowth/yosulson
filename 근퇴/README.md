@@ -6,6 +6,8 @@
 
 https://script.google.com/macros/s/AKfycbzEEnzF019IyqOCB6RF-gcJXMPuEmcHnXpcKERaTyJx7H0pTFZxXwg8u8Rbyo53ekku/exec
 
+메인 화면의 근퇴 링크는 `login.html`(새 주소)을 엽니다. 이 화면은 위 웹앱을 안에 불러옵니다.
+
 `index.html` 을 열면 위 로그인 화면으로 이동합니다.
 
 프로그램 코드는 `apps-script/` 에 있습니다.
