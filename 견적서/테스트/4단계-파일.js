@@ -387,7 +387,7 @@ var 버전탭 = 버전세상.파일들[0].책.getSheets()[0];
 var 버전전 = 버전탭.지운그림;
 var 다른버전 = 불러오기(['계산.js', '견적시트.js']);
 다른버전.견적시트 = null;
-vm.runInContext(fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8').replace("var 양식버전 = '24'", "var 양식버전 = '25'"), 다른버전, { filename: '견적시트.js' });
+vm.runInContext(fs.readFileSync(path.join(스크립트, '견적시트.js'), 'utf8').replace("var 양식버전 = '25'", "var 양식버전 = '26'"), 다른버전, { filename: '견적시트.js' });
 다른버전.견적시트.입구({ 종류: '파일', 내부번호: 'V', 확장: 'sheet', 내용: 내용('2026-03-04') }, 버전세상);
 버전탭 = 버전세상.파일들[0].책.getSheets()[0];
 확인(버전탭.지운그림 > 버전전, '양식버전이 다르면 같은 내용이어도 시트를 다시 그린다');

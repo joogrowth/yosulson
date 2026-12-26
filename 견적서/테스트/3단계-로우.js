@@ -268,7 +268,8 @@ var 열기함수 = 입력글.slice(입력글.indexOf('function 목록열기'), �
 확인(입력글.indexOf('후보기억[index]') >= 0 && 입력글.indexOf('메뉴.이름 === 기억.이름 && 메뉴.분류 === 기억.분류') >= 0, '로우를 다시 그린 뒤에도 고르던 이름과 분류를 유지한다');
 var 계산글 = 입력글.slice(입력글.indexOf('var 안전한계'), 입력글.indexOf('function 숫자안내'));
 var 시간계산 = 입력글.slice(입력글.indexOf('function 입력값'), 입력글.indexOf('function 시간값'));
-var 양식도구 = new Function(계산글 + '\n' + 시간계산 + '\nreturn { 금액미리보기: 금액미리보기, 견적서꾸미기: 견적서꾸미기, 행사시간표시: 행사시간표시 };')();
+var 분류순서글 = 입력글.match(/var 분류순서 = \[[^\]]*\];/)[0];
+var 양식도구 = new Function(분류순서글 + '\n' + 계산글 + '\n' + 시간계산 + '\nreturn { 금액미리보기: 금액미리보기, 견적서꾸미기: 견적서꾸미기, 행사시간표시: 행사시간표시 };')();
 var 시험내용 = {
   부가세: '10',
   머리: { 고객명: '시험고객', 행사일자: '2026-12-21', 행사장소: '시험장소', 행사시간시작: '09:00', 행사시간끝: '14:30', 연락처: '01000000000', 메모: '시험메모', 도착시간: '08:00', 인원: '3', 담당자이름: '시험담당', 행사유형: '시험유형' },
@@ -515,6 +516,31 @@ var 빈분류 = 화면.로우읽기.입구({ 종류: '추가', 이름: '다른�
 확인(입력글.indexOf("요청('로우 메뉴 추가'") >= 0 && 입력글.indexOf("빈칸.textContent = '분류'") >= 0 && 입력글.indexOf('분류 고르기') < 0 && 입력글.indexOf("이름 !== '스프레드'") >= 0 && 입력글.indexOf("등록열기.textContent = '새 메뉴 등록'") >= 0 && 입력글.indexOf("등록닫기.textContent = '닫기'") >= 0 && 입력글.indexOf('등록상자.hidden = true') >= 0 && 입력글.indexOf('등록상자.hidden = 없음알림.hidden') < 0 && 입력글.indexOf('등록줄.appendChild(등록분류)') >= 0 && 입력글.indexOf('전처리 재료') >= 0 && 입력글.indexOf("id=\"menuBtn\"") >= 0 && 입력글.indexOf('.newmenu-row select{flex:0 0 7.6rem') >= 0, '견적서에서 분류와 전처리를 적어 새 메뉴를 등록하고 메뉴 관리가 있다');
 확인(입력글.indexOf('id="menuAddOpen"') >= 0 && 입력글.indexOf('새메뉴 추가') >= 0 && 입력글.indexOf('id="menuFind"') >= 0 && 입력글.indexOf("수정.textContent = '수정'") >= 0 && 입력글.indexOf("삭제.textContent = '삭제'") >= 0 && 입력글.indexOf("고치기.textContent = '고치기'") < 0 && 입력글.indexOf('메뉴 이름을 검색하거나 분류를 고르세요.') >= 0, '메뉴 관리는 검색한 메뉴만 보여 주고 수정과 삭제를 둔다');
 확인(입력글.indexOf('.dock{') >= 0 && 입력글.indexOf('position:static;width:100%') >= 0 && 입력글.indexOf('position:fixed;left:0;right:0;bottom:0') < 0 && 입력글.indexOf('<div id="quotePay"></div>') >= 0 && 입력글.indexOf('id="quoteActions"') > 입력글.indexOf('<div id="quotePay"></div>') && 입력글.indexOf('.dock-actions{display:flex;flex-direction:column;gap:12px;min-width:0}') >= 0 && 입력글.indexOf('.action-row{display:flex;flex-wrap:wrap;gap:8px;min-width:0}') >= 0 && 입력글.indexOf('1fr 1.15fr 1fr 0.8fr') < 0, '견적서 보기와 최종확정 줄은 금액 창 아래에서 함께 스크롤되고 단추가 넘치면 줄을 바꾼다');
+
+// 견적서 화면, 저장 견적서, 작업지시서의 메뉴 순서가 같은지 본다.
+(function () {
+  var vm = require('vm');
+  function 읽기(이름) {
+    var 방 = { console: console };
+    vm.createContext(방);
+    vm.runInContext(require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', 이름), 'utf8'), 방);
+    return 방;
+  }
+  var 구성 = [['빵', '빵1'], ['핑거푸드', '핑1'], ['디저트', '디1'], ['과일', '과1'], ['음료', '음1'], ['', '빈1'], ['핑거', '핑2'], ['새분류', '새1'], ['스프레드', '스1'], ['이유식', '유1'], ['핑거푸드', '핑3']]
+    .map(function (짝) { return { 분류: 짝[0], 이름: 짝[1] }; });
+  var 기대 = '빵1,핑1,핑2,핑3,스1,디1,과1,음1,유1,빈1,새1';
+  var 원본 = JSON.stringify(구성);
+  var 화면순 = 양식도구.견적서꾸미기({ 머리: {}, 품목: [{ 제품구성: 구성, 수량: '1', 단가: '1000' }] }).줄[0].구성.join(',');
+  확인(화면순 === 기대, '견적서 화면은 메뉴를 분류끼리 모은다: ' + 화면순);
+  확인(JSON.stringify(구성) === 원본, '보여 주기만 하고 저장 내용의 순서는 바꾸지 않는다');
+  var 시트원문 = require('fs').readFileSync(require('path').join(__dirname, '..', 'apps-script', '견적시트.js'), 'utf8');
+  var 시트조각 = 시트원문.slice(시트원문.indexOf('var 분류순서'), 시트원문.indexOf('function 양식채우기'));
+  var 시트순 = new Function(시트조각 + 'return 분류순메뉴;')()(구성).map(function (m) { return m.이름; }).join(',');
+  확인(시트순 === 기대, '저장 견적서도 같은 순서다: ' + 시트순);
+  var 지시 = 읽기('지시서.js').지시서.입구({ 종류: '계획', 내용: { 머리: { 고객명: '테스트순서', 행사일자: '2026-12-26' }, 품목: [{ 제품구성: 구성, 수량: '1' }] }, 종류행: [] });
+  var 지시순 = 지시.표[0].메뉴.map(function (m) { return m.보이는이름; }).join(',');
+  확인(지시순 === 기대, '작업지시서도 같은 순서다: ' + 지시순);
+})();
 
 if (실패) {
   console.error('실패 ' + 실패);
