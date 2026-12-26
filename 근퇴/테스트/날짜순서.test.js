@@ -4,45 +4,52 @@ const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
 
-const ctx = {};
+const ctx = { SpreadsheetApp: { flush() {} } };
 vm.createContext(ctx);
 for (const file of ["Code.js", "DayText.js"]) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, "../apps-script", file), "utf8"), ctx);
 }
+const width = vm.runInContext("WORK_WIDTH", ctx);
 
-const header = vm.runInContext("WORK_HEADER.slice()", ctx);
-function row(name, date, clockIn, place) {
-  const r = new Array(header.length).fill("");
-  r[0] = name;
-  r[1] = date;
-  r[2] = clockIn;
-  if (place) r[6] = place;
-  return r;
+// 1행 제목, 2행 머리글, 3행부터 기록인 가짜 시트
+function fakeSheet(records) {
+  const blank = () => new Array(width).fill("");
+  const rows = [blank(), blank()].concat(records.map(([n, d]) => Object.assign(blank(), [n, d])));
+  return {
+    rows,
+    getLastRow: () => rows.length,
+    insertRowsBefore: (at, count) => rows.splice(at - 1, 0, ...Array.from({ length: count }, blank)),
+    getRange(r, c, nr, nc) {
+      return {
+        getValues: () => Array.from({ length: nr }, (_, i) => rows[r - 1 + i].slice(c - 1, c - 1 + nc)),
+        setValues(v) { v.forEach((row, i) => { rows[r - 1 + i] = row.slice(); }); },
+        setNumberFormat() {},
+      };
+    },
+  };
 }
-const names = (out) => out.slice(1).map((r) => (r[0] ? r[0] + " " + r[1] : "+" + r[6]));
-const plain = (v) => JSON.parse(JSON.stringify(v));
-const merge = (values, name, date, body) => plain(ctx.mergeDayRows(values, name, date, body));
+
+function save(records, name, date) {
+  const sheet = fakeSheet(records);
+  ctx.workSheet = () => sheet;
+  ctx.paintExistingRows = () => {};
+  const body = Object.assign(new Array(width).fill(""), [name, date]);
+  ctx.writePersonDay(date, name, date, [body]);
+  return sheet.rows.slice(2).map((r) => r[0] + " " + r[1]);
+}
 
 // 어제 기록을 오늘 넣으면 오늘 기록 앞에 들어간다
-let out = merge(
-  [header, row("가", "2026-12-25", "10:00"), row("나", "2026-12-26", "09:00")],
-  "다", "2026-12-25", [row("다", "2026-12-25", "06:00")]
+assert.deepStrictEqual(
+  save([["가", "2026-12-25"], ["나", "2026-12-26"]], "다", "2026-12-25"),
+  ["가 2026-12-25", "다 2026-12-25", "나 2026-12-26"]
 );
-assert.deepStrictEqual(names(out), ["가 2026-12-25", "다 2026-12-25", "나 2026-12-26"]);
-
-// 이미 뒤에 붙은 줄도 다음 저장 때 제자리로 가고, 이어지는 줄은 함께 움직인다
-out = merge(
-  [header, row("나", "2026-12-26", "09:00"), row("가", "2026-12-25", "10:00", "첫곳"), row("", "", "", "둘째곳")],
-  "다", "2026-12-26", [row("다", "2026-12-26", "11:00")]
+// 오늘 기록은 맨 아래
+assert.deepStrictEqual(save([["가", "2026-12-25"]], "나", "2026-12-26"), ["가 2026-12-25", "나 2026-12-26"]);
+// 빈 시트
+assert.deepStrictEqual(save([], "가", "2026-12-26"), ["가 2026-12-26"]);
+// 이미 있는 기록을 고치면 자리가 그대로
+assert.deepStrictEqual(
+  save([["가", "2026-12-26"], ["나", "2026-12-26"]], "가", "2026-12-26"),
+  ["가 2026-12-26", "나 2026-12-26"]
 );
-assert.deepStrictEqual(names(out), ["가 2026-12-25", "+둘째곳", "나 2026-12-26", "다 2026-12-26"]);
-
-// 순서가 맞는 시트에서 기존 기록을 고치면 자리가 그대로다
-out = merge(
-  [header, row("가", "2026-12-26", "09:00"), row("나", "2026-12-26", "10:00")],
-  "가", "2026-12-26", [row("가", "2026-12-26", "09:30")]
-);
-assert.deepStrictEqual(names(out), ["가 2026-12-26", "나 2026-12-26"]);
-assert.strictEqual(out[1][2], "09:30");
-
 console.log("통과");

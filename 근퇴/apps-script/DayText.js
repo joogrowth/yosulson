@@ -542,38 +542,6 @@ function mergeDayRows(values, name, date, bodyRows) {
   for (var after = insertAt; after < kept.length; after++) {
     out.push(kept[after]);
   }
-  return sortRowsByDate(out);
-}
-
-// 날짜가 늦은 묶음이 뒤로 가게 줄을 다시 놓는다. 같은 날짜는 있던 순서를 지킨다.
-function sortRowsByDate(values) {
-  var head = [];
-  var blocks = [];
-  var lastDate = "";
-  for (var i = 1; i < values.length; i++) {
-    var row = values[i];
-    if (String(row[0] || "").trim()) {
-      var date = validDate(row[1]) || lastDate;
-      lastDate = date;
-      blocks.push({ date: date, order: blocks.length, rows: [row] });
-    } else if (blocks.length) {
-      blocks[blocks.length - 1].rows.push(row);
-    } else {
-      head.push(row);
-    }
-  }
-  blocks.sort(function (a, b) {
-    if (a.date !== b.date) {
-      return a.date < b.date ? -1 : 1;
-    }
-    return a.order - b.order;
-  });
-  var out = [values[0]].concat(head);
-  blocks.forEach(function (block) {
-    block.rows.forEach(function (row) {
-      out.push(row);
-    });
-  });
   return out;
 }
 
